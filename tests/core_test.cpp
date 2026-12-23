@@ -978,6 +978,51 @@ static void testPhone()
 	CHECK(g.st() == PlayState::Playing);
 	CHECK(g.app->deleteAdded(g.app->channels()[0].id, g.now) && g.app->emptyLibrary() && g.st() == PlayState::Stopped);
 
+	// 그대로 쓸 수 없는 주소는 저장하지 않고, 고친 주소를 보여 준 뒤 다시 보내게 한다
+	Fixture w(1, 0);
+	w.press({Btn::Start, Btn::Down, Btn::A});
+	HttpRequest open;
+	open.method = "GET";
+	open.path = "/abcd2345";
+	std::string form = page.answer(*w.app, code, open, w.now).body;
+	CHECK(form.find("type=\"url\"") == std::string::npos && form.find("placeholder=\"https://\"") == std::string::npos);
+	EQ(std::string(page.last()), std::string("page"));
+	auto box = [&](const std::string& body) { size_t p = body.find("name=\"url\" value=\"") + 18; return body.substr(p, body.find('"', p) - p); };
+	for (auto& t : std::vector<std::pair<const char*, const char*>>{
+		{"p.invalid/fm.m3u8?a=1", "https://p.invalid/fm.m3u8?a=1"}, {"p.invalid", "https://p.invalid"}, {"p.invalid:443/x", "https://p.invalid:443/x"},
+		{"p.invalid:8000/fm", "http://p.invalid:8000/fm"}, {"203.0.113.5/fm", "http://203.0.113.5/fm"}, {"203.0.113.5:8000", "http://203.0.113.5:8000"},
+		{"우리 라디오 https://p.invalid/x", "https://p.invalid/x"}, {"http://p.invalid/x 음악", "http://p.invalid/x"}, {"p.invalid/r?u=http://q.invalid/c", "https://p.invalid/r?u=http://q.invalid/c"}})
+	{
+		HttpReply a = page.answer(*w.app, code, post("/abcd2345/add", {{"kind", "radio"}, {"url", t.first}, {"name", "FM"}}), w.now);
+		EQ(a.status, 200);
+		EQ(box(a.body), std::string(t.second));
+		CHECK(a.body.find("value=\"FM\"") != std::string::npos && a.body.find("note bad") != std::string::npos);
+		EQ(std::string(page.last()), std::string("add: asked to confirm"));
+	}
+	// 무엇을 넣으려 했는지 알 수 없으면 적은 그대로 돌려준다
+	for (const char* u : {"hello", "/a.b", "https:/p.invalid/x", "https:p.invalid/x", "https.//p.invalid/x", "http:p.invalid:8000/fm", "rtmp://p.invalid/x", "a b.invalid/x", "p.invalid:99999/x", "p.invalid:80a/x",
+		"http://p.invalid:80800/x", "https://p.invalid:8000fm", "http://p.invalid/1 http://p.invalid/2", "user@p.invalid/x", "...", "p.invalid./x"})
+	{
+		HttpReply a = page.answer(*w.app, code, post("/abcd2345/add", {{"kind", "tv"}, {"url", u}}), w.now);
+		EQ(a.status, 200);
+		EQ(box(a.body), std::string(u));
+	}
+	EQ(w.app->channels().size(), (size_t)1);
+	// 고친 주소를 다시 보내면 들어간다. 보이지 않는 빈칸은 묻지 않고 뺀다
+	EQ(page.answer(*w.app, code, post("/abcd2345/add", {{"kind", "radio"}, {"url", "http://p.invalid:8000/fm"}}), w.now).status, 303);
+	EQ(std::string(page.last()), std::string("add: saved"));
+	EQ(page.answer(*w.app, code, post("/abcd2345/add", {{"kind", "radio"}, {"url", "\xE2\x80\x8B" "https://[2001:db8::1]:8000/x\xC2\xA0"}}), w.now).status, 303);
+	EQ(w.app->channels().size(), (size_t)3);
+	CHECK(w.app->find(channelId(Kind::Radio, "", "https://[2001:db8::1]:8000/x")) != nullptr);
+	// 목록 칸에 주소 하나만 붙여넣어도 같다
+	HttpReply one = page.answer(*w.app, code, post("/abcd2345/list", {{"kind", "tv"}, {"file", ""}, {"text", "p.invalid/live.m3u8\r\n"}}), w.now);
+	CHECK(one.status == 200 && one.body.find(">https://p.invalid/live.m3u8</textarea>") != std::string::npos);
+	EQ(page.answer(*w.app, code, post("/abcd2345/list", {{"kind", "tv"}, {"file", ""}, {"text", "p.invalid/1\np.invalid/2"}}), w.now).status, 200);
+	EQ(std::string(page.last()), std::string("list: no channels"));
+	page.answer(*w.app, "zzzz9999", post("/abcd2345/add", {{"kind", "tv"}, {"url", "http://p.invalid/late"}}), w.now);
+	EQ(std::string(page.last()), std::string("sent to an old page"));
+	EQ(w.app->channels().size(), (size_t)3);
+
 	// 잘못 넣은 것을 지우고 다시 넣어도 닫을 때 그 채널로 간다
 	Fixture n(3, 0);
 	n.press({Btn::Start, Btn::Down, Btn::A});

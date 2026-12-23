@@ -8,11 +8,11 @@ Banana Air 是一款在 BananaOS（RG DS、RG DS Plus）上看网络电视、听
 
 ![在 PC 上用模拟频道截取的画面：列表、电视播放、电台播放、收藏](docs/screens-zh.png)
 
-> **0.3.0 版还没有在真机上运行过**。在 PC 和 ARM64 模拟环境中确认过的范围，请看[测试结果](docs/TEST-RESULTS.md)（韩文）。
+> **在 RG DS Plus 上已确认画面、按键和添加频道网页，尚未确认播放。还没有在 RG DS 上运行过。** 详细范围请看[测试结果](docs/TEST-RESULTS.md)（韩文）。
 
 ## 安装
 
-1. 把 `Banana-Air-v0.3.0-rgds.zip` 解压到 SD 卡的根目录。`roms/ports` 里出现 `Banana Air.sh` 和 `BananaAir` 文件夹就对了。
+1. 把 `Banana-Air-v0.3.1-rgds.zip` 解压到 SD 卡的根目录。`roms/ports` 里出现 `Banana Air.sh` 和 `BananaAir` 文件夹就对了。
 2. 在 BananaOS 的 **Ports** 中运行 **Banana Air**。
 3. 在首个画面按 A，用手机添加频道。也可以自己把频道文件放到卡上。
 
@@ -34,6 +34,7 @@ Banana Air 是一款在 BananaOS（RG DS、RG DS Plus）上看网络电视、听
 - 用手机添加的频道更换了地址时，请重新上传 `tvg-id` 相同的新列表。地址会更新，收藏会保留。`tv.m3u` 和 `radio.m3u` 中的频道不会因此改变，请直接修改这些文件。
 - 要删除添加的频道，可以使用手机网页上的**删除**，也可以在掌机上选中频道，打开 START → **频道详情**后按 X。
 - 该网页只在掌机打开“添加频道”画面时有效，地址中的代码每次都会改变。连接没有加密，请不要在公共 Wi-Fi 上使用。
+- 请输入完整的直播地址，以 `https://` 或 `http://` 开头。如果缺少这部分，网页会补上并重新显示，确认无误后再点一次即可。
 - 如果网页打不开，请确认手机和掌机连接的是同一个 Wi-Fi。访客网络通常会阻止设备之间的连接。
 
 ## 频道文件

@@ -15,6 +15,7 @@ namespace ba
 		void open(int64_t now);		// 새 일회용 번호를 만들고 듣기 시작한다
 		void close();
 		bool isOpen() const { return fd >= 0; }
+		int visits() const { return seen; }		// 연 뒤로 들어온 접속 수
 		const std::string& code() const { return secret; }
 		// 휴대폰으로 열 주소. 네트워크 주소가 없으면 빈 값
 		std::string url() const;
@@ -34,7 +35,7 @@ namespace ba
 		};
 		bool serve(Conn& c, int64_t now, const Answer& answer, const Refuse& refuse);	// 끝난 연결이면 false
 		std::vector<std::unique_ptr<Conn>> conns;
-		int fd = -1, port = 0;
+		int fd = -1, port = 0, seen = 0;
 		std::string secret, address;
 		int64_t lookAt = 0;
 	};

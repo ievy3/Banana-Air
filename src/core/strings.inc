@@ -128,10 +128,11 @@ STR(WebSame, Small, 0, "Already in your lists: {0}", "列表中已有 {0} 个", 
 STR(WebKept, Small, 0, "New address not used, because {1} on the SD card already has the channel: {0}", "SD 卡上的 {1} 已有该频道，未使用新地址：{0} 个", "카드의 {1}에 있는 채널이라 새 주소로 바꾸지 않음: {0}개")
 STR(WebRepeat, Small, 0, "Repeated in this list: {0}", "此列表中重复 {0} 个", "이 목록 안에서 겹친 채널 {0}개")
 STR(WebDup, Small, 0, "This channel is already in your lists · {0}", "列表中已有此频道 · {0}", "이미 목록에 있는 채널입니다 · {0}")
+STR(WebFixed, Small, 0, "Not added yet. The address was corrected as shown below. If it looks right, tap \"{0}\" again. Check whether it should start with http:// or https://.", "尚未添加。地址已改为下面的样子，确认无误请再点一次“{0}”。请留意开头应为 http:// 还是 https://。", "아직 추가하지 않았습니다. 주소를 아래처럼 고쳤으니 맞으면 ‘{0}’ 버튼을 한 번 더 눌러 주세요. 앞이 http://인지 https://인지도 확인해 주세요.")
 STR(WebNoList, Small, 0, "Choose a file or paste a list first", "请先选择文件或粘贴列表内容", "파일을 고르거나 목록을 붙여넣어 주세요")
 STR(WebTooBig, Small, 0, "This list is too large. The limit is 4 MB.", "列表太大，不能超过 4 MB", "목록이 너무 큽니다. 4MB까지 넣을 수 있습니다")
 STR(WebNote, Small, 0, "Add only streams you're allowed to use. This page works only while the Add channels screen is open on the device.", "请只添加您有权使用的直播地址。此页面仅在掌机打开“添加频道”画面时有效。", "사용이 허용된 주소만 넣어 주세요. 이 페이지는 기기에서 채널 추가 화면이 열려 있는 동안만 쓸 수 있습니다.")
-STR(WebWrongCode, Small, 0, "This address is wrong or has expired. Check the address on the device's Add channels screen, or scan the QR code again.", "地址有误或页面已失效。请核对掌机“添加频道”画面上的地址，或重新扫描二维码。", "주소가 잘못되었거나 만료된 페이지입니다. 기기의 채널 추가 화면에 나온 주소를 확인하거나 QR 코드를 다시 찍어 주세요.")
+STR(WebWrongCode, Small, 0, "This page has expired or its link is wrong. Your stream address is not the problem. Open Add channels on the device and scan the new QR code.", "此页面已失效或链接有误，与您输入的直播地址无关。请在掌机上打开“添加频道”，重新扫描二维码。", "만료되었거나 링크가 잘못된 페이지입니다. 입력한 방송 주소의 문제가 아닙니다. 기기에서 채널 추가를 열고 QR 코드를 다시 찍어 주세요.")
 
 // 잠깐 나오는 안내. 채널 이름은 잘릴 수 있어 끝에 둔다
 STR(NotWritable, Small, 540, "Can't write to the SD card. Settings won't be saved.", "无法写入 SD 卡，设置将不会保存", "카드에 쓸 수 없어 설정이 저장되지 않습니다")

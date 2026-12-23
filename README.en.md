@@ -8,11 +8,11 @@ Banana Air plays internet TV and radio on BananaOS handhelds (RG DS and RG DS Pl
 
 ![Screens captured on a PC with simulated channels: channel list, TV playback, radio playback, favorites](docs/screens-en.png)
 
-> **Version 0.3.0 has not been run on a real device yet.** What has been checked on a PC and in ARM64 emulation is listed in the [test results](docs/TEST-RESULTS.md) (in Korean).
+> **On an RG DS Plus, the screens, buttons and Add channels page have been checked, but playback has not. It has not been run on an RG DS yet.** Details are in the [test results](docs/TEST-RESULTS.md) (in Korean).
 
 ## Installation
 
-1. Unzip `Banana-Air-v0.3.0-rgds.zip` into the top folder of your SD card. You should now see `Banana Air.sh` and a `BananaAir` folder inside `roms/ports`.
+1. Unzip `Banana-Air-v0.3.1-rgds.zip` into the top folder of your SD card. You should now see `Banana Air.sh` and a `BananaAir` folder inside `roms/ports`.
 2. Start **Banana Air** from **Ports** in BananaOS.
 3. On the first screen, press A to add channels from your phone. You can also copy channel files to the card yourself.
 
@@ -34,6 +34,7 @@ To switch from English, open **START → Settings → Language** and press the �
 - If the address of a channel you added from your phone changes, upload the new list with the same `tvg-id`. The address is replaced and the channel stays in your favorites. Channels in `tv.m3u` or `radio.m3u` are not changed this way, so edit those files yourself.
 - To delete a channel you added, use **Delete** on the phone page. On the device, select the channel, open START → **Channel details** and press X.
 - The page works only while the Add channels screen is open on the device, and the code in its address changes every time. The connection is not encrypted, so don't use it on public Wi-Fi.
+- Enter the whole stream address, starting with `https://` or `http://`. If that part is missing, the page fills it in and shows the address again, so check it and tap the button once more.
 - If the page doesn't open, check that the phone and the device are on the same Wi-Fi. Guest networks often block connections between devices.
 
 ## Channel files

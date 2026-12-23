@@ -1,5 +1,6 @@
 #include "phone.h"
 #include "text.h"
+#include <cstdlib>
 
 namespace ba
 {
@@ -72,6 +73,54 @@ summary{color:#ffb92a;padding:8px 0;cursor:pointer}summary h2{display:inline;col
 			return "<details><summary" + label + ">" + htmlText(tr(what)) + "</summary>" + inside + "<button" + label + ">" + htmlText(tr(what)) + "</button></form></details>";
 		}
 
+		// 복사할 때 딸려 오는 보이지 않는 빈칸을 뺀다
+		std::string clean(std::string s)
+		{
+			for (const char* x : {"\xE2\x80\x8B", "\xEF\xBB\xBF", "\xE2\x81\xA0"}) for (size_t i; (i = s.find(x)) != std::string::npos;) s.erase(i, 3);
+			for (size_t i; (i = s.find("\xC2\xA0")) != std::string::npos;) s.replace(i, 2, " ");
+			return trim(s);
+		}
+
+		bool goodPort(const std::string& host)		// 이름, 이름:번호, [IPv6]:번호
+		{
+			size_t c = host.rfind(':'), v6 = host.rfind(']');
+			if (c == std::string::npos || (v6 != std::string::npos && c < v6)) return true;
+			std::string n = host.substr(c + 1);
+			return n.size() <= 5 && n.find_first_not_of("0123456789") == std::string::npos && atoi(n.c_str()) <= 65535;
+		}
+
+		std::string hostOf(const std::string& url)
+		{
+			size_t at = url.find("://") + 3;
+			std::string h = url.substr(at, url.find_first_of("/?#", at) - at);
+			return h.substr(h.rfind('@') + 1);
+		}
+
+		// 그대로는 쓸 수 없지만 무엇을 넣으려 했는지 알 수 있으면 고친 주소, 아니면 빈 값
+		std::string repaired(const std::string& s)
+		{
+			std::string found;
+			for (size_t p = 0; p < s.size();)		// "방송국 https://..."처럼 다른 말과 함께 붙여넣은 것
+			{
+				size_t e = s.find_first_of(" \t\r\n", p);
+				std::string w = s.substr(p, e == std::string::npos ? e : e - p), low = lower(w.substr(0, 8));
+				if (startsWith(low, "http://") || startsWith(low, "https://")) { if (!found.empty()) return ""; found = w; }
+				if (e == std::string::npos) break;
+				p = e + 1;
+			}
+			if (found.empty())
+			{
+				std::string h = s.substr(0, s.find_first_of("/?#"));
+				size_t dot = h.find('.'), colon = h.find(':');
+				if (dot == std::string::npos || !dot || h.back() == '.' || h.find('@') != std::string::npos || colon != h.rfind(':') || !goodPort(h)) return "";
+				// 번호로 된 주소나 따로 정한 포트는 대개 http다. 맞는지는 사용자가 보고 정한다
+				std::string port = colon == std::string::npos ? "" : h.substr(colon + 1), name = h.substr(0, colon);
+				bool plain = (!port.empty() && port != "443" && port != "8443") || name.find_first_not_of("0123456789.") == std::string::npos;
+				found = (plain ? "http://" : "https://") + s;
+			}
+			return urlProblem(found) == S::None && goodPort(hostOf(found)) ? found : "";
+		}
+
 		// 맞는 데까지의 길이가 응답 시간에 드러나지 않게 끝까지 비교한다
 		bool same(const std::string& a, const std::string& b)
 		{
@@ -86,7 +135,8 @@ summary{color:#ffb92a;padding:8px 0;cursor:pointer}summary h2{display:inline;col
 		std::string h = top();
 		if (!note.empty()) h += std::string("<p role=\"status\" class=\"note") + (good ? "" : " bad") + "\">" + htmlText(note) + "</p>";
 		h += "<section><h2>" + htmlText(tr(S::WebOne)) + "</h2>" + form(code, "add") + kinds(radio)
-			+ text("url", "url", S::WebAddress, field(keep, "url"), "required placeholder=\"https://\" autocapitalize=\"none\" spellcheck=\"false\"")
+			// type="url"이면 https://가 빠진 주소를 브라우저가 까닭 없이 막는다. 예시도 "https://"만 적으면 이미 적힌 것처럼 보인다
+			+ text("text", "url", S::WebAddress, field(keep, "url"), "required placeholder=\"https://example.com/live.m3u8\" inputmode=\"url\" autocapitalize=\"none\" autocorrect=\"off\" spellcheck=\"false\"")
 			+ text("text", "name", S::WebName, field(keep, "name")) + text("text", "group", S::WebGroup, field(keep, "group"))
 			+ "<button>" + htmlText(tr(S::WebAdd)) + "</button></form></section>";
 		h += "<section><h2>" + htmlText(tr(S::WebList)) + "</h2>" + form(code, "list") + kinds(radio)
@@ -112,28 +162,39 @@ summary{color:#ffb92a;padding:8px 0;cursor:pointer}summary h2{display:inline;col
 		return h + "<p class=\"foot\">" + htmlText(tr(S::WebNote)) + "</p></body></html>";
 	}
 
-	bool PhonePage::addOne(App& app, const Fields& f, int64_t now)
+	bool PhonePage::addOne(App& app, Fields& f, int64_t now)
 	{
 		Channel c;
 		c.kind = field(f, "kind") == "radio" ? Kind::Radio : Kind::TV;
-		c.url = trim(field(f, "url"));
+		c.url = clean(field(f, "url"));
+		did = "add: bad address";
 		S bad = c.url.size() > MaxUrl || !validUtf8(c.url) ? S::ErrBadAddress : urlProblem(c.url);
-		if (bad != S::None) { note = tr(bad); return false; }
+		if (bad == S::None && !goodPort(hostOf(c.url))) bad = S::ErrBadAddress;
+		if (bad != S::None)
+		{
+			// 짐작한 주소를 바로 저장하지 않고, 고친 것을 보여 준 뒤 한 번 더 누르게 한다
+			std::string fixed = bad == S::ErrBadAddress ? "" : repaired(c.url);
+			if (!fixed.empty()) { f["url"] = fixed; note = tr(S::WebFixed, tr(S::WebAdd)); did = "add: asked to confirm"; }
+			else note = tr(bad == S::BadNotUrl ? S::BadScheme : bad);
+			return false;
+		}
 		c.name = cut(field(f, "name"), MaxName);
 		c.group = cut(field(f, "group"), MaxName);
 		if (!validUtf8(c.name)) c.name.clear();
 		if (!validUtf8(c.group)) c.group.clear();
 		c.id = channelId(c.kind, "", c.url);
 		App::Added r = app.addChannels({c}, now);
+		did = r.error != S::None ? "add: could not save" : r.added || r.updated ? "add: saved" : "add: duplicate";
 		if (r.error != S::None) note = tr(r.error);
 		else if (r.added || r.updated) note = app.toast();		// 기기에 나오는 것과 같은 말
 		else note = tr(S::WebDup, r.names.empty() ? "" : r.names[0]);
 		return r.added || r.updated;
 	}
 
-	bool PhonePage::addList(App& app, const Fields& f, int64_t now)
+	bool PhonePage::addList(App& app, Fields& f, int64_t now)
 	{
 		const std::string& body = trim(field(f, "file")).empty() ? field(f, "text") : field(f, "file");
+		did = "list: empty";
 		if (trim(body).empty()) { note = tr(S::WebNoList); return false; }
 		ParseResult p = parseM3u(body, field(f, "kind") == "radio" ? Kind::Radio : Kind::TV, "");
 		// 글자만 읽지 못한 채널은 넣었으므로 오류로 세지 않는다. 오류는 첫 이유를 함께 적는다
@@ -144,8 +205,17 @@ summary{color:#ffb92a;padding:8px 0;cursor:pointer}summary h2{display:inline;col
 			if (i.reason == S::BadUtf8) renamed++;
 			else if (!i.duplicate && why.empty()) why = " (" + tr(S::LineNo, i.line) + ": " + tr(i.reason) + ")";
 		}
-		if (p.channels.empty()) { note = tr(S::NoReadable) + why; return false; }
+		if (p.channels.empty())
+		{
+			// 이 칸에 주소 하나만 붙여넣은 경우
+			std::string one = &body == &field(f, "text") ? clean(body) : "", fixed = one.empty() || one.find_first_of("#\n") != std::string::npos ? "" : repaired(one);
+			did = fixed.empty() ? "list: no channels" : "list: asked to confirm";
+			if (fixed.empty()) note = tr(S::NoReadable) + why;
+			else { f["text"] = fixed; note = tr(S::WebFixed, tr(S::WebAddList)); }
+			return false;
+		}
 		App::Added r = app.addChannels(std::move(p.channels), now);
+		did = r.error != S::None ? "list: could not save" : r.added + r.updated ? "list: saved" : "list: nothing new";
 		if (r.error != S::None) { note = tr(r.error); return false; }
 		note.clear();
 		auto part = [&](int n, S s) { if (n) note += (note.empty() ? "" : " · ") + tr(s, n); };
@@ -182,9 +252,11 @@ summary{color:#ffb92a;padding:8px 0;cursor:pointer}summary h2{display:inline;col
 		std::string got = r.path.empty() ? "" : r.path.substr(1, slash == std::string::npos ? slash : slash - 1), what = slash == std::string::npos ? "" : r.path.substr(slash + 1);
 		if (code.empty() || !same(got, code))
 		{
+			did = r.method == "POST" ? "sent to an old page" : "other address";
 			return refuse(404);
 		}
 		bool get = r.method == "GET" || r.method == "HEAD";
+		did = "page";
 		if (get && what.empty())
 		{
 			out.body = page(app, code, {});
@@ -205,6 +277,7 @@ summary{color:#ffb92a;padding:8px 0;cursor:pointer}summary h2{display:inline;col
 			const Channel* c = app.find(id);
 			std::string name = c ? c->label() : "";
 			good = what == "clear" ? app.clearAdded(now) : app.deleteAdded(id, now);
+			did = good ? "deleted" : "delete: nothing done";
 			// 이미 지운 것을 다시 누른 경우는 알릴 것이 없다
 			note = good ? (what == "clear" ? tr(S::PhoneCleared) : tr(S::PhoneDeleted, name)) : c || what == "clear" ? tr(S::PhoneCantSave) : "";
 		}
