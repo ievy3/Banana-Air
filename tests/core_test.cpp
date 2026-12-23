@@ -144,6 +144,7 @@ static void testTextJson()
 	s.recent = {"tv:1"};
 	s.volume = 35;
 	s.startTab = 2;
+	s.theme = ThemeId::Wave;
 	s.tabs[1] = {"radio:가", 7, "음악"};
 	s.tabs[0].group = NoGroup;
 	s.lang = Lang::Zh;
@@ -151,9 +152,16 @@ static void testTextJson()
 	CHECK(State::fromJson(s.toJson(), o));
 	EQ(o.toJson(), s.toJson());
 	EQ(o.tabs[1].index, 7);
+	CHECK(o.theme == ThemeId::Wave);
 	EQ(o.tabs[0].group, std::string(NoGroup));
 	CHECK(o.lang == Lang::Zh);
 	CHECK(!State::fromJson("{\"version\":2}", o));
+	// 테마가 없던 버전의 파일과 모르는 테마는 기본 테마로 읽고 나머지 설정은 살린다
+	for (const char* t : {"", ",\"theme\":\"neon\"", ",\"theme\":7"})
+	{
+		CHECK(State::fromJson(std::string("{\"version\":1,\"settings\":{\"volume\":35") + t + "}}", o));
+		CHECK(o.theme == ThemeId::Night && o.volume == 35);
+	}
 }
 
 static void testFirstRun()
@@ -1190,6 +1198,39 @@ static void testStream()
 	CHECK(t.fix(1) > 105 && t.last < 105.1);
 }
 
+static void testTheme()
+{
+	Fixture f(10, 3);
+	auto shown = [&] { std::string s = f.app->modalItems()[3]; return s.substr(s.find('\t') + 1); };
+	CHECK(f.app->state().theme == ThemeId::Night);
+	f.press({Btn::A});
+	f.playing();
+	size_t opened = f.player.opened.size();
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down});
+	EQ(f.app->modalCursor(), 3);
+	EQ(f.app->modalItems().size(), (size_t)4);
+	// 바꾸는 즉시 다시 그리게 하고, 재생과 창은 그대로 둔다
+	auto step = [&](Btn b, int want) {
+		unsigned rev = f.app->revision();
+		f.press({b});
+		CHECK((int)f.app->state().theme == want && f.app->revision() != rev);
+		EQ(shown(), std::string(tr(themeName((ThemeId)want))));
+	};
+	const int last = ThemeCount - 1;
+	for (int i = 1; i <= ThemeCount; i++) step(i % 2 ? Btn::Right : Btn::A, i % ThemeCount);	// 끝에서 처음으로 돈다
+	step(Btn::Left, last);
+	CHECK(f.app->modal() == Modal::Settings && f.st() == PlayState::Playing && f.player.opened.size() == opened);
+	f.run(1500);
+	CHECK(read(f.storage.path("state.json")).find(std::string("\"theme\": \"") + themeKey((ThemeId)last) + "\"") != std::string::npos);
+	f.launch();
+	CHECK((int)f.app->state().theme == last);
+	// 터치로도 바꾼다
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::A});
+	f.tapRect(lay::modalRow(3));
+	CHECK(f.app->state().theme == ThemeId::Night);
+	for (int i = 0; i < ThemeCount; i++) for (int k = i + 1; k < ThemeCount; k++) CHECK(themeName((ThemeId)i) != themeName((ThemeId)k) && std::string(themeKey((ThemeId)i)) != themeKey((ThemeId)k));
+}
+
 int main()
 {
 	testStream();
@@ -1207,6 +1248,7 @@ int main()
 	testFavoritesRecent();
 	testMenusAndExit();
 	testLanguage();
+	testTheme();
 	testHttp();
 	testPhone();
 	testSuspendAndScreenOff();

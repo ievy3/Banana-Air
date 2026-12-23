@@ -28,7 +28,7 @@ namespace ba
 		// 재생 화면: 음량 막대, 버튼 5열 2행, 아래 줄 3개
 		constexpr Rect volume{24, 146, 592, 28}, volumeTouch{12, 132, 616, 54};
 		inline Rect key(int i) { return {20 + (i % 5) * 121, 196 + (i / 5) * 82, 116, 76}; }
-		inline Rect foot(int i) { return {264 + i * 122, 416, 114, 44}; }		// 정보, 화면 끄기, 종료
+		inline Rect foot(int i) { return {i == 0 ? 248 : i == 1 ? 370 : 508, 416, i == 1 ? 130 : 114, 44}; }	// 정보, 화면 끄기(말이 길어 넓다), 종료
 
 		// 빈 화면
 		inline Rect empty(int i) { return {40 + i % 2 * 284, 330 + i / 2 * 62, 276, 54}; }	// 채널 추가, 다시 읽기, 종료, 메뉴

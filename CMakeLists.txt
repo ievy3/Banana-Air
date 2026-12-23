@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(BananaAir VERSION 0.3.1 LANGUAGES CXX)
+project(BananaAir VERSION 0.4.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE)
@@ -23,7 +23,9 @@ target_link_libraries(core-test core)
 add_test(NAME core COMMAND core-test)
 
 if(EXISTS ${BA_DEPS}/lib)
-	add_executable(banana-air src/main.cpp src/platform/phone_server.cpp src/platform/platform.cpp src/player/ffplayer.cpp src/player/mockplayer.cpp src/third_party/qrcodegen.cpp src/ui/canvas.cpp src/ui/views.cpp)
+	set(THEMES src/ui/theme.cpp src/ui/theme_dial.cpp src/ui/theme_night.cpp src/ui/theme_wave.cpp)
+	add_executable(banana-air src/main.cpp src/platform/phone_server.cpp src/platform/platform.cpp src/player/ffplayer.cpp src/player/mockplayer.cpp src/third_party/qrcodegen.cpp src/ui/canvas.cpp
+		${THEMES} src/ui/views.cpp)
 	target_include_directories(banana-air PRIVATE ${BA_DEPS}/include ${BA_DEPS}/include/SDL2 /usr/include/freetype2)
 	# 이름 뒤 숫자는 ABI 버전이다. SDL2와 FreeType은 BananaOS의 것을, FFmpeg은 함께 넣은 것을 쓴다
 	if(NOT BA_SDL)
@@ -37,8 +39,8 @@ if(EXISTS ${BA_DEPS}/lib)
 	target_link_options(banana-air PRIVATE -static-libstdc++ -static-libgcc -Wl,--allow-shlib-undefined)
 	set_target_properties(banana-air PROPERTIES BUILD_RPATH "${BA_DEPS}/lib" RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
-	# 문구가 화면의 제자리에 들어가는지 실제 글꼴로 잰다
-	add_executable(text-test tests/text_test.cpp src/ui/canvas.cpp)
+	# 문구가 화면의 제자리에 들어가는지 실제 글꼴로 재고, 테마마다 글자와 바탕의 명암비를 본다
+	add_executable(text-test tests/text_test.cpp src/ui/canvas.cpp ${THEMES})
 	target_include_directories(text-test PRIVATE ${BA_DEPS}/include ${BA_DEPS}/include/SDL2 /usr/include/freetype2)
 	target_link_libraries(text-test core ${BA_SDL} ${BA_FREETYPE})
 	target_link_options(text-test PRIVATE -static-libstdc++ -static-libgcc -Wl,--allow-shlib-undefined)
@@ -46,17 +48,23 @@ if(EXISTS ${BA_DEPS}/lib)
 	add_test(NAME text COMMAND text-test ${CMAKE_SOURCE_DIR}/assets/fonts)
 
 	set(IMG)
+	set(ART)
 	file(GLOB_RECURSE FONTS ${CMAKE_SOURCE_DIR}/assets/fonts/*)
 	foreach(n 16 32 64 128 256)
 		list(APPEND IMG icon${n}=${CMAKE_SOURCE_DIR}/assets/icons/graphite-${n}.png)
 	endforeach()
-	list(APPEND IMG night=${CMAKE_SOURCE_DIR}/assets/radio/night.png)
+	foreach(n night dial wave)
+		list(APPEND IMG radio-${n}=${CMAKE_SOURCE_DIR}/assets/radio/${n}.png)
+		list(APPEND ART ${CMAKE_SOURCE_DIR}/assets/radio/${n}.png)
+	endforeach()
 	add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/share/.stamp
+		# 이름이 바뀐 옛 그림이 설치 ZIP에 섞이지 않게 비우고 다시 만든다
+		COMMAND ${CMAKE_COMMAND} -E rm -rf ${CMAKE_BINARY_DIR}/share/images
 		COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/share/images
 		COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/assets/fonts ${CMAKE_BINARY_DIR}/share/fonts
 		COMMAND ${PYTHON3} ${CMAKE_SOURCE_DIR}/tools/pack_assets.py ${CMAKE_BINARY_DIR}/share/images ${IMG}
 		COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_BINARY_DIR}/share/.stamp
-		DEPENDS tools/pack_assets.py assets/radio/night.png ${FONTS} VERBATIM)
+		DEPENDS tools/pack_assets.py ${ART} ${FONTS} VERBATIM)
 	add_custom_target(assets ALL DEPENDS ${CMAKE_BINARY_DIR}/share/.stamp)
 	add_dependencies(banana-air assets)
 else()

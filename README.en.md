@@ -6,13 +6,13 @@ English · [简体中文](README.zh-CN.md) · [한국어](README.md)
 
 Banana Air plays internet TV and radio on BananaOS handhelds (RG DS and RG DS Plus). The broadcast appears on the top screen, and you pick channels on the bottom screen. The app's text is available in English, Simplified Chinese and Korean.
 
-![Screens captured on a PC with simulated channels: channel list, TV playback, radio playback, favorites](docs/screens-en.png)
+![Screens captured on a PC with simulated channels: Night Voyage channel list and radio, Coffeehouse Dial radio, Wave Club favorites](docs/screens-en.png)
 
-> **On an RG DS Plus, the screens, buttons and Add channels page have been checked, but playback has not. It has not been run on an RG DS yet.** Details are in the [test results](docs/TEST-RESULTS.md) (in Korean).
+> **On an RG DS Plus, the screens, themes, buttons and Add channels page have been checked, but playback has not. It has not been run on an RG DS yet.** Details are in the [test results](docs/TEST-RESULTS.md) (in Korean).
 
 ## Installation
 
-1. Unzip `Banana-Air-v0.3.1-rgds.zip` into the top folder of your SD card. You should now see `Banana Air.sh` and a `BananaAir` folder inside `roms/ports`.
+1. Unzip `Banana-Air-v0.4.0-rgds.zip` into the top folder of your SD card. You should now see `Banana Air.sh` and a `BananaAir` folder inside `roms/ports`.
 2. Start **Banana Air** from **Ports** in BananaOS.
 3. On the first screen, press A to add channels from your phone. You can also copy channel files to the card yourself.
 
@@ -21,6 +21,16 @@ To update, unzip the new version over the old one. Your channel files, favorites
 ## Changing the language
 
 To switch from English, open **START → Settings → Language** and press the → button once for 简体中文 (Simplified Chinese) or twice for 한국어 (Korean). The change takes effect right away and is remembered the next time you start the app. Channel names appear exactly as written in your lists, and song titles exactly as the station sends them.
+
+## Changing the theme
+
+Open **START → Settings → Theme** and choose one with ← and →. The change shows on both screens right away, does not interrupt playback, and is remembered the next time you start the app.
+
+| Theme | Look |
+| --- | --- |
+| Night Voyage (default) | Charcoal background, gold corner brackets as the cursor, mint lights |
+| Coffeehouse Dial | Walnut background, copper-edged buttons, a brass tuning scale for volume |
+| Wave Club | Cobalt background, stepped-corner buttons, an aqua cursor |
 
 ## Adding channels from your phone
 
@@ -67,7 +77,7 @@ https://example.invalid/live/index.m3u8
 | START | Menu | Menu |
 
 - Every button, tab, row and star on the bottom screen can also be tapped. Swipe up or down to scroll the list.
-- The yellow outline is your cursor, and the mint ▶ marks the channel that is playing. Browsing the list does not change the channel.
+- The highlighted row is your cursor, and ▶ marks the channel that is playing. Browsing the list does not change the channel.
 - The device's volume buttons and the app volume work separately.
 - **Screen off** turns off only the bottom screen while TV is playing, and both screens otherwise. Press any button or touch the bottom screen to turn them back on; that press or touch does nothing else.
 - Closing the lid stops playback. Open it again and press A on the Player screen to reconnect to the same channel.

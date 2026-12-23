@@ -55,8 +55,9 @@ namespace ba
 		void clip(const Rect* r);
 
 		void fill(Rect r, Color c);
-		void frame(Rect r, Color c, int t = 2);		// 모서리를 한 칸 비운 테두리
 		void box(Rect r, Color c);					// 모서리를 한 칸 비운 면
+		void steps(Rect r, Color c);				// 모서리를 4씩 두 단으로 깎은 면. 높이 16 이상
+		void dashes(Rect r, Color c);				// 가로 점선
 		int width(const std::string& s, Font f);	// 논리 단위
 		// cy는 글자의 가운데 높이. maxW를 넘으면 글자 경계에서 줄이고 …을 붙인다. 그린 너비를 돌려준다
 		int text(const std::string& s, int x, int cy, Font f, Color c, Align a = Align::Left, int maxW = 0);

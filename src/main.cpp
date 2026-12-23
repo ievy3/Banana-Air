@@ -97,7 +97,7 @@ int main(int argc, char** argv)
 		Canvas top(plat.top, fonts, plat.device()), bottom(plat.bottom, fonts, false);
 		if (!top.ok() || !bottom.ok()) return 1;
 		for (const char* s : {"16", "32", "64", "128", "256"}) top.loadImage(std::string("icon") + s, assets + "/images/icon" + s + ".img");
-		top.loadImage("night", assets + "/images/night.img");
+		for (int i = 0; i < ThemeCount; i++) { std::string n = std::string("radio-") + themeKey((ThemeId)i); top.loadImage(n, assets + "/images/" + n + ".img"); }
 
 		Storage storage(Platform::dataFolder());
 		std::unique_ptr<IScreenPlayer> player = opt.mock ? makeMockPlayer() : makeFfPlayer(findCaFile(), 720);
@@ -138,7 +138,7 @@ int main(int argc, char** argv)
 		script.next = ticks() + 200;
 
 		unsigned drawnTop = 0, drawnBottom = 0;
-		int64_t animAt = 0, frames = 0, slow = 0;
+		int64_t animAt = 0, frames = 0, slow = 0, drewTop = 0, drewBottom = 0;
 		int minute = -1, wifi = -2, battery = -2;
 		PlayState lastState = PlayState::Idle;
 		Btn held = Btn::None;
@@ -201,8 +201,8 @@ int main(int argc, char** argv)
 				else if (s.rfind("shot:", 0) == 0) script.shot = s.substr(5);
 				else if (s == "suspend") app.suspend(now);
 				else if (s == "state")
-					printf("state %s ch=%s title=\"%s\" err=%s screen=%s cursor=%d tab=%d modal=%d fav=%d vol=%d lang=%s phone=%s frames=%lld slow=%lld\n", stateName(app.playback().state()), app.playback().channel().id.c_str(),
-						app.playback().title().c_str(), errKey(app.playback().error()), app.screen() == Screen::List ? "list" : "player", app.cursor(), (int)app.tab(), (int)app.modal(), (int)app.state().favorites.size(), app.state().volume, langKey(app.state().lang), app.phone().c_str(), (long long)frames, (long long)slow);
+					printf("state %s ch=%s title=\"%s\" err=%s screen=%s cursor=%d tab=%d modal=%d fav=%d vol=%d lang=%s theme=%s phone=%s frames=%lld slow=%lld top=%lld bottom=%lld\n", stateName(app.playback().state()), app.playback().channel().id.c_str(),
+						app.playback().title().c_str(), errKey(app.playback().error()), app.screen() == Screen::List ? "list" : "player", app.cursor(), (int)app.tab(), (int)app.modal(), (int)app.state().favorites.size(), app.state().volume, langKey(app.state().lang), themeKey(app.state().theme), app.phone().c_str(), (long long)frames, (long long)slow, (long long)drewTop, (long long)drewBottom);
 				else if (pushButton(s, true)) pushButton(s, false);
 				else { printf("unknown step: %s\n", s.c_str()); rc = 2; break; }
 			}
@@ -257,6 +257,7 @@ int main(int argc, char** argv)
 				if (shot) top.capture(opt.shots + "/" + script.shot + "-top.bmp");
 				top.end();
 				drawnTop = app.revision();
+				drewTop++;
 				if (fresh) frames++;
 			}
 			if (again || shot || drawnBottom != app.revision() || (active && anim))
@@ -265,6 +266,7 @@ int main(int argc, char** argv)
 				if (shot) bottom.capture(opt.shots + "/" + script.shot + "-bottom.bmp");
 				bottom.end();
 				drawnBottom = app.revision();
+				drewBottom++;
 			}
 			script.shot.clear();
 			int64_t took = ticks() - now;

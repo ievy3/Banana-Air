@@ -552,7 +552,8 @@ namespace ba
 		case Modal::Settings:
 			v = {std::string(tr(S::SetLanguage)) + "\t" + langName(st.lang),
 				std::string(tr(S::SetStartTab)) + "\t" + tr(st.startTab < 0 ? S::LastTab : tabName(st.startTab)),
-				std::string(tr(S::SetWaves)) + "\t" + tr(st.waves ? S::On : S::Off)};
+				std::string(tr(S::SetWaves)) + "\t" + tr(st.waves ? S::On : S::Off),
+				std::string(tr(S::SetTheme)) + "\t" + tr(themeName(st.theme))};
 			break;
 		case Modal::Report:
 			// 휴대폰 파일은 이름이 길어 행 번호가 잘리므로 .m3u를 뺀다
@@ -621,7 +622,8 @@ namespace ba
 			rebuild();	// 그룹이 없는 채널을 묶는 이름이 바뀐다
 		}
 		else if (i == 1) st.startTab = (st.startTab + 1 + dir + TabCount + 1) % (TabCount + 1) - 1;
-		else st.waves = !st.waves;
+		else if (i == 2) st.waves = !st.waves;
+		else st.theme = (ThemeId)(((int)st.theme + dir + ThemeCount) % ThemeCount);
 		dirty(now);
 	}
 

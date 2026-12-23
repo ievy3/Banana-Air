@@ -15,16 +15,18 @@ SIZES = (("640x480", 1.0), ("1024x768", 1.6))
 pace = 1  # 기다리는 시간의 배수
 
 
-def run(size, script, lists=True):
-    d = tempfile.mkdtemp(prefix="banana-air-input-")
+def run(size, script, lists=True, home=None):
+    """home을 주면 그 폴더로 켜고 지우지 않는다. shot으로 찍은 그림도 그곳에 남는다"""
+    d = home or tempfile.mkdtemp(prefix="banana-air-input-")
     if lists:
         for f in ("tv.m3u", "radio.m3u"):
             shutil.copy(os.path.join(HERE, "lists", f), d)
     script = re.sub(r"(wait:|hold:\w+:)(\d+)", lambda m: m[1] + str(int(m[2]) * pace), script)
-    p = subprocess.run([BIN, "--mock", "--dir", d, "--size", size, "--script", script], capture_output=True, timeout=60 * pace,
+    p = subprocess.run([BIN, "--mock", "--dir", d, "--size", size, "--shots", d, "--script", script], capture_output=True, timeout=60 * pace,
                        env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy"))
     out = p.stdout.decode("utf-8", "replace")
-    shutil.rmtree(d)
+    if not home:
+        shutil.rmtree(d)
     st = [dict(re.findall(r'(\w+)=("[^"]*"|\S*)', l), st=l.split()[1]) for l in out.splitlines() if l.startswith("state ")]
     return st, out, p.returncode
 
@@ -104,7 +106,37 @@ def language(size, k):
     assert [x["modal"] for x in st] == ["0", "1", "4", "4", "0"] and [x["lang"] for x in st] == ["en", "en", "en", "zh", "zh"], out
 
 
-tests = [f for f in (rows_corners, star_and_scroll, touch_only, buttons_only, screen_off, empty, language)]
+def theme(size, k):
+    """테마를 바꾸면 두 화면을 바로 다시 그리고, 다시 켜도 같은 그림이 나온다"""
+    d = tempfile.mkdtemp(prefix="banana-air-input-")
+    w, h = map(int, size.split("x"))
+    skip = int(49 * k)      # 위 화면의 머리글에는 시계가 있어 빼고 견준다
+
+    def shot(name):
+        out = []
+        for side in ("top", "bottom"):
+            b = open(os.path.join(d, f"{name}-{side}.bmp"), "rb").read()
+            at = int.from_bytes(b[10:14], "little")
+            out.append(b[at:at + (w * 3 + 3) // 4 * 4 * (h - skip)])     # BMP는 아래 줄부터 있다
+        return out
+    try:
+        settings = "wait:4200,Start,Down,Down,Down,A,Down,Down,Down,"
+        # shot은 두 화면을 억지로 다시 그리므로, 스스로 다시 그리는지는 그림을 찍지 않고 센다
+        st, out, _ = run(size, settings + "wait:300,state,Right,wait:300,state")
+        assert all(int(st[1][n]) > int(st[0][n]) for n in ("top", "bottom")), "바꿔도 다시 그리지 않음\n" + out
+        st, out, _ = run(size, settings + "shot:night,Right,state,shot:dial,tap:200:252,state,shot:wave,wait:1500,state", home=d)
+        assert [x["theme"] for x in st] == ["dial", "wave", "wave"] and all(x["modal"] == "4" for x in st), out
+        live = {n: shot(n) for n in ("night", "dial", "wave")}
+        for side in (0, 1):
+            assert len({live[n][side] for n in live}) == 3, "바꿔도 화면이 그대로\n" + out
+        st, out, _ = run(size, "state," + settings + "shot:again", home=d)
+        assert st[0]["theme"] == "wave", "다시 켜면 테마가 돌아옴\n" + out
+        assert shot("again") == live["wave"], "바로 바꾼 화면과 다시 켠 화면이 다름\n" + out
+    finally:
+        shutil.rmtree(d)
+
+
+tests = [f for f in (rows_corners, star_and_scroll, touch_only, buttons_only, screen_off, empty, language, theme)]
 bad = 0
 with concurrent.futures.ThreadPoolExecutor(6) as pool:
     jobs = [(f, size, k, pool.submit(f, size, k)) for f in tests for size, k in SIZES]

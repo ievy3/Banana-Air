@@ -18,6 +18,11 @@ for l in libavformat.so.61 libavcodec.so.61 libavutil.so.59 libswresample.so.5 l
 aarch64-linux-gnu-strip --strip-unneeded "$G/bin/banana-air" "$G"/lib/*
 cp -r "$APP/share" "$G/share"
 rm -f "$G/share/.stamp"
+# 그림이 빠져도 앱은 빈자리로 켜지므로 여기서 막는다
+for f in "$ROOT"/assets/radio/*.png; do
+	n=radio-$(basename "$f" .png).img
+	[ -s "$G/share/images/$n" ] || { echo "라디오 그림이 없음: $n" >&2; exit 1; }
+done
 cp "$ROOT/packaging/samples/"*.m3u "$G/samples/"
 # 메뉴용 그림은 다른 앱과 크기가 맞게 둘레를 비운 것이다
 cp "$ROOT/assets/launcher/Banana Air.png" "$P/media/box/Banana Air.png"
@@ -31,6 +36,7 @@ guide README.md 사용안내.md
 guide README.en.md README.md
 guide README.zh-CN.md README.zh-CN.md
 cp "$ROOT/docs/TEST-RESULTS.md" "$G/시험결과.md"
+if grep -nE '@[0-9a-z]+' "$G/시험결과.md"; then echo "시험 결과에 채우지 않은 칸이 있음" >&2; exit 1; fi
 echo "$VERSION" > "$G/VERSION"
 
 # 라이선스와, FFmpeg에서 바꾼 부분

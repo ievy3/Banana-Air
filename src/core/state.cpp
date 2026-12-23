@@ -11,6 +11,12 @@ namespace ba
 {
 	static const char* tabKeys[TabCount] = {"tv", "radio", "favorites", "recent"};
 
+	const char* themeKey(ThemeId t)
+	{
+		static const char* const keys[ThemeCount] = {"night", "dial", "wave"};
+		return keys[(int)t];
+	}
+
 	static int tabFromKey(const std::string& k, int def)
 	{
 		for (int i = 0; i < TabCount; i++) if (k == tabKeys[i]) return i;
@@ -26,7 +32,7 @@ namespace ba
 		Json j = Json::object();
 		j.set("version", 1).set("favorites", list(favorites)).set("recent", list(recent)).set("last", last);
 		j.set("tab", tabKeys[(int)tab]).set("tabs", t);
-		j.set("settings", Json::object().set("language", langKey(lang)).set("startTab", startTab < 0 ? "last" : tabKeys[startTab]).set("waves", waves).set("volume", volume));
+		j.set("settings", Json::object().set("language", langKey(lang)).set("startTab", startTab < 0 ? "last" : tabKeys[startTab]).set("waves", waves).set("volume", volume).set("theme", themeKey(theme)));
 		return j.dump() + "\n";
 	}
 
@@ -60,6 +66,7 @@ namespace ba
 		s.startTab = tabFromKey(set["startTab"].str(), -1);
 		s.waves = set["waves"].boolean(true);
 		s.volume = std::min(100, std::max(0, set["volume"].num(60)));
+		for (int i = 0; i < ThemeCount; i++) if (set["theme"].str() == themeKey((ThemeId)i)) s.theme = (ThemeId)i;	// 모르는 값은 기본 테마
 		out = s;
 		return true;
 	}

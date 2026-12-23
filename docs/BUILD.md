@@ -26,7 +26,7 @@ arm64 패키지는 `dpkg --add-architecture arm64`와 ports.ubuntu.com 저장소
 ```bash
 scripts/build-deps.sh aarch64
 scripts/build.sh aarch64
-scripts/package.sh            # dist/Banana-Air-v0.3.1-rgds.zip
+scripts/package.sh            # dist/Banana-Air-v0.4.0-rgds.zip
 ```
 
 중간 파일은 `/tmp/banana-air-build`에 놓습니다. Windows 드라이브(`/mnt/...`)에서는 압축을 푸는 데만 몇 분이 걸리기 때문입니다. 다른 곳을 쓰려면 `BA_BUILD`를 정합니다.
@@ -51,7 +51,7 @@ LD_LIBRARY_PATH=/usr/lib/x86_64-linux-gnu BANANA_AIR_HOME=~/air /tmp/banana-air-
 
 ## 시험
 
-화면을 고친 뒤에는 한 번에 확인하는 명령이 있습니다. 빌드하고 `core-test`, `text-test`, `input_test.py`를 돌린 다음 화면을 찍어 `out/ui/<언어>/`에 PNG로 남깁니다. 세 언어를 모두 보려면 `ko` 대신 `all`을 씁니다.
+화면을 고친 뒤에는 한 번에 확인하는 명령이 있습니다. 빌드하고 `core-test`, `text-test`, `input_test.py`를 돌린 다음 세 테마의 화면을 찍어 `out/ui/<테마>/<언어>/`에 PNG로 남깁니다. 세 언어를 모두 보려면 `ko` 대신 `all`을 쓰고, 테마 하나만 보려면 뒤에 `night`, `dial`, `wave` 가운데 하나를 붙입니다.
 
 ```bash
 bash scripts/ui-check.sh ko
@@ -71,13 +71,13 @@ tests/ui-shots.sh            /tmp/banana-air-build/x86_64/app/bin/banana-air /tm
 | 시험 | 보는 것 |
 | --- | --- |
 | `core-test` | 목록 읽기, 탭과 커서, 즐겨찾기, 재시도 규칙, 저장 |
-| `text-test` | 세 언어의 문구가 두 해상도에서 제자리에 들어가는지, 글꼴에 없는 글자가 있는지 |
+| `text-test` | 세 언어의 문구가 두 해상도에서 제자리에 들어가는지, 글꼴에 없는 글자가 있는지, 테마마다 글자와 바탕의 명암비가 충분한지 |
 | `stream_test.py` | 로컬 HTTP·HTTPS 서버로 실제 재생, 빠른 전환, 장애, 인증서 거부 |
 | `soak.py` | TV와 라디오를 오래 재생하며 메모리와 끊김 |
 | `input_test.py` | 버튼만으로, 터치만으로, 행 모서리 터치. 두 해상도. 실패한 것만 네 배 느리게 다시 해서 바쁜 PC 때문인지 가림 |
 | `phone_test.py` | 채널 추가 화면을 연 프로그램에 HTTP로 접속해 추가, 틀린 번호, 깨진 요청, 느린 접속, 닫은 뒤의 거부. 8090번부터의 포트를 씀 |
 | `install_test.sh` | 설치 ZIP을 풀어 실행 스크립트로 실행, 덮어쓰기, 종료, 지우기. qemu 필요 |
-| `ui-shots.sh` | 두 해상도와 세 언어로 주요 화면을 그림으로 저장. `BA_LANGS=zh`처럼 하나만 고를 수 있음 |
+| `ui-shots.sh` | 세 테마, 세 언어, 두 해상도로 주요 화면을 그림으로 저장. `BA_THEMES=wave BA_LANGS=zh`처럼 일부만 고를 수 있음 |
 
 `-DCMAKE_CXX_FLAGS="-fsanitize=address,undefined"`로 빌드한 파일도 같은 스크립트로 시험할 수 있습니다. 느린 환경에서는 `BA_SLOW=2`, 함께 돌릴 개수는 `BA_JOBS`로 정합니다.
 
@@ -87,9 +87,13 @@ tests/ui-shots.sh            /tmp/banana-air-build/x86_64/app/bin/banana-air /tm
 | --- | --- |
 | `src/core` | 목록, 상태 저장, 화면 전환과 재생 규칙, 휴대폰 페이지. SDL과 FFmpeg, 소켓을 쓰지 않음 |
 | `src/player` | FFmpeg 재생기와 모의 재생기 |
-| `src/ui` | 글꼴과 두 화면 그리기 |
+| `src/ui` | 글꼴과 두 화면 그리기. 무엇을 어디에 그릴지는 `views.cpp`, 테마마다 다른 색과 모양은 `theme_*.cpp` |
 | `src/platform` | 패널, 버튼, 터치, 덮개, 백라이트, 저장 위치, 휴대폰의 접속. 기기별 차이는 여기에만 둠 |
 | `src/third_party` | QR 코드 생성기 1.8.0(Project Nayuki, MIT). BananaOS 소스에 든 것과 같은 파일이고 고치지 않음 |
+
+## 테마
+
+심야 항로(`night`, 기본), 다방 주파수(`dial`), 파도 클럽(`wave`)이 있고, 고른 테마는 `state.json`의 `settings.theme`에 저장합니다. 고치거나 더하는 방법은 [UI-REDESIGN.md](UI-REDESIGN.md#테마의-구조)에 있습니다. 라디오 배경 그림은 `design/`의 SVG에서 만들며, 고친 뒤 `python3 tools/radio_art.py`로 다시 만듭니다.
 
 ## 문구와 언어
 

@@ -109,14 +109,14 @@ namespace ba
 	bool Canvas::loadImage(const std::string& name, const std::string& path)
 	{
 		FILE* f = fopen(path.c_str(), "rb");
-		if (!f) { SDL_Log("image: %s", path.c_str()); return false; }
+		if (!f) { SDL_Log("image error: %s", path.c_str()); return false; }
 		char magic[4];
 		uint32_t d[2];
 		bool ok = fread(magic, 4, 1, f) == 1 && !memcmp(magic, "BAIM", 4) && fread(d, 8, 1, f) == 1 && d[0] <= 4096 && d[1] <= 4096;
 		std::vector<uint8_t> b;
 		if (ok) { b.resize((size_t)d[0] * d[1] * 4); ok = fread(b.data(), b.size(), 1, f) == 1; }
 		fclose(f);
-		if (!ok) return false;
+		if (!ok) { SDL_Log("image error: %s", path.c_str()); return false; }
 		SDL_Texture* t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, d[0], d[1]);
 		if (!t) return false;
 		SDL_UpdateTexture(t, nullptr, b.data(), d[0] * 4);
@@ -184,13 +184,22 @@ namespace ba
 		SDL_RenderFillRects(ren, a, 3);
 	}
 
-	void Canvas::frame(Rect r, Color c, int t)
+	void Canvas::steps(Rect r, Color c)
 	{
-		SDL_Rect p = px(r);
-		int u = std::max(1, (int)std::lround(t * scale));
-		SDL_Rect a[4] = {{p.x + u, p.y, p.w - 2 * u, u}, {p.x + u, p.y + p.h - u, p.w - 2 * u, u}, {p.x, p.y + u, u, p.h - 2 * u}, {p.x + p.w - u, p.y + u, u, p.h - 2 * u}};
+		SDL_Rect a[5] = {px({r.x + 8, r.y, r.w - 16, 4}), px({r.x + 4, r.y + 4, r.w - 8, 4}), px({r.x, r.y + 8, r.w, r.h - 16}),
+			px({r.x + 4, r.y + r.h - 8, r.w - 8, 4}), px({r.x + 8, r.y + r.h - 4, r.w - 16, 4})};
 		SDL_SetRenderDrawColor(ren, c.r, c.g, c.b, c.a);
-		SDL_RenderFillRects(ren, a, 4);
+		SDL_RenderFillRects(ren, a, 5);
+	}
+
+	void Canvas::dashes(Rect r, Color c)
+	{
+		// 간격이 들쭉날쭉하지 않게 글꼴 한 칸으로 잰다: 두 칸 긋고 한 칸 띄운다
+		std::vector<SDL_Rect> a;
+		SDL_Rect p = px(r);
+		for (int x = p.x; x < p.x + p.w; x += 3 * unit) a.push_back({x, p.y, std::min(2 * unit, p.x + p.w - x), p.h});
+		SDL_SetRenderDrawColor(ren, c.r, c.g, c.b, c.a);
+		SDL_RenderFillRects(ren, a.data(), (int)a.size());
 	}
 
 	int Canvas::width(const std::string& s, Font f)
