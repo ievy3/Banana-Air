@@ -105,6 +105,7 @@ namespace ba
 		if (!first && !all.empty() && (!failed.empty() || missing == Files))
 		{
 			say(missing == Files ? tr(S::KeepNoFile) : tr(S::KeepBadFile, failed), now, 4000);
+			heard = Cue::No;
 			return;
 		}
 		for (int i = 0; i < Files; i++) parts[i] = std::move(next[i]);
@@ -115,6 +116,7 @@ namespace ba
 		if (dup) msg += " · " + tr(S::Duplicates, dup);
 		if (err) msg += " · " + tr(S::Errors, err);
 		if (all.empty()) msg = tr(S::NoReadable);
+		heard = all.empty() ? Cue::No : Cue::Ok;
 		if (!first || ((dup || err) && !all.empty())) say(msg, now, 4000);
 		rev++;
 	}
@@ -374,13 +376,20 @@ namespace ba
 		remember();
 	}
 
-	void App::moveCursor(int d) { setCursor(cursor() + d); }
+	void App::moveCursor(int d)
+	{
+		int before = cursor();
+		setCursor(before + d);
+		if (cursor() != before) heard = Cue::Move;
+	}
 
 	void App::setTab(int t, int64_t now)
 	{
 		remember();
 		velocity = 0;
+		Tab before = st.tab;
 		st.tab = (Tab)((t % TabCount + TabCount) % TabCount);
+		if (st.tab != before) heard = Cue::Tab;
 		keepVisible();
 		dirty(now);
 	}
@@ -396,6 +405,7 @@ namespace ba
 		rebuild();
 		const Channel* c = find(id);
 		say(tr(add ? S::FavAdded : S::FavRemoved, (c ? *c : pb.channel()).label()), now, 1800);
+		heard = add ? Cue::On : Cue::Off;
 		dirty(now);
 	}
 
@@ -423,6 +433,7 @@ namespace ba
 		// 이미 나오고 있는 방송이면 다시 연결하지 않고 재생 화면으로만 간다. 아직 안 나오는데 주소가 바뀌었으면 새 주소로 연결한다
 		if (!(isCurrent(c) && pb.active() && (pb.state() == PlayState::Playing || pb.opened() == c.url))) startPlaying(c, now);
 		scr = Screen::Player;
+		heard = Cue::Ok;
 		rev++;
 	}
 
@@ -433,8 +444,9 @@ namespace ba
 	void App::step(int dir, int64_t now)
 	{
 		std::string id = pb.neighbor(dir, [this](const std::string& i) { return find(i) != nullptr; });
-		if (id.empty()) { say(tr(pb.hasChannel() ? S::NoStep : S::NothingPlaying), now, 1600); return; }
+		if (id.empty()) { say(tr(pb.hasChannel() ? S::NoStep : S::NothingPlaying), now, 1600); heard = Cue::No; return; }
 		pb.again(Channel(*find(id)), now);
+		heard = Cue::Ok;
 		dirty(now);
 	}
 
@@ -444,6 +456,7 @@ namespace ba
 		if (pb.active()) pb.stop();
 		else
 		{
+			heard = Cue::Ok;
 			const Channel* c = find(pb.channel().id);	// 목록이 바뀌었으면 새 주소로
 			Channel next = c ? *c : pb.channel();
 			std::vector<std::string> order;		// 그사이 늘어난 채널도 이전·다음으로 갈 수 있게 한다
@@ -556,7 +569,8 @@ namespace ba
 			v = {std::string(tr(S::SetLanguage)) + "\t" + langName(st.lang),
 				std::string(tr(S::SetStartTab)) + "\t" + tr(st.startTab < 0 ? S::LastTab : tabName(st.startTab)),
 				std::string(tr(S::SetWaves)) + "\t" + tr(st.waves ? S::On : S::Off),
-				std::string(tr(S::SetTheme)) + "\t" + tr(themeName(st.theme))};
+				std::string(tr(S::SetTheme)) + "\t" + tr(themeName(st.theme)),
+				std::string(tr(S::SetSounds)) + "\t" + (st.menuSounds ? std::to_string(st.menuSounds) + "%" : tr(S::Off))};
 			break;
 		case Modal::Report:
 			// 휴대폰 파일은 이름이 길어 행 번호가 잘리므로 .m3u를 뺀다
@@ -575,17 +589,18 @@ namespace ba
 			const Channel* c = nullptr;
 			if (scr == Screen::Player && pb.hasChannel()) c = &pb.channel();
 			else if (!rows().empty()) c = &all[rows()[cursor()]];
-			if (!c) { say(tr(S::NoSelection), now, 1600); closeModal(); return; }
+			if (!c) { say(tr(S::NoSelection), now, 1600); closeModal(); heard = Cue::No; return; }
 			detailCh = *c;
 			detailSet = true;
 		}
 		if (m == Modal::Phone)
 		{
-			if (!canWrite) { say(tr(S::PhoneCantSave), now, 4000); closeModal(); return; }
+			if (!canWrite) { say(tr(S::PhoneCantSave), now, 4000); closeModal(); heard = Cue::No; return; }
 			phoneUrl.clear();
 			phoneNew.clear();
 		}
 		mod = m;
+		heard = Cue::Ok;
 		modCur = modTop = 0;
 		if (m == Modal::Groups)
 		{
@@ -610,11 +625,13 @@ namespace ba
 			phoneNew.clear();
 		}
 		mod = Modal::None;
+		heard = Cue::Back;
 		detailSet = false;
 		rev++;
 	}
 
-	void App::changeSetting(int i, int dir, int64_t now)
+	// wrap: A나 터치는 한 방향뿐이라 끝에서 처음으로 돌아간다. 음량은 ← →로는 양 끝에서 멈춘다
+	void App::changeSetting(int i, int dir, bool wrap, int64_t now)
 	{
 		if (i == 0)
 		{
@@ -626,7 +643,15 @@ namespace ba
 		}
 		else if (i == 1) st.startTab = (st.startTab + 1 + dir + TabCount + 1) % (TabCount + 1) - 1;
 		else if (i == 2) st.waves = !st.waves;
-		else st.theme = (ThemeId)(((int)st.theme + dir + ThemeCount) % ThemeCount);
+		else if (i == 3) st.theme = (ThemeId)(((int)st.theme + dir + ThemeCount) % ThemeCount);
+		else
+		{
+			int step = st.menuSounds / SoundStep + dir, last = 100 / SoundStep;
+			int v = SoundStep * (wrap && step > last ? 0 : std::max(0, std::min(step, last)));
+			if (v == st.menuSounds) return;
+			st.menuSounds = v;
+		}
+		heard = Cue::Ok;
 		dirty(now);
 	}
 
@@ -635,6 +660,7 @@ namespace ba
 		(void)now;
 		// 라디오는 두 화면을, TV는 조작 화면만 끈다. 아무 버튼이나 누르면 돌아온다
 		off = pb.active() && pb.channel().kind == Kind::TV ? PanelsOff::Bottom : PanelsOff::Both;
+		heard = Cue::Back;
 		rev++;
 	}
 
@@ -649,7 +675,9 @@ namespace ba
 			else if (i == 2)
 			{
 				reload(now);
+				Cue result = heard;		// 결과 창이 열려도 읽은 결과의 소리를 낸다
 				if (!problems.empty()) openModal(Modal::Report, now);
+				heard = result;
 			}
 			else if (i == 3) openModal(Modal::Settings, now);
 			else if (i == 4) screenOff(now);
@@ -664,18 +692,22 @@ namespace ba
 			rebuild();
 			scr = Screen::List;		// 재생 화면에서 골랐다면 거른 목록을 보여 준다
 			closeModal();
+			heard = Cue::Ok;
 			dirty(now);
 			break;
 		}
-		case Modal::Settings: changeSetting(i, 1, now); break;
+		case Modal::Settings: changeSetting(i, 1, true, now); break;
 		case Modal::Exit:
 			if (i == 1) quit = true;
 			closeModal();
 			break;
 		case Modal::Delete:
-			if (i == 1) deleteAdded(detailCh.id, now);
+		{
+			bool gone = i == 1 && deleteAdded(detailCh.id, now);
 			closeModal();
+			if (i == 1) heard = gone ? Cue::Off : Cue::No;
 			break;
+		}
 		default: closeModal(); break;
 		}
 	}
@@ -685,9 +717,13 @@ namespace ba
 		if (b == Btn::B || (b == Btn::Start && mod == Modal::Menu)) { closeModal(); return; }
 		if (mod == Modal::Exit || mod == Modal::Delete)
 		{
-			if (b == Btn::Left) modCur = 0;
-			else if (b == Btn::Right) modCur = 1;
-			else if (b == Btn::A) modalPick(modCur, now);
+			if (b == Btn::A) modalPick(modCur, now);
+			else if (b == Btn::Left || b == Btn::Right)
+			{
+				int to = b == Btn::Right;
+				if (modCur != to) heard = Cue::Move;
+				modCur = to;
+			}
 			rev++;
 			return;
 		}
@@ -700,19 +736,23 @@ namespace ba
 		if (mod == Modal::Phone) return;
 		int n = (int)modalItems().size();
 		int d = b == Btn::Up ? -1 : b == Btn::Down ? 1 : 0;
-		if (mod == Modal::Settings && (b == Btn::Left || b == Btn::Right)) { changeSetting(modCur, b == Btn::Left ? -1 : 1, now); return; }
+		if (mod == Modal::Settings && (b == Btn::Left || b == Btn::Right)) { changeSetting(modCur, b == Btn::Left ? -1 : 1, false, now); return; }
 		if (b == Btn::Left) d = -lay::ModalRows;
 		if (b == Btn::Right) d = lay::ModalRows;
 		if (mod == Modal::Report)
 		{
 			if (b == Btn::A) { closeModal(); return; }
+			int before = modTop;
 			modTop = std::max(0, std::min(modTop + d, n - lay::ModalRows));
+			if (modTop != before) heard = Cue::Move;
 			rev++;
 			return;
 		}
 		if (d)
 		{
+			int before = modCur;
 			modCur = std::max(0, std::min(modCur + d, n - 1));
+			if (modCur != before) heard = Cue::Move;
 			modTop = std::max(modCur - lay::ModalRows + 1, std::min(modTop, modCur));
 			rev++;
 		}
@@ -730,11 +770,26 @@ namespace ba
 			say(tr(S::Cancelled), now, 1600);
 			return;
 		}
-		if (scr == Screen::Player) { scr = Screen::List; rev++; }
+		if (scr == Screen::Player) { scr = Screen::List; heard = Cue::Back; rev++; }
 		else openModal(Modal::Exit, now);
 	}
 
 	void App::button(Btn b, int64_t now)
+	{
+		bool onAir = pb.active();
+		heard = Cue::None;
+		press(b, now);
+		ring(onAir);
+	}
+
+	// onAir는 누르기 전의 상태다. 듣던 방송을 멈추거나 채널을 넘기는 버튼도 조용하고, 방송을 처음 켜는 버튼은 소리가 난다
+	void App::ring(bool onAir)
+	{
+		if (!onAir && heard != Cue::None && st.menuSounds && !quit && onCue) onCue(heard, st.menuSounds);
+		heard = Cue::None;
+	}
+
+	void App::press(Btn b, int64_t now)
 	{
 		if (b == Btn::None) return;
 		if (off != PanelsOff::None) { off = PanelsOff::None; rev++; return; }
@@ -746,13 +801,14 @@ namespace ba
 			if (b == Btn::A) openModal(Modal::Phone, now);
 			else if (b == Btn::X) reload(now);
 			else if (b == Btn::B) back(now);
-			else if (b == Btn::Select && pb.hasChannel()) { scr = Screen::Player; rev++; }
+			else if (b == Btn::Select && pb.hasChannel()) { scr = Screen::Player; heard = Cue::Ok; rev++; }
 			return;
 		}
 		if (b == Btn::B) { back(now); return; }
 		if (b == Btn::Y) { openModal(Modal::Groups, now); return; }
 		if (scr == Screen::Player)
 		{
+			int volume = st.volume;
 			switch (b)
 			{
 			case Btn::A: toggle(now); break;
@@ -761,9 +817,10 @@ namespace ba
 			case Btn::Left: setVolume(st.volume - 5, now); break;
 			case Btn::Right: setVolume(st.volume + 5, now); break;
 			case Btn::X: if (pb.hasChannel()) toggleFavorite(pb.channel().id, now); break;
-			case Btn::Select: scr = Screen::List; rev++; break;
+			case Btn::Select: scr = Screen::List; heard = Cue::Back; rev++; break;
 			default: break;
 			}
+			if (st.volume != volume) heard = Cue::Move;
 			return;
 		}
 		switch (b)
@@ -777,8 +834,8 @@ namespace ba
 		case Btn::A: playSelected(now); break;
 		case Btn::X: if (!rows().empty()) toggleFavorite(all[rows()[cursor()]].id, now); break;
 		case Btn::Select:
-			if (pb.hasChannel()) { scr = Screen::Player; rev++; }
-			else say(tr(S::NothingPlaying), now, 1600);
+			if (pb.hasChannel()) { scr = Screen::Player; heard = Cue::Ok; rev++; }
+			else { say(tr(S::NothingPlaying), now, 1600); heard = Cue::No; }
 			break;
 		default: break;
 		}
@@ -830,6 +887,14 @@ namespace ba
 	}
 
 	void App::touch(Touch t, int x, int y, int64_t now)
+	{
+		bool onAir = pb.active();
+		heard = Cue::None;
+		finger(t, x, y, now);
+		ring(onAir);
+	}
+
+	void App::finger(Touch t, int x, int y, int64_t now)
 	{
 		if (t == Touch::Down)
 		{
@@ -908,7 +973,7 @@ namespace ba
 			return;
 		}
 		if (h >= HModal) { modCur = h - HModal; if (mod != Modal::Report) modalPick(modCur, now); return; }
-		if (h >= HEmpty) { static const Btn b[4] = {Btn::A, Btn::X, Btn::B, Btn::Start}; button(b[h - HEmpty], now); return; }
+		if (h >= HEmpty) { static const Btn b[4] = {Btn::A, Btn::X, Btn::B, Btn::Start}; press(b[h - HEmpty], now); return; }
 		if (h >= HConfirm) { modalPick(h - HConfirm, now); return; }
 		if (h == HModalClose) { closeModal(); return; }
 		if (h == HDelete) { openModal(Modal::Delete, now); return; }
@@ -922,19 +987,19 @@ namespace ba
 		if (h >= HKey)
 		{
 			static const Btn keys[10] = {Btn::L, Btn::Left, Btn::A, Btn::Right, Btn::R, Btn::Select, Btn::X, Btn::Y, Btn::B, Btn::Start};
-			button(keys[h - HKey], now);
+			press(keys[h - HKey], now);
 			return;
 		}
 		if (h >= HControl)
 		{
 			if (h == HControl + 3) openModal(Modal::Menu, now);
-			else if (!pb.hasChannel()) say(tr(S::NothingPlaying), now, 1600);
+			else if (!pb.hasChannel()) { say(tr(S::NothingPlaying), now, 1600); heard = Cue::No; }
 			else if (h == HControl + 1) toggle(now);
 			else step(h == HControl ? -1 : 1, now);
 			return;
 		}
 		if (h == HGroup) { openModal(Modal::Groups, now); return; }
-		if (h == HNow) { button(Btn::Select, now); return; }
+		if (h == HNow) { press(Btn::Select, now); return; }
 		if (h >= HTab + 10) { setTab((int)st.tab + (h == HTab + 10 ? -1 : 1), now); return; }
 		if (h >= HTab) setTab(h - HTab, now);
 	}

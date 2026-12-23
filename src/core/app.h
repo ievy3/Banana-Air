@@ -1,8 +1,10 @@
 // 앱의 상태와 조작. 화면을 그리는 코드와 SDL을 모르고, 시각은 밖에서 받는다.
 #pragma once
+#include "cue.h"
 #include "layout.h"
 #include "playback.h"
 #include "state.h"
+#include <functional>
 #include <unordered_map>
 
 namespace ba
@@ -27,6 +29,8 @@ namespace ba
 		void suspend(int64_t now);	// 덮개를 닫거나 절전에서 돌아옴: 연결을 닫고 정지 상태로
 		void shutdown();			// 상태를 저장하고 재생을 닫는다
 		bool quitting() const { return quit; }
+		std::function<void(Cue, int volume)> onCue;		// 메뉴 소리. 버튼이나 터치 한 번에 많아야 하나
+		static constexpr int SoundsRow = 4;		// 설정에서 메뉴 소리의 줄
 
 		// ---- 화면이 읽는 값
 		const std::vector<Channel>& channels() const { return all; }
@@ -90,6 +94,7 @@ namespace ba
 			HModalClose = 700, HDelete = 710, HModal = 1000, HConfirm = 800, HEmpty = 900, HRow = 100000, HStar = 200000 };
 
 	private:
+		static constexpr int SoundStep = 20;	// 메뉴 소리 음량의 한 칸
 		static constexpr int Files = 4;		// tv.m3u, phone-tv.m3u, radio.m3u, phone-radio.m3u
 		void adopt(bool first);				// 파일마다 읽은 결과를 한 목록으로 합친다
 		bool savePhone(int file, const std::string& text);
@@ -101,11 +106,14 @@ namespace ba
 		void setTab(int t, int64_t now);
 		void toggleFavorite(const std::string& id, int64_t now);
 		void setVolume(int v, int64_t now);
+		void press(Btn b, int64_t now);
+		void finger(Touch t, int x, int y, int64_t now);
+		void ring(bool onAir);
 		void openModal(Modal m, int64_t now);
 		void closeModal();
 		void modalButton(Btn b, int64_t now);
 		void modalPick(int i, int64_t now);
-		void changeSetting(int i, int dir, int64_t now);
+		void changeSetting(int i, int dir, bool wrap, int64_t now);
 		void back(int64_t now);
 		void say(const std::string& s, int64_t now, int ms = 2600);
 		void dirty(int64_t now) { rev++; if (!saveAt) saveAt = now + 1000; }
@@ -143,6 +151,7 @@ namespace ba
 		PanelsOff off = PanelsOff::None;
 		bool quit = false, canWrite = true, saveFailed = false;
 		unsigned rev = 1;
+		Cue heard = Cue::None;				// 이번 조작의 소리. 나중에 정한 것이 이긴다
 
 		// 터치
 		int pressTarget = 0, downX = 0, downY = 0, lastY = 0;

@@ -100,8 +100,10 @@ int main(int argc, char** argv)
 		for (int i = 0; i < ThemeCount; i++) { std::string n = std::string("radio-") + themeKey((ThemeId)i); top.loadImage(n, assets + "/images/" + n + ".img"); }
 
 		Storage storage(Platform::dataFolder());
-		std::unique_ptr<IScreenPlayer> player = opt.mock ? makeMockPlayer() : makeFfPlayer(findCaFile(), 720);
+		auto speaker = std::make_shared<Speaker>();
+		std::unique_ptr<IScreenPlayer> player = opt.mock ? makeMockPlayer() : makeFfPlayer(findCaFile(), 720, speaker);
 		App app(*player, storage);
+		app.onCue = [&](Cue c, int volume) { speaker->play(c, volume); };
 		auto ticks = [] { return (int64_t)SDL_GetTicks64(); };
 		app.start(ticks());
 		PhoneServer phone;
@@ -178,6 +180,7 @@ int main(int argc, char** argv)
 			if (plat.woke())
 			{
 				app.suspend(now);
+				speaker->release();
 				held = Btn::None;
 				redrawUntil = now + 8000;
 			}
@@ -201,8 +204,8 @@ int main(int argc, char** argv)
 				else if (s.rfind("shot:", 0) == 0) script.shot = s.substr(5);
 				else if (s == "suspend") app.suspend(now);
 				else if (s == "state")
-					printf("state %s ch=%s title=\"%s\" err=%s screen=%s cursor=%d tab=%d modal=%d fav=%d vol=%d lang=%s theme=%s phone=%s frames=%lld slow=%lld top=%lld bottom=%lld\n", stateName(app.playback().state()), app.playback().channel().id.c_str(),
-						app.playback().title().c_str(), errKey(app.playback().error()), app.screen() == Screen::List ? "list" : "player", app.cursor(), (int)app.tab(), (int)app.modal(), (int)app.state().favorites.size(), app.state().volume, langKey(app.state().lang), themeKey(app.state().theme), app.phone().c_str(), (long long)frames, (long long)slow, (long long)drewTop, (long long)drewBottom);
+					printf("state %s ch=%s title=\"%s\" err=%s screen=%s cursor=%d tab=%d modal=%d fav=%d vol=%d menu=%d lang=%s theme=%s phone=%s frames=%lld slow=%lld top=%lld bottom=%lld\n", stateName(app.playback().state()), app.playback().channel().id.c_str(),
+						app.playback().title().c_str(), errKey(app.playback().error()), app.screen() == Screen::List ? "list" : "player", app.cursor(), (int)app.tab(), (int)app.modal(), (int)app.state().favorites.size(), app.state().volume, app.state().menuSounds, langKey(app.state().lang), themeKey(app.state().theme), app.phone().c_str(), (long long)frames, (long long)slow, (long long)drewTop, (long long)drewBottom);
 				else if (pushButton(s, true)) pushButton(s, false);
 				else { printf("unknown step: %s\n", s.c_str()); rc = 2; break; }
 			}
@@ -278,6 +281,7 @@ int main(int argc, char** argv)
 		app.shutdown();
 		player->close();
 		player.reset();
+		speaker->close();		// 끊을 수 없는 연결이 아직 쥐고 있을 수 있어 지우지 않고 닫는다
 	}
 	plat.close();
 	fflush(stdout);

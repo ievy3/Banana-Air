@@ -4,6 +4,7 @@
 여러 시험을 함께 돌려서 1분 남짓이면 끝난다.
 """
 import concurrent.futures
+import json
 import math
 import os
 import re
@@ -27,7 +28,7 @@ TESTS = []
 
 class Run:
     """앱을 한 번 실행한 결과"""
-    def __init__(self, name, tv=(), radio=(), script="", audio="dummy", env=(), kill=0, args=()):
+    def __init__(self, name, tv=(), radio=(), script="", audio="dummy", env=(), kill=0, args=(), menu=0):
         self.name = name
         self.dir = os.path.join(WORK, name)
         os.makedirs(self.dir)
@@ -35,6 +36,9 @@ class Run:
             if items:
                 with open(os.path.join(self.dir, f), "w", encoding="utf-8") as o:
                     o.write("#EXTM3U\n" + "".join(f'#EXTINF:-1 tvg-id="{i}",{i}\n{u}\n' for i, u in items))
+        # 방송 소리만 재는 시험이 많아 메뉴 소리는 따로 정할 때만 켠다
+        with open(os.path.join(self.dir, "state.json"), "w", encoding="utf-8") as o:
+            json.dump({"version": 1, "tab": "tv" if tv or not radio else "radio", "settings": {"menuSounds": menu}}, o)
         e = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER=audio, SDL_DISKAUDIOFILE=os.path.join(self.dir, "sound.raw"),
                  BANANA_AIR_CA=os.path.join(WORK, "server", "ca.pem"), **dict(env))
         script = re.sub(r"wait:(\d+)", lambda m: f"wait:{int(int(m[1]) * SLOW)}", script)
@@ -89,7 +93,7 @@ def need(ok, why, r):
         raise AssertionError(f"{why}\n{r.out[-1500:]}")
 
 
-def tones(path, names=(440, 550, 660, 880, 1320), win=4800):
+def tones(path, names=(440, 550, 660, 880, 1320), win=4800, least=120):
     """0.1초마다 들리는 소리 높이 목록"""
     with open(path, "rb") as f:
         raw = f.read()
@@ -103,7 +107,7 @@ def tones(path, names=(440, 550, 660, 880, 1320), win=4800):
             k, a, b = 2 * math.cos(2 * math.pi * hz / 48000), 0.0, 0.0
             for x in w:
                 a, b = x + k * a - b, a
-            if math.sqrt(max(0, a * a + b * b - k * a * b)) * 2 / win > 120:
+            if math.sqrt(max(0, a * a + b * b - k * a * b)) * 2 / win > least:
                 got.append(hz)
         out.append(got)
     return out
@@ -205,6 +209,55 @@ def av_sync(n):
     mid = sorted(d)[len(d) // 2] + 21
     need(abs(mid) < 80 * SLOW, f"소리가 그림보다 {mid}ms 늦음 {d}", r)
     return f"소리와 그림 차이 {mid}ms"
+
+
+# ---- 메뉴 소리 ----
+# 탭을 바꿀 때는 988Hz와 1319Hz 두 음이 이어서 난다
+@test
+def menu_sound(n):
+    # 방송이 없을 때: 탭을 세 번 바꾸면 세 번 들리고, 음량을 바꾸면 크기가 따라 바뀐다
+    got = {}
+    for v in (0, 20, 60, 100):
+        r = Run(f"{n}-{v}", radio=[("r", "http://localhost:1/none")], script="R,wait:900,R,wait:900,R,wait:900,state", audio="disk", args=("--mock",), menu=v)
+        path = os.path.join(r.dir, "sound.raw")
+        if not v:
+            need(not os.path.exists(path), "끄면 소리 장치도 열지 않음", r)
+            continue
+        with open(path, "rb") as f:
+            raw = f.read()
+        s = [abs(x) for x in struct.unpack("<%dh" % (len(raw) // 2), raw)[0::2]]
+        loud = [max(s[i:i + 2400]) > 100 for i in range(0, len(s), 2400)]
+        bursts = sum(b and not a for a, b in zip([False] + loud, loud))
+        need(bursts == 3, f"세 번 들림 {bursts}", r)
+        got[v] = max(s) / 32768
+    need(0.18 < got[60] < 0.26 and got[100] < 0.7, f"기본 크기 {got}", r)
+    need(abs(got[20] / got[100] - 0.04) < 0.005 and abs(got[60] / got[100] - 0.36) < 0.01, f"음량에 따른 크기 {got}", r)
+    return " ".join(f"{k}%={v:.3f}" for k, v in got.items())
+
+
+@test
+def menu_quiet_on_air(n):
+    # 탭 소리는 방송을 켜기 전과 멈춘 뒤에만 나고, 라디오가 나오는 동안에는 탭을 바꿔도 방송만 들린다
+    r = Run(n, radio=[("r", H.format(n) + "radio.mp3")], script="R,wait:500,L,wait:500,A,wait:3000,Select,wait:500," + "R,wait:500," * 4 + "state,Select,A,wait:1500,state,Select,wait:500,R,wait:800", audio="disk", menu=60)
+    need([s["st"] for s in r.states] == ["playing", "stopped"], "재생과 정지", r)
+    path = os.path.join(r.dir, "sound.raw")
+    # 방송은 크기 990인 음이다. 짧은 메뉴 소리가 이 음의 자리에 조금 새어 들어도 방송으로 세지 않게 크기로 가른다
+    on = [i for i, x in enumerate(tones(path, names=(880,), least=600)) if x]
+    need(len(on) > 30 and on[-1] - on[0] + 1 == len(on), f"방송이 끊기지 않음 {on}", r)
+    # 다른 버튼의 소리는 1319Hz 자리에 200도 되지 않는다
+    menu = [bool(x) for x in tones(path, names=(1319,), least=300)]
+    at = [i for i, (a, b) in enumerate(zip([False] + menu, menu)) if b and not a]
+    need([i < on[0] for i in at] == [True, True, False] and at[2] > on[-1], f"방송 전에 두 번, 뒤에 한 번 {at} 방송 {on[0]}~{on[-1]}", r)
+    return f"방송 {len(on) / 10:.1f}초 동안 메뉴 소리 없음, 앞뒤로 3번"
+
+
+@test
+def menu_after_long_radio(n):
+    # 20초 넘게 듣다가 멈추고 바로 메뉴를 움직여도 소리가 늦지 않게, 장치를 닫았다 다시 열지 않는다. 다시 열면 녹음 파일이 처음부터 새로 써진다
+    r = Run(n, radio=[("r", H.format(n) + "radio.mp3")], script="A,wait:22000,state,A,Select,R,wait:1500,state", audio="disk", menu=60)
+    need([s["st"] for s in r.states] == ["playing", "stopped"], "재생과 정지", r)
+    need(r.heard[0] > 10 and r.heard[1] > r.heard[0], f"같은 장치로 이어짐 {r.heard}", r)
+    return f"정지 전 {r.heard[0]:.0f}초, 뒤 {r.heard[1]:.0f}초"
 
 
 # ---- 빠른 전환과 취소 ----

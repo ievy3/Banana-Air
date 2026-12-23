@@ -1260,7 +1260,7 @@ static void testTheme()
 	size_t opened = f.player.opened.size();
 	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down});
 	EQ(f.app->modalCursor(), 3);
-	EQ(f.app->modalItems().size(), (size_t)4);
+	EQ(f.app->modalItems().size(), (size_t)5);
 	// 바꾸는 즉시 다시 그리게 하고, 재생과 창은 그대로 둔다
 	auto step = [&](Btn b, int want) {
 		unsigned rev = f.app->revision();
@@ -1283,6 +1283,160 @@ static void testTheme()
 	for (int i = 0; i < ThemeCount; i++) for (int k = i + 1; k < ThemeCount; k++) CHECK(themeName((ThemeId)i) != themeName((ThemeId)k) && std::string(themeKey((ThemeId)i)) != themeKey((ThemeId)k));
 }
 
+// 조작 한 번에 메뉴 소리가 많아야 하나 나고, 아무것도 바뀌지 않으면 나지 않는다
+static void testMenuSounds()
+{
+	Fixture f(10, 3);
+	std::vector<std::pair<Cue, int>> got;
+	auto listen = [&] { f.app->onCue = [&](Cue c, int v) { got.push_back({c, v}); }; };
+	auto expect = [&](const char* what, Cue want, int volume = 60) {
+		bool ok = want == Cue::None ? got.empty() : got.size() == 1 && got[0].first == want && got[0].second == volume;
+		checks++;
+		if (!ok) { fails++; printf("실패 메뉴 소리 %s: %zu개, 첫 소리 %d\n", what, got.size(), got.empty() ? 0 : (int)got[0].first); }
+		got.clear();
+	};
+	auto press = [&](const char* what, Btn b, Cue want, int volume = 60) { f.press({b}); expect(what, want, volume); };
+	listen();
+	f.run(500);
+	expect("켰을 때", Cue::None);
+	press("맨 위에서 ↑", Btn::Up, Cue::None);
+	press("↓", Btn::Down, Cue::Move);
+	press("→", Btn::Right, Cue::Move);
+	press("맨 끝으로", Btn::Right, Cue::Move);
+	press("맨 끝에서 →", Btn::Right, Cue::None);
+	press("R", Btn::R, Cue::Tab);
+	press("L", Btn::L, Cue::Tab);
+	press("즐겨찾기 넣기", Btn::X, Cue::On);
+	press("즐겨찾기 빼기", Btn::X, Cue::Off);
+	press("재생한 것이 없는데 SELECT", Btn::Select, Cue::No);
+	press("그룹", Btn::Y, Cue::Ok);
+	press("그룹에서 ↓", Btn::Down, Cue::Move);
+	press("그룹 고르기", Btn::A, Cue::Ok);
+	press("재생", Btn::A, Cue::Ok);
+	press("연결 취소", Btn::B, Cue::None);
+	press("다시 보기", Btn::A, Cue::Ok);
+	// 방송을 켜 둔 동안에는 무엇을 눌러도 조용하다: 연결 중, 재생 중, 다시 연결하려고 기다리는 중
+	auto quiet = [&](const char* what) {
+		f.press({Btn::Right, Btn::Left, Btn::X, Btn::X, Btn::Up, Btn::Select, Btn::Down, Btn::Up, Btn::R, Btn::L, Btn::X, Btn::X,
+			Btn::Y, Btn::Down, Btn::B, Btn::Start, Btn::Down, Btn::B, Btn::Select});
+		f.tapRect(lay::key(5));
+		f.tapRect(lay::tab(1));
+		f.tapRect(lay::tab(0));
+		f.tapRect(lay::nowBar);
+		CHECK(f.app->playback().active() && f.app->screen() == Screen::Player);
+		expect(what, Cue::None);
+	};
+	quiet("연결 중");
+	f.playing();
+	expect("방송이 나오기 시작할 때", Cue::None);
+	quiet("재생 중");
+	f.player.push(PlayerEvent::Error, f.player.last(), Err::Network);
+	f.run(100);
+	CHECK(f.st() == PlayState::Waiting);
+	quiet("다시 연결하기 전");
+	f.run(2500);
+	f.playing();
+	press("다음 채널", Btn::R, Cue::None);
+	f.playing();
+	press("정지", Btn::A, Cue::None);
+	press("멈춘 채 ↑", Btn::Up, Cue::None);
+	press("음량 올리기", Btn::Right, Cue::Move);
+	f.press({Btn::Right, Btn::Right, Btn::Right, Btn::Right, Btn::Right, Btn::Right, Btn::Right});
+	got.clear();
+	press("음량이 100일 때 →", Btn::Right, Cue::None);
+	press("재생 화면에서 ↑", Btn::Up, Cue::None);
+	press("목록으로", Btn::Select, Cue::Back);
+	press("재생 화면으로", Btn::Select, Cue::Ok);
+	press("다시 보기", Btn::A, Cue::Ok);
+	f.player.push(PlayerEvent::Error, f.player.last(), Err::Denied);
+	f.run(100);
+	CHECK(f.st() == PlayState::Failed);
+	press("실패한 뒤 목록으로", Btn::B, Cue::Back);
+	press("종료 확인", Btn::B, Cue::Ok);
+	press("이미 취소에 있을 때 ←", Btn::Left, Cue::None);
+	press("종료로", Btn::Right, Cue::Move);
+	press("닫기", Btn::B, Cue::Back);
+	press("메뉴", Btn::Start, Cue::Ok);
+	f.press({Btn::Down, Btn::Down});
+	got.clear();
+	press("목록 다시 읽기", Btn::A, Cue::Ok);
+	std::string good = read(f.storage.path("tv.m3u"));
+	auto reload = [&](const char* what, const std::string& text, Cue want) {
+		write(f.storage.path("tv.m3u"), text);
+		f.press({Btn::Start, Btn::Down, Btn::Down});
+		got.clear();
+		press(what, Btn::A, want);
+		CHECK(f.app->modal() == Modal::Report);		// 문제가 있으면 결과 창이 열린다
+		f.press({Btn::B});
+	};
+	reload("몇 줄만 잘못된 목록", good + "#EXTINF:-1,나쁜 주소\nftp://example.invalid/x\n", Cue::Ok);
+	reload("읽을 수 없는 목록", "\xB9\xD9\xB3\xAA\n", Cue::No);
+	write(f.storage.path("tv.m3u"), good);
+	f.press({Btn::Start, Btn::Up, Btn::Down, Btn::Down, Btn::Down, Btn::Down});
+	got.clear();
+	press("화면 끄기", Btn::A, Cue::Back);
+	press("화면을 다시 켜는 버튼", Btn::Down, Cue::None);
+
+	// 터치
+	f.tapRow(1);
+	expect("행 누르기", Cue::Ok);
+	f.playing();
+	f.tapRect(lay::key(2));
+	expect("정지 버튼", Cue::None);
+	f.tapRect(lay::key(5));
+	expect("재생 화면의 목록 버튼", Cue::Back);
+	f.tapAt(lay::StarX + 10, lay::ListY + 10);
+	expect("별 누르기", Cue::On);
+	f.tapRect(lay::tab(1));
+	expect("탭 누르기", Cue::Tab);
+	f.tapRect(lay::tab(1));
+	expect("지금 탭 누르기", Cue::None);
+	f.tapRect(lay::nowBar);
+	expect("현재 방송 누르기", Cue::Ok);
+	f.tapAt(lay::volume.x + lay::volume.w / 2, lay::volume.y + 10);
+	expect("음량 막대", Cue::None);		// 끄는 동안 계속 울리지 않게
+	f.app->suspend(f.now);
+	expect("절전", Cue::None);
+
+	// 휴대폰 페이지에서 한 일은 소리가 없고, 다음 버튼의 소리로 새어 나오지도 않는다
+	Channel c;
+	c.kind = Kind::Radio; c.name = "휴대폰 FM"; c.url = "https://example.invalid/fm";
+	f.press({Btn::B, Btn::L, Btn::Left, Btn::Left});
+	got.clear();
+	EQ(f.app->addChannels({c}, f.now).added, 1);
+	std::string id;
+	for (auto& x : f.app->channels()) if (x.name == c.name) id = x.id;
+	CHECK(f.app->deleteAdded(id, f.now));
+	expect("휴대폰 페이지", Cue::None);
+	press("그 뒤의 L", Btn::L, Cue::Tab);
+
+	// 설정: ← →는 양 끝에서 멈추고 A는 끝에서 꺼짐으로 돌아간다. 바꾼 음량으로 바로 들려준다
+	auto value = [&] { std::string s = f.app->modalItems()[4]; return s.substr(s.find('\t') + 1); };
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::Down});
+	got.clear();
+	EQ(value(), std::string("60%"));
+	press("80%", Btn::Right, Cue::Ok, 80);
+	press("100%", Btn::Right, Cue::Ok, 100);
+	press("100%에서 →", Btn::Right, Cue::None);
+	press("A로 끔", Btn::A, Cue::None);
+	EQ(value(), std::string("Off"));
+	press("끈 동안 ↑", Btn::Up, Cue::None);
+	press("끈 동안 ↓", Btn::Down, Cue::None);
+	press("끈 상태에서 ←", Btn::Left, Cue::None);
+	press("20%", Btn::Right, Cue::Ok, 20);
+	f.tapRect(lay::modalRow(4));
+	expect("터치로 40%", Cue::Ok, 40);
+	EQ(f.app->state().volume, 50);		// 방송 음량과 따로다
+	f.run(1500);
+	f.launch();
+	EQ(f.app->state().menuSounds, 40);
+
+	State s;
+	CHECK(State::fromJson("{\"version\":1,\"settings\":{\"volume\":35}}", s) && s.menuSounds == 60);	// 0.4.1까지의 파일
+	CHECK(State::fromJson("{\"version\":1,\"settings\":{\"menuSounds\":-5}}", s) && s.menuSounds == 0);
+	CHECK(State::fromJson("{\"version\":1,\"settings\":{\"menuSounds\":500}}", s) && s.menuSounds == 100);
+}
+
 int main()
 {
 	testStream();
@@ -1301,6 +1455,7 @@ int main()
 	testMenusAndExit();
 	testLanguage();
 	testTheme();
+	testMenuSounds();
 	testHttp();
 	testPhone();
 	testSuspendAndScreenOff();

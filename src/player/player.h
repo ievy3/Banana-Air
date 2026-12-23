@@ -1,6 +1,7 @@
 // 화면이 쓰는 재생기 인터페이스: 재생 제어에 그림과 소리 크기를 더했다.
 #pragma once
 #include "core/playback.h"
+#include "speaker.h"
 #include <memory>
 
 namespace ba
@@ -23,7 +24,7 @@ namespace ba
 		virtual float level() const = 0;			// 지금 나는 소리의 크기 0~1
 	};
 
-	std::unique_ptr<IScreenPlayer> makeFfPlayer(const std::string& caFile, int maxHeight);
+	std::unique_ptr<IScreenPlayer> makeFfPlayer(const std::string& caFile, int maxHeight, std::shared_ptr<Speaker> speaker);
 	std::unique_ptr<IScreenPlayer> makeMockPlayer();	// 네트워크 없이 화면과 조작을 시험한다
 	std::string findCaFile();
 }

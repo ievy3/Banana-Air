@@ -520,7 +520,7 @@ namespace ba
 			std::string note;
 			if (!a.toast().empty()) { toastLine(c, t, a, {24, 440, 592, 34}); return; }
 			if (m == Modal::Report) note = tr(S::ReportNote, (int)a.issues().size());
-			else if (m == Modal::Settings) note = tr(S::SetNote);
+			else if (m == Modal::Settings) note = tr(a.modalCursor() == App::SoundsRow ? S::SoundsNote : S::SetNote);
 			else if (m == Modal::Menu && !a.writable()) note = tr(S::NotWritable);
 			if (!note.empty()) c.text(note, 28, 456, Font::Small, t.Gray, Align::Left, 584);
 		}

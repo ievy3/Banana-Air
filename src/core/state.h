@@ -34,6 +34,7 @@ namespace ba
 		bool waves = true;
 		ThemeId theme = ThemeId::Night;
 		int volume = 60;
+		int menuSounds = 60;	// 메뉴 소리의 음량. 0이면 끈다
 
 		std::string toJson() const;
 		static bool fromJson(const std::string& text, State& out);

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(BananaAir VERSION 0.4.1 LANGUAGES CXX)
+project(BananaAir VERSION 0.5.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE)
@@ -24,7 +24,7 @@ add_test(NAME core COMMAND core-test)
 
 if(EXISTS ${BA_DEPS}/lib)
 	set(THEMES src/ui/theme.cpp src/ui/theme_dial.cpp src/ui/theme_night.cpp src/ui/theme_wave.cpp)
-	add_executable(banana-air src/main.cpp src/platform/phone_server.cpp src/platform/platform.cpp src/player/ffplayer.cpp src/player/mockplayer.cpp src/third_party/qrcodegen.cpp src/ui/canvas.cpp
+	add_executable(banana-air src/main.cpp src/platform/phone_server.cpp src/platform/platform.cpp src/player/ffplayer.cpp src/player/mockplayer.cpp src/player/speaker.cpp src/third_party/qrcodegen.cpp src/ui/canvas.cpp
 		${THEMES} src/ui/views.cpp)
 	target_include_directories(banana-air PRIVATE ${BA_DEPS}/include ${BA_DEPS}/include/SDL2 /usr/include/freetype2)
 	# 이름 뒤 숫자는 ABI 버전이다. SDL2와 FreeType은 BananaOS의 것을, FFmpeg은 함께 넣은 것을 쓴다

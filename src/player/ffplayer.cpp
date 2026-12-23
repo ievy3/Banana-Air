@@ -1,4 +1,4 @@
-// FFmpeg로 방송을 받아 SDL 오디오로 소리를 내고, 때가 된 그림을 화면에 넘긴다.
+// FFmpeg로 방송을 받아 Speaker로 소리를 내고, 때가 된 그림을 화면에 넘긴다.
 //
 // 연결마다 Session이 하나 있고 스레드 셋(받기, 소리 풀기, 그림 풀기)을 쓴다. 채널을 바꾸면 새 Session으로 바로
 // 갈아 끼우고, 이전 것은 abort를 보고 혼자 끝난다. 이름 풀이처럼 중간에 끊을 수 없는 일에 걸려 있어도 새 방송과
@@ -6,7 +6,6 @@
 #include "player.h"
 #include "core/stream.h"
 #include "core/text.h"
-#include <SDL.h>
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -31,7 +30,7 @@ namespace ba
 {
 	namespace
 	{
-		constexpr int Rate = 48000, DeviceSamples = 1024;
+		constexpr int Rate = Speaker::Rate, DeviceSamples = Speaker::DeviceSamples;
 		constexpr double RingSeconds = 1.5;			// 풀어 둔 소리
 		constexpr size_t SoftBytes = 12 << 20, HardBytes = 48 << 20;
 		constexpr int MaxFrames = 6;
@@ -45,6 +44,7 @@ namespace ba
 			Channel ch;
 			std::string caFile;
 			int maxHeight = 720;
+			std::shared_ptr<Speaker> speaker;
 			bool canSound = false;
 			std::atomic<bool> abort{false}, ioAbort{false}, done{false};
 			std::thread thread;
@@ -407,6 +407,7 @@ namespace ba
 			bool wantTv = s.ch.kind == Kind::TV;
 			if (r >= 0)
 			{
+				s.canSound = s.speaker->ready();
 				const AVCodec *vc = nullptr, *ac = nullptr;
 				if (wantTv)
 				{
@@ -504,11 +505,12 @@ namespace ba
 			s.done = true;
 		}
 
-		class FfPlayer : public IScreenPlayer
+		class FfPlayer : public IScreenPlayer, private Speaker::Source
 		{
 		public:
-			FfPlayer(std::string ca, int maxH) : caFile(std::move(ca)), maxHeight(maxH)
+			FfPlayer(std::string ca, int maxH, std::shared_ptr<Speaker> sp) : caFile(std::move(ca)), maxHeight(maxH), speaker(std::move(sp))
 			{
+				speaker->setSource(this);
 				av_log_set_callback(onLog);
 				avformat_network_init();
 			}
@@ -516,6 +518,7 @@ namespace ba
 			~FfPlayer() override
 			{
 				close();
+				speaker->setSource(nullptr);
 				// 끊을 수 없는 일에 걸린 연결은 기다리지 않는다. 이어서 프로세스가 끝난다
 				for (int64_t until = nowMs() + 1500; !old.empty() && nowMs() < until; av_usleep(5000)) reap();
 				for (auto& s : old) s->thread.detach();
@@ -525,13 +528,13 @@ namespace ba
 			void open(uint64_t req, const Channel& ch) override
 			{
 				drop();
-				if (!device) openDevice();
+				speaker->hold(true);
 				SessionPtr s = std::make_shared<Session>();
 				s->req = req;
 				s->ch = ch;
 				s->caFile = caFile;
 				s->maxHeight = maxHeight;
-				s->canSound = device != 0;
+				s->speaker = speaker;
 				s->thread = std::thread(runSession, s);
 				std::lock_guard<std::mutex> l(currentLock);
 				current = s;
@@ -540,8 +543,7 @@ namespace ba
 			void close() override
 			{
 				drop();
-				if (device) SDL_CloseAudioDevice(device);
-				device = 0;
+				speaker->hold(false);
 			}
 
 			bool poll(PlayerEvent& e) override
@@ -639,24 +641,9 @@ namespace ba
 					else ++it;
 			}
 
-			void openDevice()
+			// SDL의 소리 스레드
+			void fill(int16_t* out, int n) override
 			{
-				SDL_AudioSpec want{}, have{};
-				want.freq = Rate;
-				want.format = AUDIO_S16SYS;
-				want.channels = 2;
-				want.samples = DeviceSamples;
-				want.callback = [](void* self, Uint8* out, int len) { ((FfPlayer*)self)->fill((int16_t*)out, len / 4); };
-				want.userdata = this;
-				device = SDL_OpenAudioDevice(nullptr, 0, &want, &have, 0);
-				if (device) SDL_PauseAudioDevice(device, 0);
-				else SDL_Log("audio: %s", SDL_GetError());
-			}
-
-			// SDL의 오디오 스레드
-			void fill(int16_t* out, int n)
-			{
-				memset(out, 0, n * 4);
 				SessionPtr sp;
 				{
 					std::lock_guard<std::mutex> l(currentLock);
@@ -704,16 +691,16 @@ namespace ba
 			std::mutex currentLock;
 			SessionPtr current;			// 바꾸는 것은 주 스레드뿐이다
 			std::list<SessionPtr> old;
-			SDL_AudioDeviceID device = 0;
+			std::shared_ptr<Speaker> speaker;
 			std::atomic<float> gain{0.36f}, loud{0};
 			AVFrame* shownFrame = nullptr;
 			Picture pic;
 		};
 	}
 
-	std::unique_ptr<IScreenPlayer> makeFfPlayer(const std::string& ca, int maxHeight)
+	std::unique_ptr<IScreenPlayer> makeFfPlayer(const std::string& ca, int maxHeight, std::shared_ptr<Speaker> speaker)
 	{
-		return std::unique_ptr<IScreenPlayer>(new FfPlayer(ca, maxHeight));
+		return std::unique_ptr<IScreenPlayer>(new FfPlayer(ca, maxHeight, std::move(speaker)));
 	}
 
 	std::string findCaFile()

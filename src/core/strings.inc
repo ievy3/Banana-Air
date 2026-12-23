@@ -87,8 +87,10 @@ STR(SetTheme, Body, 300, "Theme", "主题", "테마")
 STR(ThemeNight, Body, 240, "Night Voyage", "深夜航线", "심야 항로")
 STR(ThemeDial, Body, 240, "Coffeehouse Dial", "咖啡馆电波", "다방 주파수")
 STR(ThemeWave, Body, 240, "Wave Club", "海浪俱乐部", "파도 클럽")
+STR(SetSounds, Body, 300, "Menu sounds", "菜单音效", "메뉴 소리")
 STR(SetLanguage, Body, 300, "Language", "语言 (Language)", "언어 (Language)")
 STR(SetNote, Small, 584, "Use ← → or A to change a setting", "按 ← → 或 A 更改", "← → 또는 A로 바꿉니다")
+STR(SoundsNote, Small, 584, "Silent while a channel is on", "播放频道时不会发出音效", "방송을 켜 둔 동안에는 나지 않습니다")
 STR(ReportNote, Small, 584, "Problems: {0} · Other channels aren't affected", "{0} 个问题 · 其余频道可正常使用", "{0}건 · 나머지 채널은 그대로 쓸 수 있습니다")
 
 // 휴대폰으로 채널 추가
