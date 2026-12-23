@@ -28,7 +28,7 @@ TESTS = []
 
 class Run:
     """앱을 한 번 실행한 결과"""
-    def __init__(self, name, tv=(), radio=(), script="", audio="dummy", env=(), kill=0, args=(), menu=0):
+    def __init__(self, name, tv=(), radio=(), script="", audio="dummy", env=(), kill=0, args=(), menu=0, etc=None):
         self.name = name
         self.dir = os.path.join(WORK, name)
         os.makedirs(self.dir)
@@ -42,7 +42,9 @@ class Run:
         e = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER=audio, SDL_DISKAUDIOFILE=os.path.join(self.dir, "sound.raw"),
                  BANANA_AIR_CA=os.path.join(WORK, "server", "ca.pem"), **dict(env))
         script = re.sub(r"wait:(\d+)", lambda m: f"wait:{int(int(m[1]) * SLOW)}", script)
-        p = subprocess.Popen([*RUNNER, BIN, "--dir", self.dir, "--size", "640x480", "--shots", self.dir, *args, "--script", script],
+        # etc가 있으면 이 앱에게만 그 폴더가 /etc로 보인다
+        box = ["unshare", "-rm", "sh", "-c", 'mount --bind "$0" /etc && exec "$@"', etc] if etc else []
+        p = subprocess.Popen([*box, *RUNNER, BIN, "--dir", self.dir, "--size", "640x480", "--shots", self.dir, *args, "--script", script],
                              env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         self.heard, lines = [], []
 
@@ -258,6 +260,47 @@ def menu_after_long_radio(n):
     need([s["st"] for s in r.states] == ["playing", "stopped"], "재생과 정지", r)
     need(r.heard[0] > 10 and r.heard[1] > r.heard[0], f"같은 장치로 이어짐 {r.heard}", r)
     return f"정지 전 {r.heard[0]:.0f}초, 뒤 {r.heard[1]:.0f}초"
+
+
+@test
+def route_change(n):
+    # 듣는 중에 이어폰을 꽂으면 BananaOS가 /etc/asound.conf를 새 파일로 바꾼다. 방송은 이어진 채 소리 장치만 새로 연다
+    notes = []
+    for kind, path in (("radio", "radio.mp3"), ("tv", "tv480/live.m3u8")):
+        name = f"{n}-{kind}"
+        etc = os.path.join(WORK, name + "-etc")
+        os.makedirs(etc)
+        for f in ("hosts", "nsswitch.conf", "passwd", "ld.so.cache"):
+            shutil.copy("/etc/" + f, etc)
+        conf, sound, cut = os.path.join(etc, "asound.conf"), os.path.join(WORK, name, "sound.raw"), []
+
+        def plug():
+            with open(conf + ".new", "w") as f:
+                f.write("# 이어폰\n")
+            end = time.time() + 60
+            while time.time() < end and not (os.path.exists(sound) and os.path.getsize(sound) > 2 * 4 * 48000):
+                time.sleep(0.02)
+            os.replace(conf + ".new", conf)
+            t = time.time()
+            last = os.path.getsize(sound)
+            while time.time() < end:
+                size = os.path.getsize(sound)
+                if size < last:     # 장치를 새로 열면 녹음이 처음부터 다시 써진다
+                    cut.append(time.time() - t)
+                    return
+                last = size
+                time.sleep(0.01)
+        with open(conf, "w") as f:
+            f.write("# 스피커\n")
+        th = threading.Thread(target=plug, daemon=True)
+        th.start()
+        r = Run(name, **{kind: [("x", H.format(name) + path)]}, script="A,wait:9000,state,wait:2500,state", audio="disk", etc=etc)
+        need(r.seq() == ["connecting", "playing"] and [s["st"] for s in r.states] == ["playing"] * 2, "방송이 끊기지 않음", r)
+        need(len(cut) == 1, "소리 장치를 새로 열지 않음", r)
+        need(r.heard[1] > r.heard[0] + 1, f"새 장치로 이어지지 않음 {r.heard}", r)
+        need(kind == "radio" or int(r.states[1]["frames"]) > int(r.states[0]["frames"]) + 25, "그림이 멈춤", r)
+        notes.append(f"{kind} {cut[0]:.1f}초 뒤 새 장치")
+    return ", ".join(notes)
 
 
 # ---- 빠른 전환과 취소 ----

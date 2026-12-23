@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <dlfcn.h>
 #include <sys/stat.h>
 
 namespace ba
@@ -11,6 +12,7 @@ namespace ba
 		constexpr size_t MaxVoices = 4;
 		constexpr auto KeepOpen = std::chrono::seconds(20);
 		constexpr auto StopGrace = std::chrono::seconds(5);
+		constexpr auto RouteCheck = std::chrono::seconds(1);
 
 		struct Note { float hz; int ms; };		// hz가 0이면 쉼
 		struct Tune { float amp; std::vector<Note> notes; };
@@ -29,6 +31,15 @@ namespace ba
 				{0.70f, {{262, 50}, {0, 25}, {262, 80}}},
 			};
 			return t[(int)c];
+		}
+
+		// ALSA는 설정을 프로세스마다 한 번만 읽는다. 잊게 해야 새로 열 때 바뀐 출력으로 간다. SDL이 불러 둔 것이 없으면 할 일도 없다
+		void forgetAlsaConfig()
+		{
+			void* lib = dlopen("libasound.so.2", RTLD_LAZY | RTLD_NOLOAD);
+			if (!lib) return;
+			if (auto forget = (int (*)())dlsym(lib, "snd_config_update_free_global")) forget();
+			dlclose(lib);
 		}
 	}
 
@@ -75,7 +86,7 @@ namespace ba
 		source = s;
 	}
 
-	// 이어폰을 꽂으면 BananaOS가 이 파일을 바꾸고, 새 출력은 장치를 다시 열어야 쓸 수 있다
+	// 이어폰을 꽂거나 블루투스가 이어지면 BananaOS가 이 파일을 새것으로 바꾼다. 새 출력은 장치를 다시 열어야 쓸 수 있다
 	Speaker::Route Speaker::route()
 	{
 		struct stat s;
@@ -118,8 +129,7 @@ namespace ba
 		bool open;
 		{
 			std::lock_guard<std::mutex> l(m);
-			// 방송 중에는 출력이 바뀌었어도 소리가 끊기지 않게 지금 장치를 그대로 쓴다
-			if (device && ((!held && r != openedRoute) || dead())) stale = true;
+			if (device && (r != openedRoute || dead())) stale = true;
 			open = device && !stale;
 			failed = false;
 			quietAt = Clock::now() + KeepOpen;
@@ -159,6 +169,7 @@ namespace ba
 			{
 				l.unlock();
 				Route r = route();
+				forgetAlsaConfig();
 				SDL_AudioDeviceID d = openDevice();
 				if (!d) { std::lock_guard<std::mutex> v(mixLock); voices.clear(); }
 				l.lock();
@@ -167,7 +178,13 @@ namespace ba
 				failed = !d;
 				cv.notify_all();
 			}
-			else if (device && !held) cv.wait_until(l, quietAt);
+			else if (held)		// 듣는 중에 이어폰을 꽂거나 블루투스가 끊기면 따라간다
+			{
+				if (cv.wait_for(l, RouteCheck) == std::cv_status::no_timeout) continue;
+				if (device) stale = route() != openedRoute || dead();
+				else if (route() != openedRoute) failed = false;
+			}
+			else if (device) cv.wait_until(l, quietAt);
 			else cv.wait(l);
 		}
 	}
