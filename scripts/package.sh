@@ -19,7 +19,8 @@ aarch64-linux-gnu-strip --strip-unneeded "$G/bin/banana-air" "$G"/lib/*
 cp -r "$APP/share" "$G/share"
 rm -f "$G/share/.stamp"
 cp "$ROOT/packaging/samples/"*.m3u "$G/samples/"
-cp "$ROOT/assets/icons/graphite-256.png" "$P/media/box/Banana Air.png"
+# 메뉴용 그림은 다른 앱과 크기가 맞게 둘레를 비운 것이다
+cp "$ROOT/assets/launcher/Banana Air.png" "$P/media/box/Banana Air.png"
 # 안내문: 영어가 README.md다. 그림과 개발 항목은 빼고 링크를 ZIP 안의 이름으로 바꾼다
 guide() {
 	sed -E -e '/^## (개발|Development|开发)$/,$d' -e '/^!\[/d' -e 's#\(docs/TEST-RESULTS.md\)#(시험결과.md)#' \
