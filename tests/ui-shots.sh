@@ -1,0 +1,29 @@
+#!/bin/bash
+# 모의 재생기로 주요 화면을 찍는다: tests/ui-shots.sh <실행 파일> <출력 폴더>
+# 640x480(RG DS)과 1024x768(RG DS Plus), 세 언어를 함께 돌린다. 하나만 볼 때는 BA_LANGS=zh처럼 정한다.
+set -u
+BIN=$1 OUT=$2 HERE=$(cd "$(dirname "$0")" && pwd)
+export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+run() {	# 크기 이름 목록 순서
+	local d o=$OUT/$lang/$1; d=$(mktemp -d /tmp/banana-air-ui-XXXXXX)
+	[ -n "$3" ] && cp "$3"/*.m3u "$d/"
+	printf '{"version":1,"settings":{"language":"%s"}}' "$lang" > "$d/state.json"
+	[ $2 = phone ] && printf '#EXTM3U\n#EXTINF:-1 group-title="Jazz",Banana Jazz FM\nhttp://example.invalid/jazz\n' > "$d/phone-radio.m3u"
+	mkdir -p "$o"
+	"$BIN" --mock --dir "$d" --size "$1" --shots "$o" --script "$4" > "$o/$2.log" 2>&1 || echo "실패 $lang $1 $2"
+	rm -rf "$d"
+}
+for lang in ${BA_LANGS:-en zh ko}; do
+lists=$HERE/lists; [ $lang = ko ] || lists=$lists/$lang
+for size in 640x480 1024x768; do
+	run $size empty "" "shot:01-empty,B,shot:02-exit" &
+	run $size tv "$lists" "wait:4200,shot:03-list,X,Down,A,wait:200,shot:04-connecting,wait:1200,shot:05-tv-new,wait:3200,shot:06-tv,Select,Down,Down,shot:07-list-playing,Down,Down,Down,Start,A,shot:08-detail" &
+	run $size radio "$lists" "R,X,Down,Down,A,wait:900,shot:09-radio,Left,Left,L,wait:900,shot:10-radio-notitle,Select,Up,L,X,R,R,wait:1900,shot:11-favorites,Y,Down,shot:12-groups,B,Start,Down,Down,Down,A,shot:13-settings,B,Start,shot:14-menu,Down,Down,A,shot:15-report" &
+	run $size phone "$lists" "wait:4200,A,wait:900,Select,Start,Down,A,wait:200,shot:27-phone,B,R,Up,Up,Up,Up,Up,Up,Down,Down,Down,Down,Down,Down,Down,Start,A,shot:28-detail-added,X,shot:29-delete,B,B,state" &
+	run $size fail "$lists" "Down,Down,A,wait:4000,shot:16-tv43,wait:100,Select,Down,Down,A,wait:900,shot:17-waiting,Select,Down,A,wait:900,shot:18-denied,Select,shot:19-list-failed" &
+	run $size tabs "$lists" "wait:4200,R,R,shot:20-no-favorites,R,shot:21-no-recent,L,L,L,Start,A,shot:22-detail-tv,B,Start,Down,Down,Down,Down,Down,A,shot:23-exit,A,Down,Down,Down,Down,Down,A,wait:900,shot:24-refused,B,Select,shot:25-player-failed,Select,Up,Up,A,wait:900,A,shot:26-player-stopped" &
+done
+done
+wait
+grep -h -E 'error|실패|unknown step' "$OUT"/*/*/*.log
+exit 0

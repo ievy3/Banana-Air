@@ -1,0 +1,64 @@
+cmake_minimum_required(VERSION 3.16)
+project(BananaAir VERSION 0.3.0 LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+	set(CMAKE_BUILD_TYPE Release)
+endif()
+add_compile_options(-Wall -Wextra)
+
+# 의존성은 scripts/build-deps.sh가 .deps/<아키텍처>에 만든다
+if(NOT BA_DEPS)
+	set(BA_DEPS ${CMAKE_SOURCE_DIR}/.deps/${CMAKE_SYSTEM_PROCESSOR})
+endif()
+find_package(Threads REQUIRED)
+find_program(PYTHON3 python3 REQUIRED)
+
+add_library(core STATIC src/core/app.cpp src/core/http.cpp src/core/json.cpp src/core/m3u.cpp src/core/phone.cpp src/core/playback.cpp src/core/state.cpp src/core/stream.cpp src/core/strings.cpp)
+target_include_directories(core PUBLIC src)
+
+enable_testing()
+add_executable(core-test tests/core_test.cpp)
+target_link_libraries(core-test core)
+add_test(NAME core COMMAND core-test)
+
+if(EXISTS ${BA_DEPS}/lib)
+	add_executable(banana-air src/main.cpp src/platform/phone_server.cpp src/platform/platform.cpp src/player/ffplayer.cpp src/player/mockplayer.cpp src/third_party/qrcodegen.cpp src/ui/canvas.cpp src/ui/views.cpp)
+	target_include_directories(banana-air PRIVATE ${BA_DEPS}/include ${BA_DEPS}/include/SDL2 /usr/include/freetype2)
+	# 이름 뒤 숫자는 ABI 버전이다. SDL2와 FreeType은 BananaOS의 것을, FFmpeg은 함께 넣은 것을 쓴다
+	if(NOT BA_SDL)
+		set(BA_SDL ${BA_DEPS}/lib/libSDL2-2.0.so.0)
+	endif()
+	if(NOT BA_FREETYPE)
+		find_library(BA_FREETYPE NAMES freetype libfreetype.so.6 REQUIRED)
+	endif()
+	target_link_libraries(banana-air core ${BA_DEPS}/lib/libavformat.so.61 ${BA_DEPS}/lib/libavcodec.so.61 ${BA_DEPS}/lib/libswscale.so.8
+		${BA_DEPS}/lib/libswresample.so.5 ${BA_DEPS}/lib/libavutil.so.59 ${BA_SDL} ${BA_FREETYPE} Threads::Threads)
+	target_link_options(banana-air PRIVATE -static-libstdc++ -static-libgcc -Wl,--allow-shlib-undefined)
+	set_target_properties(banana-air PROPERTIES BUILD_RPATH "${BA_DEPS}/lib" RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+
+	# 문구가 화면의 제자리에 들어가는지 실제 글꼴로 잰다
+	add_executable(text-test tests/text_test.cpp src/ui/canvas.cpp)
+	target_include_directories(text-test PRIVATE ${BA_DEPS}/include ${BA_DEPS}/include/SDL2 /usr/include/freetype2)
+	target_link_libraries(text-test core ${BA_SDL} ${BA_FREETYPE})
+	target_link_options(text-test PRIVATE -static-libstdc++ -static-libgcc -Wl,--allow-shlib-undefined)
+	set_target_properties(text-test PROPERTIES BUILD_RPATH "${BA_DEPS}/lib")
+	add_test(NAME text COMMAND text-test ${CMAKE_SOURCE_DIR}/assets/fonts)
+
+	set(IMG)
+	file(GLOB_RECURSE FONTS ${CMAKE_SOURCE_DIR}/assets/fonts/*)
+	foreach(n 16 32 64 128 256)
+		list(APPEND IMG icon${n}=${CMAKE_SOURCE_DIR}/assets/icons/graphite-${n}.png)
+	endforeach()
+	list(APPEND IMG night=${CMAKE_SOURCE_DIR}/assets/radio/night.png)
+	add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/share/.stamp
+		COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/share/images
+		COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/assets/fonts ${CMAKE_BINARY_DIR}/share/fonts
+		COMMAND ${PYTHON3} ${CMAKE_SOURCE_DIR}/tools/pack_assets.py ${CMAKE_BINARY_DIR}/share/images ${IMG}
+		COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_BINARY_DIR}/share/.stamp
+		DEPENDS tools/pack_assets.py assets/radio/night.png ${FONTS} VERBATIM)
+	add_custom_target(assets ALL DEPENDS ${CMAKE_BINARY_DIR}/share/.stamp)
+	add_dependencies(banana-air assets)
+else()
+	message(STATUS "${BA_DEPS}가 없어 핵심 로직과 시험만 빌드합니다")
+endif()

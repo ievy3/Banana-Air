@@ -1,0 +1,221 @@
+#include "phone.h"
+#include "text.h"
+
+namespace ba
+{
+	namespace
+	{
+		constexpr size_t MaxUrl = 4096, MaxName = 200, MaxMine = 300, MaxCard = 2000;
+
+		const char* const Style = R"(<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0 auto;max-width:560px;padding:20px 16px 40px;background:#12131c;color:#fff9dd;font:17px/1.5 system-ui,sans-serif}
+body:lang(ko){word-break:keep-all;overflow-wrap:anywhere}
+h1{font-size:22px;margin:0 0 16px}h2{font-size:18px;margin:0 0 12px}
+section{background:#1b1c2a;border-radius:12px;padding:16px;margin:0 0 16px}
+label{display:block;margin:0 0 12px}label>span{display:block;color:#b9bccb;font-size:15px;margin-bottom:4px}
+input[type=text],input[type=url],textarea{width:100%;font:inherit;padding:11px 12px;color:inherit;background:#12131c;border:1px solid #5a6172;border-radius:8px}
+input[type=file]{width:100%;font:inherit;font-size:15px}textarea{min-height:110px;font-size:16px}
+:focus-visible{outline:3px solid #ffdf17;outline-offset:2px}
+.kind{display:flex;gap:10px;border:0;margin:0 0 12px;padding:0}.kind label{flex:1;display:flex;align-items:center;gap:8px;margin:0;padding:10px 12px;border:1px solid #5a6172;border-radius:8px}
+input[type=radio]{width:20px;height:20px;margin:0;accent-color:#ffb92a}
+button{width:100%;min-height:48px;font:inherit;font-weight:600;color:#12131c;background:#ffb92a;border:0;border-radius:8px}
+ul{list-style:none;margin:0;padding:0}li{border-top:1px solid #343849;padding:10px 0;overflow-wrap:anywhere}li small{display:block;color:#b9bccb}
+summary{color:#ffb92a;padding:8px 0;cursor:pointer}summary h2{display:inline;color:#fff9dd}summary~ul{margin-top:12px}details button{background:#ff9d7a}
+.note{border-radius:12px;padding:14px 16px;margin:0 0 16px;font-weight:600;color:#12131c;background:#3df6ee;overflow-wrap:anywhere}.bad{background:#ff9d7a}
+.foot{color:#b9bccb;font-size:15px;margin:0}
+</style>)";
+
+		std::string cut(const std::string& s, size_t max)	// 글자 경계에서 자른다
+		{
+			size_t i = 0, end = 0;
+			for (size_t n = 0; i < s.size() && n < max; n++) { nextCodepoint(s, i); end = i; }
+			return s.substr(0, end);
+		}
+
+		std::string top()
+		{
+			static const char* const code[] = {"en", "zh-CN", "ko"};
+			return std::string("<!DOCTYPE html><html lang=\"") + code[(int)lang()] + "\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>"
+				+ htmlText(tr(S::WebTitle)) + "</title>" + Style + "</head><body><h1>" + htmlText(tr(S::WebTitle)) + "</h1>";
+		}
+
+		std::string form(const std::string& code, const char* action)
+		{
+			return "<form method=\"post\" enctype=\"multipart/form-data\" action=\"/" + code + "/" + action + "\">";
+		}
+
+		const std::string& field(const std::map<std::string, std::string>& f, const char* name)
+		{
+			static const std::string none;
+			auto it = f.find(name);
+			return it == f.end() ? none : it->second;
+		}
+
+		std::string kinds(bool radio)
+		{
+			auto one = [&](const char* v, S s, bool on) {
+				return std::string("<label><input type=\"radio\" name=\"kind\" value=\"") + v + "\"" + (on ? " checked" : "") + ">" + htmlText(tr(s)) + "</label>";
+			};
+			return "<fieldset class=\"kind\">" + one("tv", S::TabTv, !radio) + one("radio", S::TabRadio, radio) + "</fieldset>";
+		}
+
+		std::string text(const char* type, const char* name, S label, const std::string& value, const char* more = "")
+		{
+			return "<label><span>" + htmlText(tr(label)) + "</span><input type=\"" + type + "\" name=\"" + name + "\" value=\"" + htmlText(value) + "\" autocomplete=\"off\" " + more + "></label>";
+		}
+
+		std::string ask(S what, const std::string& inside, const std::string& name = "")	// 눌러서 펼친 뒤 한 번 더 눌러야 지운다
+		{
+			// 화면을 읽어 주는 기능에는 어느 채널인지도 알린다
+			std::string label = name.empty() ? "" : " aria-label=\"" + htmlText(std::string(tr(what)) + " · " + name) + "\"";
+			return "<details><summary" + label + ">" + htmlText(tr(what)) + "</summary>" + inside + "<button" + label + ">" + htmlText(tr(what)) + "</button></form></details>";
+		}
+
+		// 맞는 데까지의 길이가 응답 시간에 드러나지 않게 끝까지 비교한다
+		bool same(const std::string& a, const std::string& b)
+		{
+			unsigned d = a.size() != b.size();
+			for (size_t i = 0; i < a.size() && i < b.size(); i++) d |= (unsigned char)a[i] ^ (unsigned char)b[i];
+			return !d;
+		}
+	}
+
+	std::string PhonePage::page(const App& app, const std::string& code, const Fields& keep) const
+	{
+		std::string h = top();
+		if (!note.empty()) h += std::string("<p role=\"status\" class=\"note") + (good ? "" : " bad") + "\">" + htmlText(note) + "</p>";
+		h += "<section><h2>" + htmlText(tr(S::WebOne)) + "</h2>" + form(code, "add") + kinds(radio)
+			+ text("url", "url", S::WebAddress, field(keep, "url"), "required placeholder=\"https://\" autocapitalize=\"none\" spellcheck=\"false\"")
+			+ text("text", "name", S::WebName, field(keep, "name")) + text("text", "group", S::WebGroup, field(keep, "group"))
+			+ "<button>" + htmlText(tr(S::WebAdd)) + "</button></form></section>";
+		h += "<section><h2>" + htmlText(tr(S::WebList)) + "</h2>" + form(code, "list") + kinds(radio)
+			+ "<label><span>" + htmlText(tr(S::WebFile)) + "</span><input type=\"file\" name=\"file\"></label><label><span>" + htmlText(tr(S::WebPaste))
+			+ "</span><textarea name=\"text\" autocapitalize=\"none\" spellcheck=\"false\" placeholder=\"#EXTM3U\">" + htmlText(field(keep, "text")) + "</textarea></label><button>" + htmlText(tr(S::WebAddList)) + "</button></form></section>";
+		// 무엇이 이미 있는지 보고 넣을 수 있게, 카드의 파일에 있던 채널도 보여 준다. 그 파일은 바꾸지 않으므로 지우기는 없다
+		std::string mine, card;
+		size_t mines = 0, cards = 0;
+		for (auto& c : app.channels())
+		{
+			bool added = app.isAdded(c);
+			if (++(added ? mines : cards) > (added ? MaxMine : MaxCard)) continue;
+			std::string row = "<li>" + htmlText(c.label()) + "<small>" + htmlText(std::string(tr(c.kind == Kind::TV ? S::TabTv : S::TabRadio)) + " · " + c.groupLabel()) + "</small>";
+			if (added) mine += row + ask(S::Delete, form(code, "delete") + "<input type=\"hidden\" name=\"id\" value=\"" + htmlText(c.id) + "\">", c.label()) + "</li>";
+			else card += row + "</li>";
+		}
+		auto more = [](size_t n, size_t max) { return n > max ? "<p>" + htmlText(tr(S::WebMore, (int)(n - max))) + "</p>" : ""; };
+		if (mines)
+			h += "<section><h2>" + htmlText(tr(S::WebMine, (int)mines)) + "</h2><ul>" + mine + "</ul>" + more(mines, MaxMine) + (mines > 1 ? ask(S::WebClear, form(code, "clear")) : "") + "</section>";
+		if (cards)		// 많으면 접어 둔다
+			h += std::string("<section><details") + (cards <= 30 ? " open" : "") + "><summary><h2>" + htmlText(tr(S::WebCard, (int)cards)) + "</h2></summary><p class=\"foot\">" + htmlText(tr(S::WebCardNote))
+				+ "</p><ul>" + card + "</ul>" + more(cards, MaxCard) + "</details></section>";
+		return h + "<p class=\"foot\">" + htmlText(tr(S::WebNote)) + "</p></body></html>";
+	}
+
+	bool PhonePage::addOne(App& app, const Fields& f, int64_t now)
+	{
+		Channel c;
+		c.kind = field(f, "kind") == "radio" ? Kind::Radio : Kind::TV;
+		c.url = trim(field(f, "url"));
+		S bad = c.url.size() > MaxUrl || !validUtf8(c.url) ? S::ErrBadAddress : urlProblem(c.url);
+		if (bad != S::None) { note = tr(bad); return false; }
+		c.name = cut(field(f, "name"), MaxName);
+		c.group = cut(field(f, "group"), MaxName);
+		if (!validUtf8(c.name)) c.name.clear();
+		if (!validUtf8(c.group)) c.group.clear();
+		c.id = channelId(c.kind, "", c.url);
+		App::Added r = app.addChannels({c}, now);
+		if (r.error != S::None) note = tr(r.error);
+		else if (r.added || r.updated) note = app.toast();		// 기기에 나오는 것과 같은 말
+		else note = tr(S::WebDup, r.names.empty() ? "" : r.names[0]);
+		return r.added || r.updated;
+	}
+
+	bool PhonePage::addList(App& app, const Fields& f, int64_t now)
+	{
+		const std::string& body = trim(field(f, "file")).empty() ? field(f, "text") : field(f, "file");
+		if (trim(body).empty()) { note = tr(S::WebNoList); return false; }
+		ParseResult p = parseM3u(body, field(f, "kind") == "radio" ? Kind::Radio : Kind::TV, "");
+		// 글자만 읽지 못한 채널은 넣었으므로 오류로 세지 않는다. 오류는 첫 이유를 함께 적는다
+		int renamed = 0;
+		std::string why;
+		for (auto& i : p.issues)
+		{
+			if (i.reason == S::BadUtf8) renamed++;
+			else if (!i.duplicate && why.empty()) why = " (" + tr(S::LineNo, i.line) + ": " + tr(i.reason) + ")";
+		}
+		if (p.channels.empty()) { note = tr(S::NoReadable) + why; return false; }
+		App::Added r = app.addChannels(std::move(p.channels), now);
+		if (r.error != S::None) { note = tr(r.error); return false; }
+		note.clear();
+		auto part = [&](int n, S s) { if (n) note += (note.empty() ? "" : " · ") + tr(s, n); };
+		part(r.added, S::PhoneAddedN);
+		part(r.updated, S::PhoneUpdatedN);
+		auto list = [&](const std::vector<std::string>& names, int n)
+		{
+			for (size_t i = 0; i < names.size(); i++) note += (i ? ", " : " (") + names[i];
+			if (!names.empty()) note += n > (int)names.size() ? " …)" : ")";
+		};
+		part(r.same, S::WebSame);
+		list(r.names, r.same);
+		if (r.kept) note += (note.empty() ? "" : " · ") + tr(S::WebKept, std::to_string(r.kept), r.keptFile);
+		list(r.keptNames, r.kept);
+		part(p.duplicates, S::WebRepeat);
+		part(p.errors - renamed, S::Errors);
+		note += why;
+		if (renamed && r.added + r.updated) note += std::string(" · ") + tr(S::BadUtf8);
+		return r.added + r.updated > 0 || (p.errors == renamed && !r.kept);
+	}
+
+	HttpReply PhonePage::refuse(int status) const
+	{
+		HttpReply out;
+		out.status = status;
+		out.body = top() + "<p>" + htmlText(tr(status == 413 ? S::WebTooBig : S::WebWrongCode)) + "</p></body></html>";
+		return out;
+	}
+
+	HttpReply PhonePage::answer(App& app, const std::string& code, const HttpRequest& r, int64_t now)
+	{
+		HttpReply out;
+		size_t slash = r.path.find('/', 1);
+		std::string got = r.path.empty() ? "" : r.path.substr(1, slash == std::string::npos ? slash : slash - 1), what = slash == std::string::npos ? "" : r.path.substr(slash + 1);
+		if (code.empty() || !same(got, code))
+		{
+			return refuse(404);
+		}
+		bool get = r.method == "GET" || r.method == "HEAD";
+		if (get && what.empty())
+		{
+			out.body = page(app, code, {});
+			if (r.method == "GET") reset();
+			return out;
+		}
+		out.status = 303;		// 보낸 뒤에는 처음 페이지로 보내서, 새로 고쳐도 두 번 넣지 않게 한다
+		out.location = "/" + code;
+		if (get) return out;
+		if (r.method != "POST") { out.status = 405; out.location.clear(); return out; }
+		Fields f = formFields(r);
+		if (f.count("kind")) radio = f["kind"] == "radio";
+		if (what == "add") good = addOne(app, f, now);
+		else if (what == "list") good = addList(app, f, now);
+		else if (what == "delete" || what == "clear")
+		{
+			std::string id = field(f, "id");
+			const Channel* c = app.find(id);
+			std::string name = c ? c->label() : "";
+			good = what == "clear" ? app.clearAdded(now) : app.deleteAdded(id, now);
+			// 이미 지운 것을 다시 누른 경우는 알릴 것이 없다
+			note = good ? (what == "clear" ? tr(S::PhoneCleared) : tr(S::PhoneDeleted, name)) : c || what == "clear" ? tr(S::PhoneCantSave) : "";
+		}
+		if (!good && (what == "add" || what == "list"))		// 적은 것을 다시 쓰지 않도록 그대로 돌려준다
+		{
+			if (f["text"].size() > (64 << 10)) f["text"].clear();
+			out.status = 200;
+			out.location.clear();
+			out.body = page(app, code, f);
+			reset();
+		}
+		return out;
+	}
+}

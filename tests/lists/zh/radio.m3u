@@ -1,0 +1,13 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="bfm" group-title="音乐",香蕉调频
+https://example.invalid/ra/bfm/a
+#EXTINF:-1 tvg-id="jazz" group-title="音乐",深夜爵士
+https://example.invalid/ra/jazz/notitle
+#EXTINF:-1 tvg-id="classic" group-title="音乐",古典音乐
+https://example.invalid/ra/classic/c
+#EXTINF:-1 tvg-id="citypop" group-title="音乐",城市流行
+https://example.invalid/ra/citypop/d
+#EXTINF:-1 tvg-id="indie" group-title="音乐",獨立電臺 FM
+https://example.invalid/ra/indie/e
+#EXTINF:-1 tvg-id="walk" group-title="生活",音乐漫步
+https://example.invalid/ra/walk/f

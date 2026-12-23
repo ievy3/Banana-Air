@@ -1,0 +1,21 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="sea" group-title="Nature",Ocean TV
+https://example.invalid/tv/sea/a
+#EXTINF:-1 tvg-id="travel" group-title="Lifestyle",Travel Channel
+https://example.invalid/tv/travel/b
+#EXTINF:-1 tvg-id="news" group-title="News",News 24
+https://example.invalid/tv/news/4x3
+#EXTINF:-1 tvg-id="cinema" group-title="Movies",Cinema
+https://example.invalid/tv/cinema/d
+#EXTINF:-1 tvg-id="sports" group-title="Sports",Sports
+https://example.invalid/tv/sports/network
+#EXTINF:-1 tvg-id="nature" group-title="Nature",Wild Planet
+https://example.invalid/tv/nature/denied
+#EXTINF:-1 tvg-id="long" group-title="Lifestyle",A channel with a very long name that has to end with an ellipsis
+https://example.invalid/tv/long/f
+#EXTINF:-1 tvg-id="kids" group-title="Lifestyle",Kids, Cartoons
+https://example.invalid/tv/kids/format
+#EXTINF:-1 tvg-id="sea",Ocean again
+https://example.invalid/dup
+#EXTINF:-1,Broken address
+rtsp://example.invalid/x

@@ -1,0 +1,21 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="sea" group-title="自然",海洋电视
+https://example.invalid/tv/sea/a
+#EXTINF:-1 tvg-id="travel" group-title="生活",旅游频道
+https://example.invalid/tv/travel/b
+#EXTINF:-1 tvg-id="news" group-title="新闻",新闻 24
+https://example.invalid/tv/news/4x3
+#EXTINF:-1 tvg-id="cinema" group-title="电影",影院
+https://example.invalid/tv/cinema/d
+#EXTINF:-1 tvg-id="sports" group-title="体育",体育
+https://example.invalid/tv/sports/network
+#EXTINF:-1 tvg-id="nature" group-title="自然",自然纪录片
+https://example.invalid/tv/nature/denied
+#EXTINF:-1 tvg-id="long" group-title="生活",这是一个名字特别长的频道，显示不下时应当用省略号结尾才对
+https://example.invalid/tv/long/f
+#EXTINF:-1 tvg-id="kids" group-title="生活",少儿, 动画
+https://example.invalid/tv/kids/format
+#EXTINF:-1 tvg-id="sea",重复的海洋
+https://example.invalid/dup
+#EXTINF:-1,错误地址
+rtsp://example.invalid/x

@@ -1,0 +1,130 @@
+#include "state.h"
+#include "json.h"
+#include <algorithm>
+#include <cerrno>
+#include <cstdio>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+namespace ba
+{
+	static const char* tabKeys[TabCount] = {"tv", "radio", "favorites", "recent"};
+
+	static int tabFromKey(const std::string& k, int def)
+	{
+		for (int i = 0; i < TabCount; i++) if (k == tabKeys[i]) return i;
+		return def;
+	}
+
+	std::string State::toJson() const
+	{
+		auto list = [](const std::vector<std::string>& v) { Json a = Json::array(); for (auto& s : v) a.a.push_back(s); return a; };
+		Json t = Json::object();
+		for (int i = 0; i < TabCount; i++)
+			t.set(tabKeys[i], Json::object().set("id", tabs[i].id).set("index", tabs[i].index).set("group", tabs[i].group));
+		Json j = Json::object();
+		j.set("version", 1).set("favorites", list(favorites)).set("recent", list(recent)).set("last", last);
+		j.set("tab", tabKeys[(int)tab]).set("tabs", t);
+		j.set("settings", Json::object().set("language", langKey(lang)).set("startTab", startTab < 0 ? "last" : tabKeys[startTab]).set("waves", waves).set("volume", volume));
+		return j.dump() + "\n";
+	}
+
+	bool State::fromJson(const std::string& text, State& out)
+	{
+		Json j;
+		if (!Json::parse(text, j) || j.type != Json::Object || j["version"].num(0) != 1) return false;
+		State s;
+		auto list = [](const Json& a, size_t max) {
+			std::vector<std::string> v;
+			for (auto& x : a.a)
+				if (x.type == Json::String && !x.s.empty() && v.size() < max && std::find(v.begin(), v.end(), x.s) == v.end()) v.push_back(x.s);
+			return v;
+		};
+		s.favorites = list(j["favorites"], 100000);
+		s.recent = list(j["recent"], RecentMax);
+		s.last = j["last"].str();
+		s.tab = (Tab)tabFromKey(j["tab"].str(), 0);
+		for (int i = 0; i < TabCount; i++)
+		{
+			const Json& t = j["tabs"][tabKeys[i]];
+			s.tabs[i].id = t["id"].str();
+			s.tabs[i].index = std::max(0, t["index"].num(0));
+			s.tabs[i].group = t["group"].str();
+		}
+		const Json& set = j["settings"];
+		s.lang = langFromKey(set["language"].str());
+		// 0.1.0은 언어 설정이 없었고, 그룹이 없는 채널을 '기타'라는 이름으로 저장했다
+		if (set["language"].str().empty())
+			for (auto& t : s.tabs) if (t.group == "기타") t.group = NoGroup;
+		s.startTab = tabFromKey(set["startTab"].str(), -1);
+		s.waves = set["waves"].boolean(true);
+		s.volume = std::min(100, std::max(0, set["volume"].num(60)));
+		out = s;
+		return true;
+	}
+
+	ReadResult readFile(const std::string& path, std::string& out, size_t limit)
+	{
+		out.clear();
+		int fd = open(path.c_str(), O_RDONLY | O_CLOEXEC);
+		if (fd < 0) return errno == ENOENT ? ReadResult::Missing : ReadResult::Failed;
+		char buf[65536];
+		ssize_t n;
+		while ((n = read(fd, buf, sizeof buf)) != 0)
+		{
+			if (n < 0 && errno == EINTR) continue;
+			if (n < 0 || out.size() + n > limit) { close(fd); out.clear(); return ReadResult::Failed; }
+			out.append(buf, n);
+		}
+		close(fd);
+		return ReadResult::Ok;
+	}
+
+	bool Storage::prepare()
+	{
+		for (size_t i = 1; i <= dir.size(); i++)
+			if (i == dir.size() || dir[i] == '/') mkdir(dir.substr(0, i).c_str(), 0755);
+		return access(dir.c_str(), W_OK) == 0;
+	}
+
+	State Storage::loadState(bool& fresh, bool& damaged)
+	{
+		State s;
+		std::string text;
+		fresh = damaged = false;
+		ReadResult r = readFile(path("state.json"), text);
+		if (r == ReadResult::Missing) { fresh = true; return s; }
+		if (r == ReadResult::Ok && State::fromJson(text, s)) return s;
+		damaged = true;
+		if (r == ReadResult::Ok)
+			for (int i = 1; i < 100; i++)
+			{
+				std::string keep = path("state.broken-") + std::to_string(i) + ".json";
+				if (access(keep.c_str(), F_OK) == 0) continue;
+				rename(path("state.json").c_str(), keep.c_str());
+				break;
+			}
+		return State();
+	}
+
+	bool Storage::write(const char* name, const std::string& text)
+	{
+		std::string tmp = path(name) + ".tmp";
+		int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+		if (fd < 0) return false;
+		size_t done = 0;
+		while (done < text.size())
+		{
+			ssize_t n = ::write(fd, text.data() + done, text.size() - done);
+			if (n < 0 && errno == EINTR) continue;
+			if (n <= 0) break;
+			done += n;
+		}
+		bool ok = done == text.size() && fsync(fd) == 0;
+		ok = close(fd) == 0 && ok;
+		if (ok) ok = rename(tmp.c_str(), path(name).c_str()) == 0;
+		if (!ok) unlink(tmp.c_str());
+		return ok;
+	}
+}

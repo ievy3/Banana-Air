@@ -1,0 +1,13 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="bfm" group-title="음악",바나나 FM
+https://example.invalid/ra/bfm/a
+#EXTINF:-1 tvg-id="jazz" group-title="음악",밤의 재즈
+https://example.invalid/ra/jazz/notitle
+#EXTINF:-1 tvg-id="classic" group-title="음악",클래식
+https://example.invalid/ra/classic/c
+#EXTINF:-1 tvg-id="citypop" group-title="음악",시티 팝
+https://example.invalid/ra/citypop/d
+#EXTINF:-1 tvg-id="indie" group-title="음악",인디 FM
+https://example.invalid/ra/indie/e
+#EXTINF:-1 tvg-id="walk" group-title="생활",음악 산책
+https://example.invalid/ra/walk/f

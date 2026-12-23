@@ -1,0 +1,82 @@
+#!/bin/bash
+# 설치 ZIP 만들기: scripts/package.sh. 먼저 build-deps.sh aarch64 와 build.sh aarch64 를 실행한다.
+# 카드의 맨 위에 풀면 되는 구조로 dist/ 에 만든다. 사용자의 채널과 상태가 있는 banana/air 는 넣지 않는다.
+set -euo pipefail
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+B=${BA_BUILD:-/tmp/banana-air-build}
+APP=$B/aarch64/app
+VERSION=$(cat "$ROOT/VERSION")
+STAGE=$(mktemp -d /tmp/banana-air-package-XXXXXX)
+trap 'rm -rf "$STAGE"' EXIT
+P=$STAGE/roms/ports
+G=$P/BananaAir
+mkdir -p "$G"/{bin,lib,samples,licenses} "$P/media/box"
+
+cp "$ROOT/packaging/ports/Banana Air.sh" "$P/"
+cp "$APP/bin/banana-air" "$G/bin/"
+for l in libavformat.so.61 libavcodec.so.61 libavutil.so.59 libswresample.so.5 libswscale.so.8; do cp "$ROOT/.deps/aarch64/lib/$l" "$G/lib/"; done
+aarch64-linux-gnu-strip --strip-unneeded "$G/bin/banana-air" "$G"/lib/*
+cp -r "$APP/share" "$G/share"
+rm -f "$G/share/.stamp"
+cp "$ROOT/packaging/samples/"*.m3u "$G/samples/"
+cp "$ROOT/assets/icons/graphite-256.png" "$P/media/box/Banana Air.png"
+# 안내문: 영어가 README.md다. 그림과 개발 항목은 빼고 링크를 ZIP 안의 이름으로 바꾼다
+guide() {
+	sed -E -e '/^## (개발|Development|开发)$/,$d' -e '/^!\[/d' -e 's#\(docs/TEST-RESULTS.md\)#(시험결과.md)#' \
+		-e 's#\(README\.md\)#(사용안내.md)#' -e 's#\(README\.en\.md\)#(README.md)#' "$ROOT/$1" > "$G/$2"
+	! grep -q '(docs/\|(assets/' "$G/$2"
+}
+guide README.md 사용안내.md
+guide README.en.md README.md
+guide README.zh-CN.md README.zh-CN.md
+cp "$ROOT/docs/TEST-RESULTS.md" "$G/시험결과.md"
+echo "$VERSION" > "$G/VERSION"
+
+# 라이선스와, FFmpeg에서 바꾼 부분
+F=$B/src/ffmpeg
+cp "$ROOT/packaging/licenses/NOTICE.txt" "$G/licenses/"
+cp -r "$ROOT/assets/fonts/Galmuri-LICENSE.txt" "$ROOT/assets/fonts/fusion-pixel-licenses" "$G/licenses/"
+cp "$F/COPYING.LGPLv3" "$G/licenses/FFmpeg-COPYING.LGPLv3.txt"
+cp "$F/COPYING.GPLv3" "$G/licenses/FFmpeg-COPYING.GPLv3.txt"
+cp "$B/src/mbedtls/LICENSE" "$G/licenses/MbedTLS-LICENSE.txt"
+sed -n '2,/^ \*\//{ /^ \*\//d; s/^ \* \{0,1\}//; p }' "$ROOT/src/third_party/qrcodegen.hpp" > "$G/licenses/QR-Code-generator-LICENSE.txt"
+mkdir -p "$STAGE/orig"
+tar -xf "$ROOT/.deps/dl/ffmpeg-7.1.3.tar.xz" -C "$STAGE/orig" --strip-components=2 ffmpeg-7.1.3/libavformat/{http.c,tls.h,tls_mbedtls.c}
+for f in http.c tls.h tls_mbedtls.c; do
+	diff -u --label "a/libavformat/$f" --label "b/libavformat/$f" "$STAGE/orig/$f" "$F/libavformat/$f" || [ $? = 1 ]
+done > "$G/licenses/FFmpeg-changes.patch"
+rm -rf "$STAGE/orig"
+[ -s "$G/licenses/FFmpeg-changes.patch" ]
+
+# 기기에 있어야 하는 라이브러리 말고 다른 것을 찾지 않는지 본다
+need=$(aarch64-linux-gnu-readelf -d "$G/bin/banana-air" "$G"/lib/* | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p' | sort -u)
+for n in $need; do
+	[ -f "$G/lib/$n" ] && continue
+	case $n in libc.so.6|libm.so.6|ld-linux-aarch64.so.1|libSDL2-2.0.so.0|libfreetype.so.6) ;; *) echo "예상하지 않은 라이브러리: $n"; exit 1 ;; esac
+done
+
+mkdir -p "$ROOT/dist"
+OUT=$ROOT/dist/Banana-Air-v$VERSION-rgds.zip
+ZIP=$STAGE.zip		# 도중에 끊겨도 dist/에 반쪽 파일이 남지 않게 다 쓰고 옮긴다
+trap 'rm -rf "$STAGE" "$ZIP" "$OUT.new"' EXIT
+python3 - "$STAGE" "$ZIP" <<'PY'
+import os, sys, zipfile
+root, out = sys.argv[1:]
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    for d, dirs, files in os.walk(root):
+        dirs.sort()
+        for f in sorted(files):
+            p = os.path.join(d, f)
+            rel = os.path.relpath(p, root)
+            i = zipfile.ZipInfo(rel, (2026, 1, 1, 0, 0, 0))      # 같은 파일이면 같은 ZIP이 나온다
+            i.compress_type = zipfile.ZIP_DEFLATED
+            i.create_system = 3
+            i.external_attr = (0o100755 if rel.endswith(".sh") or "/bin/" in rel or "/lib/" in rel else 0o100644) << 16
+            with open(p, "rb") as s:
+                z.writestr(i, s.read())
+PY
+python3 -m zipfile -t "$ZIP" > /dev/null
+cp "$ZIP" "$OUT.new"
+mv "$OUT.new" "$OUT"
+sha256sum "$OUT" | sed "s#$ROOT/##"
+python3 -m zipfile -l "$OUT"

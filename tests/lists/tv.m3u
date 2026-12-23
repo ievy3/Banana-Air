@@ -1,0 +1,21 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="sea" group-title="자연",바다 TV
+https://example.invalid/tv/sea/a
+#EXTINF:-1 tvg-id="travel" group-title="생활",여행 채널
+https://example.invalid/tv/travel/b
+#EXTINF:-1 tvg-id="news" group-title="뉴스",뉴스 24
+https://example.invalid/tv/news/4x3
+#EXTINF:-1 tvg-id="cinema" group-title="영화",시네마
+https://example.invalid/tv/cinema/d
+#EXTINF:-1 tvg-id="sports" group-title="스포츠",스포츠
+https://example.invalid/tv/sports/network
+#EXTINF:-1 tvg-id="nature" group-title="자연",자연 다큐
+https://example.invalid/tv/nature/denied
+#EXTINF:-1 tvg-id="long" group-title="생활",아주 긴 이름을 가진 한글 방송 채널의 이름은 줄임표로 끝나야 합니다
+https://example.invalid/tv/long/f
+#EXTINF:-1 tvg-id="kids" group-title="생활",어린이, 만화
+https://example.invalid/tv/kids/format
+#EXTINF:-1 tvg-id="sea",중복 바다
+https://example.invalid/dup
+#EXTINF:-1,깨진 주소
+rtsp://example.invalid/x

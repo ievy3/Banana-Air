@@ -1,0 +1,99 @@
+# Banana Air
+
+English · [简体中文](README.zh-CN.md) · [한국어](README.md)
+
+![Graphite TV icon](assets/icons/graphite-64.png)
+
+Banana Air plays internet TV and radio on BananaOS handhelds (RG DS and RG DS Plus). The broadcast appears on the top screen, and you pick channels on the bottom screen. The app's text is available in English, Simplified Chinese and Korean.
+
+![Screens captured on a PC with simulated channels: channel list, TV playback, radio playback, favorites](docs/screens-en.png)
+
+> **Version 0.3.0 has not been run on a real device yet.** What has been checked on a PC and in ARM64 emulation is listed in the [test results](docs/TEST-RESULTS.md) (in Korean).
+
+## Installation
+
+1. Unzip `Banana-Air-v0.3.0-rgds.zip` into the top folder of your SD card. You should now see `Banana Air.sh` and a `BananaAir` folder inside `roms/ports`.
+2. Start **Banana Air** from **Ports** in BananaOS.
+3. On the first screen, press A to add channels from your phone. You can also copy channel files to the card yourself.
+
+To update, unzip the new version over the old one. Your channel files, favorites and settings are kept separately in `banana/air`, so they stay as they are.
+
+## Changing the language
+
+To switch from English, open **START → Settings → Language** and press the → button once for 简体中文 (Simplified Chinese) or twice for 한국어 (Korean). The change takes effect right away and is remembered the next time you start the app. Channel names appear exactly as written in your lists, and song titles exactly as the station sends them.
+
+## Adding channels from your phone
+
+1. On the device, open **START → Add channels**. A QR code appears.
+2. With your phone on the same Wi-Fi, scan the QR code with its camera and open the link. You don't need to install anything on the phone.
+3. On the page that opens, choose TV or Radio, then paste a stream address or upload an M3U file.
+4. Press B on the device to close the screen. The cursor will be on the channel you just added, so press A to play it.
+
+- Added channels are saved in `phone-tv.m3u` and `phone-radio.m3u` in `banana/air`. Your own `tv.m3u` and `radio.m3u` are never changed.
+- The page also lists the names of the channels already on the card. If you add one you already have, it tells you which one and does not add it twice.
+- If the address of a channel you added from your phone changes, upload the new list with the same `tvg-id`. The address is replaced and the channel stays in your favorites. Channels in `tv.m3u` or `radio.m3u` are not changed this way, so edit those files yourself.
+- To delete a channel you added, use **Delete** on the phone page. On the device, select the channel, open START → **Channel details** and press X.
+- The page works only while the Add channels screen is open on the device, and the code in its address changes every time. The connection is not encrypted, so don't use it on public Wi-Fi.
+- If the page doesn't open, check that the phone and the device are on the same Wi-Fi. Guest networks often block connections between devices.
+
+## Channel files
+
+List TV channels in `banana/air/tv.m3u` and radio stations in `banana/air/radio.m3u`. You only need one of the two. No stream addresses are included, so add ones you are allowed to use.
+
+```text
+#EXTM3U
+#EXTINF:-1 tvg-id="demo.tv" group-title="Lifestyle",Banana TV
+https://example.invalid/live/index.m3u8
+```
+
+- Save the files as UTF-8. The address above only shows the format and does not play. You can find files in the same format in `roms/ports/BananaAir/samples`.
+- If you set a `tvg-id`, the channel stays in your favorites even if you later change its address or the order of the list.
+- Only `http` and `https` addresses work.
+- If you change a file while the app is running, press START → **Reload lists**. If any lines could not be read, the app shows their line numbers and the reasons.
+
+## Controls
+
+| Button | Channels screen | Player screen |
+| --- | --- | --- |
+| ↑ ↓ | Move one row | |
+| ← → | Move six rows | Change the app volume |
+| A | Play the selected channel | Stop, or Watch / Listen to start again |
+| B | Quit (asks first). Cancels first if a channel is connecting | Cancel connecting, or go back to Channels |
+| X | Favorite the selected channel | Favorite the current channel |
+| Y | Choose a group | Choose a group |
+| L / R | Switch tabs | Previous / next channel |
+| SELECT | Go to Player | Go to Channels |
+| START | Menu | Menu |
+
+- Every button, tab, row and star on the bottom screen can also be tapped. Swipe up or down to scroll the list.
+- The yellow outline is your cursor, and the mint ▶ marks the channel that is playing. Browsing the list does not change the channel.
+- The device's volume buttons and the app volume work separately.
+- **Screen off** turns off only the bottom screen while TV is playing, and both screens otherwise. Press any button or touch the bottom screen to turn them back on; that press or touch does nothing else.
+- Closing the lid stops playback. Open it again and press A on the Player screen to reconnect to the same channel.
+
+## When a channel won't play
+
+| Message | What it means |
+| --- | --- |
+| Couldn't connect to the stream · The stream isn't responding · The stream was interrupted · The stream ended or was cut off | There is a problem with your Wi-Fi or the broadcaster's server, or the server name in the address is wrong. The app tries to reconnect by itself up to two times, first after 2 seconds, then after 5 |
+| Access to this stream was denied | The server blocked it. Trying again won't help |
+| This format isn't supported | The app can't decode this format, or the stream is protected by DRM |
+| Stream not found · The stream address isn't valid | Check the address of the channel. If you added it from your phone, delete it and add it again |
+| Secure connection not verified | The server's certificate is not valid, or the date on your device is wrong |
+| Audio output isn't available | Check your headphones or Bluetooth connection |
+
+The log is saved in `banana/air/log.txt`. It records the app and OS versions, the device name, channel IDs, playback states and error types, but never stream addresses. If the top and bottom screens are swapped, try adding `export BANANA_AIR_TOP_DISPLAY=1` below the second line of `Banana Air.sh`. If nothing changes, use `0` instead of `1`.
+
+## Uninstalling
+
+Delete these three items from the card:
+
+- `roms/ports/Banana Air.sh`
+- `roms/ports/BananaAir`
+- `roms/ports/media/box/Banana Air.png`
+
+To remove your channel files and favorites as well, delete `banana/air` too.
+
+## Development
+
+[Included libraries and fonts](packaging/licenses/NOTICE.txt) · In Korean: [Build guide](docs/BUILD.md) · [Test results](docs/TEST-RESULTS.md) · [Development brief](BANANA-AIR.md)

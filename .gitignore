@@ -1,0 +1,8 @@
+# 내려받은 라이브러리와 그 빌드 결과(316MB). scripts/build-deps.sh로 다시 만든다
+/.deps/
+# 설치 ZIP. scripts/package.sh로 다시 만든다
+/dist/
+# 화면 확인 결과. scripts/ui-check.sh가 만든다
+/out/
+__pycache__/
+*.pyc

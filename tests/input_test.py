@@ -1,0 +1,114 @@
+"""버튼과 터치를 SDL 이벤트로 넣어 확인한다. 모의 재생기를 쓰고 두 해상도를 함께 돌린다.
+
+사용: python3 tests/input_test.py <banana-air 실행 파일>
+"""
+import concurrent.futures
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+BIN, HERE = sys.argv[1], os.path.dirname(os.path.abspath(__file__))
+SIZES = (("640x480", 1.0), ("1024x768", 1.6))
+
+
+def run(size, script, lists=True):
+    d = tempfile.mkdtemp(prefix="banana-air-input-")
+    if lists:
+        for f in ("tv.m3u", "radio.m3u"):
+            shutil.copy(os.path.join(HERE, "lists", f), d)
+    p = subprocess.run([BIN, "--mock", "--dir", d, "--size", size, "--script", script], capture_output=True, timeout=60,
+                       env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy"))
+    out = p.stdout.decode("utf-8", "replace")
+    shutil.rmtree(d)
+    st = [dict(re.findall(r'(\w+)=("[^"]*"|\S*)', l), st=l.split()[1]) for l in out.splitlines() if l.startswith("state ")]
+    return st, out, p.returncode
+
+
+def row(i, k, corner):
+    """i번째 행 안쪽 귀퉁이의 창 픽셀 좌표. 별 자리는 뺀다"""
+    x0, x1, y0, y1 = 4 * k, 563 * k, (112 + 48 * i) * k, (112 + 48 * (i + 1)) * k
+    x, y = (x0, x1)[corner % 2], (y0 + 1, y1 - 2)[corner // 2]
+    return f"px:{int(x)}:{int(-(-y // 1))}"
+
+
+def rows_corners(size, k):
+    ids = ["sea", "travel", "news", "cinema", "sports", "nature"]
+    s = "".join(f"{row(i, k, c)},state,Select," for i in range(6) for c in range(4))
+    st, out, _ = run(size, s)
+    got = [x["ch"] for x in st]
+    assert got == ["tv:" + n for n in ids for _ in range(4)], got
+
+
+def star_and_scroll(size, k):
+    st, out, _ = run(size, "A,wait:900,Select,state,tap:595:230,tap:595:280,state,drag:200:380:200:200,state,drag:595:380:595:300,state,tap:595:230,state")
+    assert [x["ch"] for x in st] == ["tv:sea"] * 5 and all(x["st"] == "playing" for x in st), "별과 스크롤에 방송이 바뀜\n" + out
+    assert [x["fav"] for x in st][:4] == ["0", "2", "2", "2"], "별\n" + out
+
+
+def touch_only(size, k):
+    s = ("tap:255:28,state,tap:200:136,wait:900,state,"                 # 라디오 탭, 첫 방송
+         "tap:320:160,state,"                                          # 음량 막대 가운데
+         "tap:560:234,wait:900,state,tap:78:234,wait:900,state,"        # 다음, 이전
+         "tap:200:316,state,"                                          # 즐겨찾기
+         "tap:320:234,state,tap:320:234,wait:900,state,"                # 정지, 다시 듣기
+         "tap:78:316,state,"                                           # 목록
+         "tap:385:28,state,tap:515:28,state,"                          # 즐겨찾기 탭, 최근 탭
+         "tap:125:28,tap:540:84,state,tap:200:156,state,"               # TV 탭, 그룹 창, 두 번째 그룹
+         "tap:548:422,state,tap:200:204,state,tap:568:36,state,"        # 메뉴, 목록 다시 읽기, 닫기
+         "tap:548:422,tap:200:348,state,tap:434:292")                   # 메뉴의 종료, 종료 확인
+    st, out, code = run(size, s + ",wait:3000,state")
+    v = [(x["st"], x["ch"], x["screen"], x["tab"], x["modal"]) for x in st]
+    assert v[0][3] == "1" and v[1][:3] == ("playing", "radio:bfm", "player"), out
+    assert 48 <= int(st[2]["vol"]) <= 52, out
+    assert v[3][1] == "radio:jazz" and v[4][1] == "radio:bfm" and st[5]["fav"] == "1", out
+    assert v[6][0] == "stopped" and v[7][0] == "playing" and v[8][2] == "list" and v[9][3] == "2" and v[10][3] == "3", out
+    assert v[11][4] == "2" and v[12][4] == "0", "그룹 창\n" + out
+    assert v[13][4] == "1" and v[15][4] == "0", "메뉴\n" + out
+    assert v[16][4] == "6" and len(st) == 17 and code == 0, "터치로 종료\n" + out
+
+
+def buttons_only(size, k):
+    s = ("A,wait:900,state,Right,Right,Left,state,R,wait:900,state,L,wait:900,X,state,Select,state,hold:Down:1300,state,Left,state,"
+         "L,state,R,Y,Down,A,state,Start,Down,Down,Down,A,state,B,state,B,state,A,state,B,Right,A,wait:3000,state")
+    st, out, code = run(size, s)
+    assert st[0]["ch"] == "tv:sea" and st[1]["vol"] == "65" and st[2]["ch"] == "tv:travel" and st[3]["fav"] == "1", out
+    assert st[4]["screen"] == "list" and int(st[5]["cursor"]) == 7 and int(st[6]["cursor"]) == 1, "길게 누르기와 쪽 넘기기\n" + out
+    assert st[7]["tab"] == "3" and st[9]["modal"] == "4" and st[10]["modal"] == "0" and st[11]["modal"] == "6", out
+    assert st[12]["modal"] == "0", "종료 확인의 기본은 취소\n" + out
+    assert len(st) == 13 and code == 0, "버튼으로 종료\n" + out
+
+
+def screen_off(size, k):
+    st, out, _ = run(size, "A,wait:900,tap:443:438,tap:78:234,wait:200,state,tap:78:234,wait:900,state")
+    assert st[0]["ch"] == "tv:sea", "꺼진 화면의 첫 터치는 켜기만 한다\n" + out
+    assert st[1]["ch"] == "tv:kids" or st[1]["ch"] != "tv:sea", out
+
+
+def empty(size, k):
+    st, out, code = run(size, "state,tap:460:357,state,tap:180:419,state,tap:434:292,wait:2000,state", lists=False)
+    assert len(st) == 3 and st[2]["modal"] == "6" and code == 0, out
+
+
+
+def language(size, k):
+    """기본은 영어. 재생 중에 버튼으로, 채널이 없을 때 터치로 바꾼다"""
+    st, out, _ = run(size, "A,wait:900,state,Start,Down,Down,Down,A,A,state,Right,state,Right,state,Left,state,B,Select,state")
+    assert [x["lang"] for x in st] == ["en", "zh", "ko", "en", "ko", "ko"], out
+    assert all(x["st"] == "playing" and x["ch"] == "tv:sea" for x in st), "언어를 바꿔도 방송은 그대로\n" + out
+    st, out, _ = run(size, "state,tap:460:419,state,tap:200:252,state,tap:200:108,state,tap:568:36,state", lists=False)
+    assert [x["modal"] for x in st] == ["0", "1", "4", "4", "0"] and [x["lang"] for x in st] == ["en", "en", "en", "zh", "zh"], out
+
+
+tests = [f for f in (rows_corners, star_and_scroll, touch_only, buttons_only, screen_off, empty, language)]
+bad = 0
+with concurrent.futures.ThreadPoolExecutor(6) as pool:
+    jobs = [(f.__name__, size, pool.submit(f, size, k)) for f in tests for size, k in SIZES]
+    for name, size, j in jobs:
+        e = j.exception()
+        bad += bool(e)
+        print(f"{'실패' if e else '통과'} {name} {size}" + (f"  {type(e).__name__}: {e}" if e else ""), flush=True)
+print(f"{len(jobs)}개 중 {bad}개 실패")
+sys.exit(bool(bad))
