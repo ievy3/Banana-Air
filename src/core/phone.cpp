@@ -22,7 +22,11 @@ input[type=file]{width:100%;font:inherit;font-size:15px}textarea{min-height:110p
 input[type=radio]{width:20px;height:20px;margin:0;accent-color:#ffb92a}
 button{width:100%;min-height:48px;font:inherit;font-weight:600;color:#12131c;background:#ffb92a;border:0;border-radius:8px}
 ul{list-style:none;margin:0;padding:0}li{border-top:1px solid #343849;padding:10px 0;overflow-wrap:anywhere}li small{display:block;color:#b9bccb}
-summary{color:#ffb92a;padding:8px 0;cursor:pointer}summary h2{display:inline;color:#fff9dd}summary~ul{margin-top:12px}details button{background:#ff9d7a}
+summary{color:#ffb92a;padding:8px 0;cursor:pointer}summary h2{display:inline;color:#fff9dd}summary~ul{margin-top:12px}
+.ask{position:relative;margin-top:8px}.ask summary,.ask button{display:flex;align-items:center;justify-content:center;width:calc(50% - 5px);min-height:3em;padding:2px 8px;font-weight:600;line-height:1.25;text-align:center;border-radius:8px}
+.ask summary{border:1px solid #5a6172;list-style:none}.ask summary::-webkit-details-marker{display:none}.ask button{position:absolute;top:0;right:0;background:#ff9d7a}
+.ask .no,.ask[open] .yes{display:none}.ask[open] .no{display:inline}.ask[open] summary{color:#fff9dd}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}button:active,summary:active{opacity:.7}
 .note{border-radius:12px;padding:14px 16px;margin:0 0 16px;font-weight:600;color:#12131c;background:#3df6ee;overflow-wrap:anywhere}.bad{background:#ff9d7a}
 .foot{color:#b9bccb;font-size:15px;margin:0}
 </style>)";
@@ -66,11 +70,14 @@ summary{color:#ffb92a;padding:8px 0;cursor:pointer}summary h2{display:inline;col
 			return "<label><span>" + htmlText(tr(label)) + "</span><input type=\"" + type + "\" name=\"" + name + "\" value=\"" + htmlText(value) + "\" autocomplete=\"off\" " + more + "></label>";
 		}
 
-		std::string ask(S what, const std::string& inside, const std::string& name = "")	// 눌러서 펼친 뒤 한 번 더 눌러야 지운다
+		// 누르면 그 자리가 "취소 | 지우기"로 바뀌고, 지우기를 눌러야 지운다. 새 버튼이 아래로 펼쳐지면 화면 밖에 생겨 반응이 없어 보인다.
+		// 처음 버튼 자리에는 취소가 오므로 잇달아 두 번 눌러도 지워지지 않는다
+		std::string ask(S what, const std::string& inside, const std::string& name = "")
 		{
-			// 화면을 읽어 주는 기능에는 어느 채널인지도 알린다
-			std::string label = name.empty() ? "" : " aria-label=\"" + htmlText(std::string(tr(what)) + " · " + name) + "\"";
-			return "<details><summary" + label + ">" + htmlText(tr(what)) + "</summary>" + inside + "<button" + label + ">" + htmlText(tr(what)) + "</button></form></details>";
+			// 화면을 읽어 주는 기능에는 어느 채널인지도 알린다. 접힌 버튼에 글로 넣으면 '페이지에서 찾기'가 저절로 펼치므로 속성으로 적는다
+			std::string yes = htmlText(tr(what)), of = name.empty() ? "" : "<span class=\"sr\"> · " + htmlText(name) + "</span>";
+			std::string label = name.empty() ? "" : " aria-label=\"" + yes + " · " + htmlText(name) + "\"";
+			return "<details class=\"ask\"><summary><span class=\"yes\">" + yes + of + "</span><span class=\"no\">" + htmlText(tr(S::Cancel)) + of + "</span></summary>" + inside + "<button" + label + ">" + yes + "</button></form></details>";
 		}
 
 		// 복사할 때 딸려 오는 보이지 않는 빈칸을 뺀다
@@ -95,6 +102,9 @@ summary{color:#ffb92a;padding:8px 0;cursor:pointer}summary h2{display:inline;col
 			std::string h = url.substr(at, url.find_first_of("/?#", at) - at);
 			return h.substr(h.rfind('@') + 1);
 		}
+
+		// 이름이 없는 채널은 번호로 부르는데, 하나를 지우면 번호가 당겨져 지운 이름이 그대로 남은 것처럼 보인다. 서버 이름을 함께 적어 가린다
+		std::string title(const Channel& c) { return c.name.empty() ? c.label() + " (" + hostOf(c.url) + ")" : c.label(); }
 
 		// 그대로는 쓸 수 없지만 무엇을 넣으려 했는지 알 수 있으면 고친 주소, 아니면 빈 값
 		std::string repaired(const std::string& s)
@@ -149,8 +159,8 @@ summary{color:#ffb92a;padding:8px 0;cursor:pointer}summary h2{display:inline;col
 		{
 			bool added = app.isAdded(c);
 			if (++(added ? mines : cards) > (added ? MaxMine : MaxCard)) continue;
-			std::string row = "<li>" + htmlText(c.label()) + "<small>" + htmlText(std::string(tr(c.kind == Kind::TV ? S::TabTv : S::TabRadio)) + " · " + c.groupLabel()) + "</small>";
-			if (added) mine += row + ask(S::Delete, form(code, "delete") + "<input type=\"hidden\" name=\"id\" value=\"" + htmlText(c.id) + "\">", c.label()) + "</li>";
+			std::string row = "<li>" + htmlText(added ? title(c) : c.label()) + "<small>" + htmlText(std::string(tr(c.kind == Kind::TV ? S::TabTv : S::TabRadio)) + " · " + c.groupLabel()) + "</small>";
+			if (added) mine += row + ask(S::Delete, form(code, "delete") + "<input type=\"hidden\" name=\"id\" value=\"" + htmlText(c.id) + "\">", title(c)) + "</li>";
 			else card += row + "</li>";
 		}
 		auto more = [](size_t n, size_t max) { return n > max ? "<p>" + htmlText(tr(S::WebMore, (int)(n - max))) + "</p>" : ""; };
@@ -275,11 +285,12 @@ summary{color:#ffb92a;padding:8px 0;cursor:pointer}summary h2{display:inline;col
 		{
 			std::string id = field(f, "id");
 			const Channel* c = app.find(id);
-			std::string name = c ? c->label() : "";
-			good = what == "clear" ? app.clearAdded(now) : app.deleteAdded(id, now);
-			did = good ? "deleted" : "delete: nothing done";
-			// 이미 지운 것을 다시 누른 경우는 알릴 것이 없다
-			note = good ? (what == "clear" ? tr(S::PhoneCleared) : tr(S::PhoneDeleted, name)) : c || what == "clear" ? tr(S::PhoneCantSave) : "";
+			std::string said = what == "clear" ? tr(S::PhoneCleared) : c ? tr(S::PhoneDeleted, title(*c)) : "";
+			bool ok = what == "clear" ? app.clearAdded(now) : app.deleteAdded(id, now);
+			did = ok ? "deleted" : "delete: nothing done";
+			if (ok) { good = true; note = said; if (what == "delete") { goneId = id; goneNote = said; } }
+			else if (!said.empty()) { good = false; note = tr(S::PhoneCantSave); }
+			else if (!id.empty() && id == goneId) { good = true; note = goneNote; }
 		}
 		if (!good && (what == "add" || what == "list"))		// 적은 것을 다시 쓰지 않도록 그대로 돌려준다
 		{

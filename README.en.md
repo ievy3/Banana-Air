@@ -12,7 +12,7 @@ Banana Air plays internet TV and radio on BananaOS handhelds (RG DS and RG DS Pl
 
 ## Installation
 
-1. Unzip `Banana-Air-v0.4.0-rgds.zip` into the top folder of your SD card. You should now see `Banana Air.sh` and a `BananaAir` folder inside `roms/ports`.
+1. Unzip `Banana-Air-v0.4.1-rgds.zip` into the top folder of your SD card. You should now see `Banana Air.sh` and a `BananaAir` folder inside `roms/ports`.
 2. Start **Banana Air** from **Ports** in BananaOS.
 3. On the first screen, press A to add channels from your phone. You can also copy channel files to the card yourself.
 
@@ -42,7 +42,7 @@ Open **START → Settings → Theme** and choose one with ← and →. The chang
 - Added channels are saved in `phone-tv.m3u` and `phone-radio.m3u` in `banana/air`. Your own `tv.m3u` and `radio.m3u` are never changed.
 - The page also lists the names of the channels already on the card. If you add one you already have, it tells you which one and does not add it twice.
 - If the address of a channel you added from your phone changes, upload the new list with the same `tvg-id`. The address is replaced and the channel stays in your favorites. Channels in `tv.m3u` or `radio.m3u` are not changed this way, so edit those files yourself.
-- To delete a channel you added, use **Delete** on the phone page. On the device, select the channel, open START → **Channel details** and press X.
+- To delete a channel you added, tap **Delete** under it on the phone page, then tap the **Delete** that appears next to **Cancel**. On the device, select the channel, open START → **Channel details** and press X.
 - The page works only while the Add channels screen is open on the device, and the code in its address changes every time. The connection is not encrypted, so don't use it on public Wi-Fi.
 - Enter the whole stream address, starting with `https://` or `http://`. If that part is missing, the page fills it in and shows the address again, so check it and tap the button once more.
 - If the page doesn't open, check that the phone and the device are on the same Wi-Fi. Guest networks often block connections between devices.

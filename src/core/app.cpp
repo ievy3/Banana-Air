@@ -354,6 +354,16 @@ namespace ba
 		s = std::max(0.f, std::min(s, maxScroll()));
 	}
 
+	void App::settle()
+	{
+		float& s = scrollY[(int)st.tab];
+		velocity = 0;
+		s = std::max(0.f, std::min(maxScroll(), std::round(s / lay::RowH) * lay::RowH));
+		int top = (int)(s / lay::RowH);
+		cur[(int)st.tab] = std::max(top, std::min(cursor(), top + lay::Rows - 1));
+		remember();
+	}
+
 	void App::setCursor(int i)
 	{
 		int n = (int)rows().size();
@@ -514,14 +524,7 @@ namespace ba
 			float& s = scrollY[(int)st.tab];
 			s += velocity * dt;
 			velocity *= std::pow(0.995f, (float)dt);
-			if (s <= 0 || s >= maxScroll() || std::fabs(velocity) < 0.12f)
-			{
-				velocity = 0;
-				s = std::max(0.f, std::min(maxScroll(), std::round(s / lay::RowH) * lay::RowH));
-				int top = (int)(s / lay::RowH);
-				cur[(int)st.tab] = std::max(top, std::min(cursor(), top + lay::Rows - 1));
-				remember();
-			}
+			if (s <= 0 || s >= maxScroll() || std::fabs(velocity) < 0.12f) settle();
 			rev++;
 		}
 		if (saveAt && now >= saveAt)
@@ -735,6 +738,7 @@ namespace ba
 	{
 		if (b == Btn::None) return;
 		if (off != PanelsOff::None) { off = PanelsOff::None; rev++; return; }
+		if (velocity != 0) settle();		// 보이지 않는 행에 대고 누른 것이 되지 않게
 		if (mod != Modal::None) { modalButton(b, now); return; }
 		if (b == Btn::Start) { openModal(Modal::Menu, now); return; }
 		if (all.empty() && scr == Screen::List)
@@ -849,7 +853,8 @@ namespace ba
 		{
 			if (pressTarget == HVolume) { setVolume((x - lay::volume.x) * 100 / lay::volume.w, now); return; }
 			bool listDrag = mod == Modal::None && scr == Screen::List && lay::list.has(downX, downY);
-			bool modalDrag = mod != Modal::None && downY >= lay::ModalY;
+			// 밀어서 넘길 것이 있는 창에서만 끌기로 본다. 아니면 손가락이 조금만 미끄러져도 버튼이 말없이 취소된다
+			bool modalDrag = mod != Modal::None && downY >= lay::ModalY && (int)modalItems().size() > lay::ModalRows;
 			if (!dragging && std::abs(y - downY) > 12 && (listDrag || modalDrag))
 			{
 				dragging = true;
@@ -888,6 +893,7 @@ namespace ba
 			velocity = std::max(-3.f, std::min(3.f, velocity));
 			return;
 		}
+		if (!target && mod == Modal::None && scr == Screen::List && !all.empty()) settle();		// 미끄러지는 목록을 짚어 멈춘 경우
 		if (target && target == hit(x, y)) tap(target, now);
 	}
 

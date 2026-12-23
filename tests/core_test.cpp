@@ -71,6 +71,13 @@ struct Fixture
 	void playing() { player.push(PlayerEvent::FirstOutput, player.last()); run(50); }
 	void progress(int ms) { for (int t = 0; t < ms; t += 250) { player.push(PlayerEvent::Progress, player.last()); run(250); } }
 	void tapAt(int x, int y) { now += 50; app->touch(Touch::Down, x, y, now); now += 50; app->touch(Touch::Up, x, y, now); }
+	void slipAt(Rect r, int dy)		// 누른 채 dy만큼 미끄러졌다가 뗀다
+	{
+		int x = r.x + r.w / 2, y = r.y + r.h / 2;
+		app->touch(Touch::Down, x, y, now += 50);
+		app->touch(Touch::Move, x + 3, y + dy, now += 16);
+		app->touch(Touch::Up, x + 3, y + dy, now += 50);
+	}
 	void tapRow(int i, int x = 200) { tapAt(x, lay::ListY + i * lay::RowH + 20); }
 	void tapRect(Rect r) { tapAt(r.x + r.w / 2, r.y + r.h / 2); }
 	PlayState st() { return app->playback().state(); }
@@ -272,6 +279,22 @@ static void testListKeys()
 	EQ(f.app->cursor(), 1);
 	f.press({Btn::Left, Btn::Left, Btn::Left});
 	EQ(f.app->cursor(), 0);
+
+	// 미끄러지는 목록을 손가락이나 버튼으로 멈추면, 커서도 보이는 행으로 온다. 보이지 않는 채널의 상세 정보를 열거나 지우지 않게
+	for (int how = 0; how < 2; how++)
+	{
+		Fixture g(40, 0);
+		g.app->touch(Touch::Down, 200, 380, g.now);
+		for (int y = 360; y > 130; y -= 30) g.app->touch(Touch::Move, 200, y, g.now += 16);
+		g.app->touch(Touch::Up, 200, 150, g.now += 10);
+		g.run(200);
+		CHECK(g.app->scroll() > 6 * lay::RowH);
+		if (how) g.press({Btn::Start, Btn::A});
+		else { g.tapAt(200, 200); g.run(200); g.press({Btn::Start, Btn::A}); }
+		int top = (int)g.app->scroll() / lay::RowH;
+		CHECK((int)g.app->scroll() % lay::RowH == 0 && g.app->cursor() >= top && g.app->cursor() < top + lay::Rows);
+		CHECK(g.app->modal() == Modal::Detail && g.app->detail()->id == g.cursorId() && g.player.opened.empty());
+	}
 }
 
 static void testChannelStep()
@@ -834,6 +857,8 @@ static void testPhone()
 	CHECK(f.st() == PlayState::Playing && f.cursorId() == "tv:t2" && f.app->tab() == Tab::TV);
 	r = get("/abcd2345");
 	CHECK(has(r, "Added · &lt;b&gt;Hi") && !has(r, "<b>") && has(r, "/abcd2345/delete"));
+	// 지우기를 누르면 같은 자리에 취소가 나와야 한다(누른 티가 나고, 두 번 눌러도 지워지지 않게)
+	CHECK(has(r, "<details class=\"ask\"><summary><span class=\"yes\">Delete<") && has(r, "<span class=\"no\">Cancel<") && has(r, "</summary><form method=\"post\""));
 	CHECK(!has(get("/abcd2345"), "class=\"note"));		// 결과는 한 번만
 	EQ(read(f.storage.path("tv.m3u")), mine);
 	CHECK(read(f.storage.path("phone-radio.m3u")).find("#EXTM3U\n#EXTINF:-1 group-title=\"Mine\",<b>Hi</b>\nhttp://p.invalid/fm\n") == 0);
@@ -943,11 +968,38 @@ static void testPhone()
 	f.tapRect(lay::confirm(1));
 	CHECK(!f.app->find("tv:n1") && f.app->find("tv:n2") && f.app->find("tv:n2")->group == "G2");
 
-	// 휴대폰에서 지우기. 두 번 눌러도 다른 채널은 그대로
+	// 누른 손가락이 버튼 안에서 조금 미끄러져도 눌린다. 버튼을 벗어나면 취소
+	for (int i = 0; i < 9 && f.cursorId() != "tv:n2"; i++) f.press({Btn::Down});
+	EQ(f.cursorId(), std::string("tv:n2"));
+	f.press({Btn::Start, Btn::A});
+	f.slipAt(lay::deleteRow, -40);
+	CHECK(f.app->modal() == Modal::Detail);
+	f.slipAt(lay::deleteRow, 15);
+	CHECK(f.app->modal() == Modal::Delete);
+	f.slipAt(lay::confirm(0), -20);
+	CHECK(f.app->modal() == Modal::None && f.app->find("tv:n2"));
+	f.press({Btn::Start});
+	f.slipAt(lay::modalRow(0), 16);
+	CHECK(f.app->modal() == Modal::Detail);
+	f.press({Btn::B});
+
+	// 휴대폰에서 지우기. 두 번 눌러도 다른 채널은 그대로이고, 지웠다는 말이 남는다
 	go(post("/abcd2345/delete", {{"id", "tv:n2"}}));
 	go(post("/abcd2345/delete", {{"id", "tv:n2"}}));
+	r = get("/abcd2345");
+	CHECK(has(r, "class=\"note\">Deleted · Renamed<"));
+	go(post("/abcd2345/delete", {{"id", "tv:n2"}}));		// 첫 답은 브라우저가 버렸을 수 있다
+	CHECK(has(get("/abcd2345"), "class=\"note\">Deleted · Renamed<"));
+	go(post("/abcd2345/delete", {{"id", "tv:none"}}));
+	CHECK(!has(get("/abcd2345"), "class=\"note"));
 	go(post("/abcd2345/delete", {{"id", "tv:t1"}}));
 	EQ(f.app->channels().size(), (size_t)4);
+	// 이름이 없는 채널은 지우면 번호가 당겨져 같은 이름이 남는다. 서버 이름으로 가린다. 주소의 나머지는 보이지 않는다
+	r = get("/abcd2345");
+	CHECK(has(r, "TV 04 (p.invalid)<small>") && !has(r, "p.invalid/n3"));
+	go(post("/abcd2345/delete", {{"id", channelId(Kind::TV, "", "http://p.invalid/n3")}}));
+	CHECK(has(get("/abcd2345"), "class=\"note\">Deleted · TV 04 (p.invalid)<") && f.app->channels().size() == 3);
+	go(post("/abcd2345/add", {{"kind", "tv"}, {"url", "http://p.invalid/n3"}}));
 	go(post("/abcd2345/clear", {}));
 	EQ(f.app->channels().size(), (size_t)3);
 	EQ(read(f.storage.path("tv.m3u")), mine);

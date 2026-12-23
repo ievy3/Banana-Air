@@ -115,6 +115,7 @@ namespace ba
 		void tap(int h, int64_t now);
 		float maxScroll() const;
 		void keepVisible();
+		void settle();						// 미끄러지던 목록을 행에 맞춰 세우고, 커서를 보이는 행으로 옮긴다
 		void screenOff(int64_t now);
 
 		Storage& storage;
