@@ -106,6 +106,10 @@ int main(int argc, char** argv)
 		app.start(ticks());
 		PhoneServer phone;
 		PhonePage phonePage;
+		// 휴대폰에서 안 된다고 할 때 어디까지 왔는지 알 수 있게 적는다. 주소와 일회용 번호는 적지 않는다
+		const char* phoneState = nullptr;
+		int phoneLines = 0;
+		auto phoneLog = [&](const char* what) { if (phoneLines++ < 300) { int64_t t = ticks(); printf("%lld.%03lld phone: %s\n", (long long)(t / 1000), (long long)(t % 1000), what); } };
 
 		Script script;
 		for (size_t p = 0; p < opt.script.size();)
@@ -218,10 +222,16 @@ int main(int argc, char** argv)
 			if (app.modal() == Modal::Phone)
 			{
 				if (!phone.isOpen()) { phone.open(now); phonePage.reset(); }
-				phone.poll(now, [&](const HttpRequest& r) { return phonePage.answer(app, phone.code(), r, now); }, [&](int status) { return phonePage.refuse(status); });
+				phone.poll(now, [&](const HttpRequest& r) {
+					HttpReply a = phonePage.answer(app, phone.code(), r, now);
+					phoneLog(phonePage.last());
+					return a;
+				}, [&](int status) { phoneLog("bad request"); return phonePage.refuse(status); });
 				app.setPhone(phone.url());
+				const char* s = !phone.isOpen() ? "could not open" : phone.visits() ? "phone connected" : phone.url().empty() ? "open, no network" : "open";
+				if (s != phoneState) phoneLog(phoneState = s);
 			}
-			else if (phone.isOpen()) phone.close();
+			else if (phoneState) { phone.close(); phoneState = nullptr; phoneLog("closed"); }
 			app.tick(now);
 			const Playback& pb = app.playback();
 			if (pb.state() != lastState)

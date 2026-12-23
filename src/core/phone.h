@@ -12,11 +12,14 @@ namespace ba
 		HttpReply answer(App& app, const std::string& code, const HttpRequest& r, int64_t now);
 		HttpReply refuse(int status) const;		// 끝까지 읽지 못한 요청
 		void reset() { note.clear(); good = true; }
+		const char* last() const { return did; }		// 기록에 남길 말. 주소나 채널 이름은 들어가지 않는다
 	private:
 		typedef std::map<std::string, std::string> Fields;
 		std::string page(const App& app, const std::string& code, const Fields& keep) const;
-		bool addOne(App& app, const Fields& f, int64_t now);
-		bool addList(App& app, const Fields& f, int64_t now);
+		// 고쳐서 다시 보여 줄 값은 f에 적는다
+		bool addOne(App& app, Fields& f, int64_t now);
+		bool addList(App& app, Fields& f, int64_t now);
+		const char* did = "";
 		std::string note;		// 방금 한 일의 결과. 다음에 보여 주는 페이지에 한 번 나온다
 		bool good = true, radio = false;		// radio: 마지막에 고른 종류. 여러 개를 이어서 넣을 때 다시 고르지 않게 한다
 	};

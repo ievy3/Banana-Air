@@ -57,6 +57,7 @@ namespace ba
 	void PhoneServer::open(int64_t now)
 	{
 		close();
+		seen = 0;
 		secret = newCode();
 		if (secret.empty()) return;
 		fd = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
@@ -143,6 +144,7 @@ namespace ba
 		{
 			int s = accept4(fd, nullptr, nullptr, SOCK_NONBLOCK | SOCK_CLOEXEC);
 			if (s < 0) break;
+			seen++;
 			if (conns.size() >= MaxConns)	// 브라우저가 미리 열어 두고 쓰지 않는 연결부터 밀어낸다
 			{
 				auto old = std::min_element(conns.begin(), conns.end(), [](auto& a, auto& b) { return a->last < b->last; });
