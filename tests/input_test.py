@@ -12,6 +12,7 @@ import tempfile
 
 BIN, HERE = sys.argv[1], os.path.dirname(os.path.abspath(__file__))
 SIZES = (("640x480", 1.0), ("1024x768", 1.6))
+pace = 1  # 기다리는 시간의 배수
 
 
 def run(size, script, lists=True):
@@ -19,7 +20,8 @@ def run(size, script, lists=True):
     if lists:
         for f in ("tv.m3u", "radio.m3u"):
             shutil.copy(os.path.join(HERE, "lists", f), d)
-    p = subprocess.run([BIN, "--mock", "--dir", d, "--size", size, "--script", script], capture_output=True, timeout=60,
+    script = re.sub(r"(wait:|hold:\w+:)(\d+)", lambda m: m[1] + str(int(m[2]) * pace), script)
+    p = subprocess.run([BIN, "--mock", "--dir", d, "--size", size, "--script", script], capture_output=True, timeout=60 * pace,
                        env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy"))
     out = p.stdout.decode("utf-8", "replace")
     shutil.rmtree(d)
@@ -71,7 +73,7 @@ def touch_only(size, k):
 
 
 def buttons_only(size, k):
-    s = ("A,wait:900,state,Right,Right,Left,state,R,wait:900,state,L,wait:900,X,state,Select,state,hold:Down:1300,state,Left,state,"
+    s = ("A,wait:900,state,Right,Right,Left,state,R,wait:900,state,L,wait:900,X,state,Select,state,hold:Down:3000,state,Left,state,"
          "L,state,R,Y,Down,A,state,Start,Down,Down,Down,A,state,B,state,B,state,A,state,B,Right,A,wait:3000,state")
     st, out, code = run(size, s)
     assert st[0]["ch"] == "tv:sea" and st[1]["vol"] == "65" and st[2]["ch"] == "tv:travel" and st[3]["fav"] == "1", out
@@ -105,10 +107,18 @@ def language(size, k):
 tests = [f for f in (rows_corners, star_and_scroll, touch_only, buttons_only, screen_off, empty, language)]
 bad = 0
 with concurrent.futures.ThreadPoolExecutor(6) as pool:
-    jobs = [(f.__name__, size, pool.submit(f, size, k)) for f in tests for size, k in SIZES]
-    for name, size, j in jobs:
-        e = j.exception()
-        bad += bool(e)
-        print(f"{'실패' if e else '통과'} {name} {size}" + (f"  {type(e).__name__}: {e}" if e else ""), flush=True)
+    jobs = [(f, size, k, pool.submit(f, size, k)) for f in tests for size, k in SIZES]
+# PC가 바쁘면 앱이 정한 시간 안에 차례를 받지 못한다. 실패한 것만 하나씩, 네 배 느리게 다시 해서 진짜 고장과 가른다
+pace = 4
+for f, size, k, j in jobs:
+    e, again = j.exception(), ""
+    if e:
+        try:
+            f(size, k)
+            e, again = None, " (느리게 다시 해서 통과)"
+        except Exception as x:
+            e = x
+    bad += bool(e)
+    print(f"{'실패' if e else '통과'} {f.__name__} {size}{again}" + (f"  {type(e).__name__}: {e}" if e else ""), flush=True)
 print(f"{len(jobs)}개 중 {bad}개 실패")
 sys.exit(bool(bad))

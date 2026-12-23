@@ -51,6 +51,14 @@ LD_LIBRARY_PATH=/usr/lib/x86_64-linux-gnu BANANA_AIR_HOME=~/air /tmp/banana-air-
 
 ## 시험
 
+화면을 고친 뒤에는 한 번에 확인하는 명령이 있습니다. 빌드하고 `core-test`, `text-test`, `input_test.py`를 돌린 다음 화면을 찍어 `out/ui/<언어>/`에 PNG로 남깁니다. 세 언어를 모두 보려면 `ko` 대신 `all`을 씁니다.
+
+```bash
+bash scripts/ui-check.sh ko
+```
+
+따로 돌릴 때는 다음과 같습니다.
+
 ```bash
 python3 tests/make_media.py ffmpeg /tmp/banana-air-build/media    # libx264, libx265, libmp3lame이 든 ffmpeg
 python3 tests/stream_test.py /tmp/banana-air-build/x86_64/app/bin/banana-air /tmp/banana-air-build/media
@@ -66,7 +74,7 @@ tests/ui-shots.sh            /tmp/banana-air-build/x86_64/app/bin/banana-air /tm
 | `text-test` | 세 언어의 문구가 두 해상도에서 제자리에 들어가는지, 글꼴에 없는 글자가 있는지 |
 | `stream_test.py` | 로컬 HTTP·HTTPS 서버로 실제 재생, 빠른 전환, 장애, 인증서 거부 |
 | `soak.py` | TV와 라디오를 오래 재생하며 메모리와 끊김 |
-| `input_test.py` | 버튼만으로, 터치만으로, 행 모서리 터치. 두 해상도 |
+| `input_test.py` | 버튼만으로, 터치만으로, 행 모서리 터치. 두 해상도. 실패한 것만 네 배 느리게 다시 해서 바쁜 PC 때문인지 가림 |
 | `phone_test.py` | 채널 추가 화면을 연 프로그램에 HTTP로 접속해 추가, 틀린 번호, 깨진 요청, 느린 접속, 닫은 뒤의 거부. 8090번부터의 포트를 씀 |
 | `install_test.sh` | 설치 ZIP을 풀어 실행 스크립트로 실행, 덮어쓰기, 종료, 지우기. qemu 필요 |
 | `ui-shots.sh` | 두 해상도와 세 언어로 주요 화면을 그림으로 저장. `BA_LANGS=zh`처럼 하나만 고를 수 있음 |

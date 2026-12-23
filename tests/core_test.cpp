@@ -219,17 +219,18 @@ static void testKeepPlaying()
 	f.press({Btn::Y, Btn::Left, Btn::A});
 	EQ(f.app->group(), std::string(""));
 	f.now += 50;
-	f.app->touch(Touch::Down, 200, 380, f.now);
-	for (int y = 370; y > 200; y -= 20) { f.now += 16; f.app->touch(Touch::Move, 200, y, f.now); }
-	f.app->touch(Touch::Up, 200, 210, f.now);
+	const int low = lay::ListY + lay::Rows * lay::RowH - 20;	// 배치가 바뀌어도 마지막 행 안
+	f.app->touch(Touch::Down, 200, low, f.now);
+	for (int y = low - 10; y > low - 180; y -= 20) { f.now += 16; f.app->touch(Touch::Move, 200, y, f.now); }
+	f.app->touch(Touch::Up, 200, low - 170, f.now);
 	f.run(2000);
 	CHECK(f.app->scroll() > 0);
 	CHECK((int)f.app->scroll() % lay::RowH == 0);
 	// 눌렀다가 다른 행에서 뗀다
 	f.now += 50;
-	f.app->touch(Touch::Down, 200, 130, f.now);
-	f.app->touch(Touch::Move, 210, 138, f.now + 20);
-	f.app->touch(Touch::Up, 210, 170, f.now + 30);
+	f.app->touch(Touch::Down, 200, lay::ListY + 18, f.now);
+	f.app->touch(Touch::Move, 210, lay::ListY + 26, f.now + 20);
+	f.app->touch(Touch::Up, 210, lay::ListY + lay::RowH + 10, f.now + 30);
 	EQ(f.player.opened.size(), (size_t)1);
 	EQ(f.app->playback().channel().id, std::string("tv:t1"));
 	CHECK(f.st() == PlayState::Playing);
@@ -551,7 +552,7 @@ static void testMenusAndExit()
 	g.playing();
 	g.tapRect(lay::key(6));		// 즐겨찾기
 	CHECK(g.app->favorite("tv:t3"));
-	g.tapAt(lay::volume.x + lay::volume.w / 4, lay::volume.y + 10);
+	g.tapAt(lay::volume.x + (lay::volume.w + 3) / 4, lay::volume.y + 10);
 	EQ(g.player.volume, 25);
 	g.tapRect(lay::key(2));		// 정지
 	CHECK(g.st() == PlayState::Stopped);
