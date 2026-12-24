@@ -45,6 +45,19 @@ patch_src http.c 'return AVERROR(EPERM); /* banana-air */' '/if (redirects++ >= 
 # 길이를 알려 주지 않고 연결을 닫아 끝내는 응답은 거꾸로 정상으로 끝낸다
 patch_src http.c 'return err == AVERROR_EOF ? AVERROR(EIO) : err;' '/char line\[32\];/,/skip CR LF from last chunk/s/return err;/return err == AVERROR_EOF ? AVERROR(EIO) : err;/'
 patch_src http.c '(s->chunksize != UINT64_MAX || target_end != UINT64_MAX) && s->off < target_end' '/if ((!len || len == AVERROR_EOF) &&/{n;s/(!s->willclose || s->chunksize == UINT64_MAX)/(s->chunksize != UINT64_MAX || target_end != UINT64_MAX)/}'
+# 묻지 않았는데도 재생목록을 gzip으로 보내는 서버가 있어 zlib을 켠다. 압축된 응답은
+# 깨졌으면 바로 오류로 끝내고(원래는 0바이트를 읽었다며 헛돈다), 끝나기 전에 끊기면 끊긴 것으로 알리고(원래는 다 받은 것과 구별되지 않는다),
+# 길이를 모른다고 답하고(원래는 압축된 길이를 준다), 되감을 수 없는 것으로 다룬다
+patch_src http.c 'inflateEnd(&s->inflate_stream); /* banana-air */' '/^static int parse_content_encoding/,/^}/s|inflateEnd(&s->inflate_stream);|inflateEnd(\&s->inflate_stream); /* banana-air */\n        s->inflate_stream.avail_in = 0;|'
+patch_src http.c 's->compressed != 2 && (!read || read == AVERROR_EOF)' '/^static int http_buf_read_compressed/,/^}/s/            return read;/            return s->compressed != 2 \&\& (!read || read == AVERROR_EOF) ? AVERROR(EIO) : read;/'
+patch_src http.c 's->compressed = 2; /* banana-air */' '/^static int http_buf_read_compressed/,/^}/s|^    return size - s->inflate_stream.avail_out;|    if (ret == Z_STREAM_END) {\n        s->compressed = 2; /* banana-air */\n        s->inflate_stream.avail_in = 0;\n    } else if (ret != Z_OK)\n        return AVERROR_INVALIDDATA;\n\n&|'
+patch_src http.c 'whence == SEEK_END)) return AVERROR(ENOSYS); /* banana-air */' '/^static int64_t http_seek_internal(.*$/,/^}/s~^    if (whence == AVSEEK_SIZE)~#if CONFIG_ZLIB\n    if (s->compressed \&\& (whence == AVSEEK_SIZE || whence == SEEK_END)) return AVERROR(ENOSYS); /* banana-air */\n#endif\n&~'
+patch_src http.c 'if (s->compressed) h->is_streamed = 1; /* banana-air */' 's|^    if (s->new_location)$|#if CONFIG_ZLIB\n    if (s->compressed) h->is_streamed = 1; /* banana-air */\n#endif\n&|'
+# 여는 데 실패하면 압축 풀기에 쓰던 메모리도 돌려준다. 원래는 압축된 403, 404 응답마다 7KB쯤 샌다
+patch_src http.c '/* banana-air: open failed */' '/^bail_out:$/{n;s|$|\n#if CONFIG_ZLIB\n        inflateEnd(\&s->inflate_stream); /* banana-air: open failed */\n#endif|}'
+# 압축은 http.c에서만 푼다. MP4와 ID3의 압축된 머리는 작은 파일로 메모리를 2GB까지 쓰게 할 수 있어 zlib을 켜기 전처럼 받지 않는다
+patch_src mov.c '#if 0 /* banana-air */' 's|^#if CONFIG_ZLIB$|#if 0 /* banana-air */|'
+patch_src id3v2.c 'if (tencr || tcomp) { /* banana-air */' 's~^#if CONFIG_ZLIB$~#if 0 /* banana-air */~; s~if (tencr || (!CONFIG_ZLIB && tcomp)) {~if (tencr || tcomp) { /* banana-air */~'
 # 이전 연결을 정리하는 동안 새 연결을 열 수 있어서 스레드 잠금이 필요하다
 python3 "$B/src/mbedtls/scripts/config.py" -f "$B/src/mbedtls/include/mbedtls/mbedtls_config.h" set MBEDTLS_THREADING_C
 python3 "$B/src/mbedtls/scripts/config.py" -f "$B/src/mbedtls/include/mbedtls/mbedtls_config.h" set MBEDTLS_THREADING_PTHREAD
@@ -79,11 +92,12 @@ echo "$ARCH sdl2 ok"
 
 mkdir -p "$W/ffmpeg"
 cd "$W/ffmpeg"
-if [ ! -f ffbuild/config.mak ]; then
+# 고르는 것이 바뀌면 다시 설정한다. 설정만 옛것으로 남으면 zlib이 빠진 채로 묶인다
+if ! grep -q '^CONFIG_ZLIB=yes' ffbuild/config.mak 2> /dev/null; then
 	export PKG_CONFIG_LIBDIR="$P/lib/pkgconfig"
 	"$B/src/ffmpeg/configure" --prefix="$P" "${FF[@]}" --enable-version3 --enable-shared --disable-static --enable-pic \
 		--disable-autodetect --disable-everything --disable-programs --disable-doc --disable-avdevice --disable-avfilter \
-		--disable-postproc --disable-debug --enable-pthreads --enable-network --enable-mbedtls \
+		--disable-postproc --disable-debug --enable-pthreads --enable-network --enable-mbedtls --enable-zlib \
 		--extra-cflags="-I$P/include" --extra-ldflags="-L$P/lib" \
 		--enable-protocol=http,https,tcp,tls,crypto \
 		--enable-demuxer=hls,mpegts,mov,aac,mp3,ogg,flac,ac3,eac3 \

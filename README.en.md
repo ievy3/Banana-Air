@@ -8,11 +8,11 @@ Banana Air plays internet TV and radio on BananaOS handhelds (RG DS and RG DS Pl
 
 ![The five themes, captured on a PC with simulated channels: Night Voyage radio, Coffeehouse Dial radio, Wave Club favorites, Black radio, White channel list](docs/screens-en.png)
 
-> **On an RG DS Plus, the screens, themes, buttons, Add channels page and playback of a few real streams have been checked. Those were short runs at volume 0, so the sound itself and long playback have not been checked. It has not been run on an RG DS yet.** Details are in the [test results](docs/TEST-RESULTS.md) (in Korean).
+> **On an RG DS and an RG DS Plus, the screens, buttons, touch and playback of a few real streams have been checked. Changing themes and the phone page for adding channels were checked on the RG DS Plus only. The runs were short and done remotely at volume 0, so the sound itself and long playback have not been checked.** Details are in the [test results](docs/TEST-RESULTS.md) (in Korean).
 
 ## Installation
 
-1. Unzip `Banana-Air-v0.11.0-rgds.zip` into the top folder of the SD card that holds BananaOS (the folder with `roms` and `banana` in it). You should now see `Banana Air.sh` inside `store/tiles` and a `bananaair` folder inside `store/apps`.
+1. Unzip `Banana-Air-v0.11.1-rgds.zip` into the top folder of the SD card that holds BananaOS (the folder with `roms` and `banana` in it). You should now see `Banana Air.sh` inside `store/tiles` and a `bananaair` folder inside `store/apps`.
 2. Start **Banana Air** from **Apps** in BananaOS.
 3. On the first screen, press A to add channels. You can send an address from your phone, or pick a country to load its TV or radio list. You can also copy channel files to the card yourself.
 

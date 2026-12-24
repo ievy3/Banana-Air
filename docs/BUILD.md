@@ -6,7 +6,7 @@ Ubuntu 24.04(또는 Windows의 WSL)에서 빌드합니다. PC에서 시험하는
 
 ```bash
 sudo apt install build-essential g++-aarch64-linux-gnu cmake ninja-build pkg-config python3 openssl \
-  libfreetype-dev libfreetype-dev:arm64
+  libfreetype-dev libfreetype-dev:arm64 zlib1g-dev zlib1g-dev:arm64
 ```
 
 arm64 패키지는 `dpkg --add-architecture arm64`와 ports.ubuntu.com 저장소가 있어야 받을 수 있습니다.
@@ -27,7 +27,7 @@ arm64 패키지는 `dpkg --add-architecture arm64`와 ports.ubuntu.com 저장소
 ```bash
 scripts/build-deps.sh aarch64
 scripts/build.sh aarch64
-scripts/package.sh            # dist/Banana-Air-v0.11.0-rgds.zip
+scripts/package.sh            # dist/Banana-Air-v0.11.1-rgds.zip
 ```
 
 중간 파일은 `/tmp/banana-air-build`에 놓습니다. Windows 드라이브(`/mnt/...`)에서는 압축을 푸는 데만 몇 분이 걸리기 때문입니다. 다른 곳을 쓰려면 `BA_BUILD`를 정합니다.
@@ -128,9 +128,10 @@ python3 tools/make_banner.py
 
 ## FFmpeg에서 바꾼 것
 
-`build-deps.sh`가 네 곳을 고칩니다. ZIP의 `licenses`에 차이(`FFmpeg-changes.patch`)와 빌드 스크립트(`FFmpeg-build.sh`)가 들어갑니다.
+`build-deps.sh`가 다섯 가지를 고칩니다. ZIP의 `licenses`에 차이(`FFmpeg-changes.patch`)와 빌드 스크립트(`FFmpeg-build.sh`)가 들어갑니다.
 
 - 인증서 검증을 기본으로 켭니다. 원래 기본값은 끔입니다.
 - 주소가 IP인 HTTPS 서버도 인증서의 이름을 대조합니다.
 - 리디렉션이 `http`, `https`가 아니면 따라가지 않습니다.
 - 나누어 보내는(chunked) 응답이 도중에 끊기면 오류로 알립니다. 원래는 끝까지 받은 것과 구별되지 않아, 반쪽 목록이 전의 목록을 덮어쓸 수 있습니다. 길이를 알려 주지 않고 연결을 닫아 끝내는 응답은 정상으로 끝냅니다.
+- zlib을 켜서 gzip으로 온 응답을 풉니다. 앱은 압축을 부탁하지 않지만, 부탁하지 않아도 재생목록을 압축해 보내는 서버가 있습니다. FFmpeg의 압축 풀기는 깨진 응답에서 헛돌고 끊긴 응답을 다 받은 것으로 알아서, 둘 다 오류로 끝내게 고칩니다. 압축된 길이를 원래 길이로 알려 주는 것과, 여는 데 실패할 때마다 메모리가 조금씩 새는 것도 고칩니다. MP4와 ID3 안의 압축된 머리는 zlib을 켜기 전처럼 받지 않습니다. zlib은 넣지 않고 BananaOS에 있는 `libz.so.1`을 씁니다.

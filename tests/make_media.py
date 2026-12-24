@@ -41,6 +41,11 @@ os.makedirs(os.path.join(out, "aac"), exist_ok=True)
 jobs["aac"] = ["-f", "lavfi", "-i", "sine=frequency=660:sample_rate=48000", "-t", str(SEC), "-ac", "2", "-c:a", "aac", "-b:a", "96k",
                "-f", "segment", "-segment_time", "2", "-segment_format", "mpegts", os.path.join(out, "aac", "%03d.ts")]
 
+# fMP4 조각으로 된 HLS. 영상의 머리가 init.mp4에 따로 있다
+os.makedirs(os.path.join(out, "fmp4"), exist_ok=True)
+jobs["fmp4"] = ["-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000", "-t", str(SEC), *X264, "-c:a", "aac", "-b:a", "96k", "-ac", "2",
+                "-f", "hls", "-hls_time", "2", "-hls_playlist_type", "vod", "-hls_segment_type", "fmp4", "-hls_fmp4_init_filename", "init.mp4", "-hls_segment_filename", out + "/fmp4/%03d.m4s", out + "/fmp4/index.m3u8"]     # 역슬래시로 주면 윈도우의 ffmpeg가 init.mp4를 엉뚱한 폴더에 쓴다
+
 os.makedirs(out, exist_ok=True)
 procs = {n: subprocess.Popen([ff, "-hide_banner", "-loglevel", "error", "-y", "-threads", "2", *a]) for n, a in jobs.items()}
 bad = [n for n, p in procs.items() if p.wait()]

@@ -44,4 +44,5 @@ Unicode CLDR 48 (names of countries and regions, compiled into the program), som
   Unicode-LICENSE.txt
 
 SDL2 and FreeType are not included: the app uses the ones installed in BananaOS.
+zlib is not included either: FFmpeg uses the libz.so.1 installed in BananaOS.
 The GCC runtime (libstdc++, libgcc) is linked statically into the program under the GCC Runtime Library Exception.

@@ -51,8 +51,8 @@ cp "$F/COPYING.GPLv3" "$G/licenses/FFmpeg-COPYING.GPLv3.txt"
 cp "$B/src/mbedtls/LICENSE" "$G/licenses/MbedTLS-LICENSE.txt"
 sed -n '2,/^ \*\//{ /^ \*\//d; s/^ \* \{0,1\}//; p }' "$ROOT/src/third_party/qrcodegen.hpp" > "$G/licenses/QR-Code-generator-LICENSE.txt"
 mkdir -p "$STAGE/orig"
-tar -xf "$ROOT/.deps/dl/ffmpeg-7.1.3.tar.xz" -C "$STAGE/orig" --strip-components=2 ffmpeg-7.1.3/libavformat/{http.c,tls.h,tls_mbedtls.c}
-for f in http.c tls.h tls_mbedtls.c; do
+tar -xf "$ROOT/.deps/dl/ffmpeg-7.1.3.tar.xz" -C "$STAGE/orig" --strip-components=2 ffmpeg-7.1.3/libavformat/{http.c,id3v2.c,mov.c,tls.h,tls_mbedtls.c}
+for f in http.c id3v2.c mov.c tls.h tls_mbedtls.c; do
 	diff -u --label "a/libavformat/$f" --label "b/libavformat/$f" "$STAGE/orig/$f" "$F/libavformat/$f" || [ $? = 1 ]
 done > "$G/licenses/FFmpeg-changes.patch"
 rm -rf "$STAGE/orig"
@@ -61,9 +61,10 @@ cp "$ROOT/scripts/build-deps.sh" "$G/licenses/FFmpeg-build.sh"		# LGPL: 바꾼 �
 
 # 기기에 있어야 하는 라이브러리 말고 다른 것을 찾지 않는지 본다
 need=$(aarch64-linux-gnu-readelf -d "$G/bin/banana-air" "$G"/lib/* | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p' | sort -u)
+grep -qx 'libz.so.1' <<< "$need" || { echo "zlib 없이 빌드한 FFmpeg. scripts/build-deps.sh aarch64를 먼저 실행" >&2; exit 1; }
 for n in $need; do
 	[ -f "$G/lib/$n" ] && continue
-	case $n in libc.so.6|libm.so.6|ld-linux-aarch64.so.1|libSDL2-2.0.so.0|libfreetype.so.6) ;; *) echo "예상하지 않은 라이브러리: $n"; exit 1 ;; esac
+	case $n in libc.so.6|libm.so.6|ld-linux-aarch64.so.1|libSDL2-2.0.so.0|libfreetype.so.6|libz.so.1) ;; *) echo "예상하지 않은 라이브러리: $n"; exit 1 ;; esac
 done
 
 mkdir -p "$ROOT/dist"

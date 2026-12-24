@@ -4,6 +4,7 @@
 포트: 8390 HTTP · 8391 정상 인증서 · 8392 다른 이름 · 8393 모르는 발급자 · 8394 기한 지남
 작업 폴더에 시험용 인증 기관(ca.pem)과 요청 기록(requests.log)을 남긴다.
 """
+import gzip
 import http.server
 import os
 import socketserver
@@ -149,6 +150,43 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.body("no", "text/plain", 403)
             parts = parts[1:]
             base = parts[0]
+        # 묻지 않아도 압축해서 보내는 서버. 재생목록만 압축하고, 길이를 알리는 것과 나누어 보내는 것과 그대로 보내는 것을 번갈아 한다
+        if base == "gz" and parts[-1] == "live.m3u8":
+            data = live(parts[1]).encode()
+            if hit % 3 == 0:
+                return self.body(data, m3u)
+            data = gzip.compress(data)
+            if hit % 3 == 1:
+                return self.body(data, m3u, **{"Content-Encoding": "gzip"})
+            self.send_response(200)
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            for i in range(0, len(data), 50):
+                self.wfile.write(b"%x\r\n%s\r\n" % (len(data[i:i + 50]), data[i:i + 50]))
+            return self.wfile.write(b"0\r\n\r\n")
+        if base == "gz" and parts[1] == "fmp4" and parts[2] in SEGS["fmp4"]:       # 여기는 영상의 머리와 조각까지 모두 압축한다
+            with open(os.path.join(MEDIA, *parts[1:]), "rb") as f:
+                return self.body(gzip.compress(f.read(), 1), m3u if parts[2] == "index.m3u8" else "video/mp4", **{"Content-Encoding": "gzip"})
+        if base == "gz":
+            parts = parts[1:]
+            base = parts[0]
+        if base == "gz-broken.m3u8":
+            data = bytearray(gzip.compress(live("tv360").encode()))
+            data[12:40] = b"\xff" * 28
+            return self.body(bytes(data), m3u, **{"Content-Encoding": "gzip"})
+        if base in ("list-gz", "list-gz0") or base in ("list-gzcut", "list-gzbad") and hit > 1:    # 0은 압축한 것이 원래보다 길다. cut은 길이 없이 반만 보내고 닫기
+            data = bytearray(gzip.compress(channels(name, 500).encode(), 0 if base == "list-gz0" else 9))
+            if base == "list-gzbad":
+                data[2000:2100] = b"\xff" * 100
+            if base != "list-gzcut":
+                return self.body(bytes(data), "audio/x-mpegurl", **{"Content-Encoding": "gzip"})
+            self.send_response(200)
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+            return self.wfile.write(data[:len(data) // 2])
         # 채널 목록. 재생기가 먼저 열어 목록인 것을 알고, 그다음 요청이 목록을 받는 것이다
         if base == "list.m3u" or base.startswith("list-") and hit == 1:
             return self.body(channels(name), "audio/x-mpegurl")
@@ -207,7 +245,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.body(live(base), m3u)
             if parts[1] in SEGS[base]:
                 with open(os.path.join(MEDIA, base, parts[1]), "rb") as f:
-                    return self.body(f.read(), ts)
+                    return self.body(f.read(), ts if base != "fmp4" else m3u if parts[1] == "index.m3u8" else "video/mp4")
         if base == "master.m3u8":
             return self.body("#EXTM3U\n" + "".join(f"#EXT-X-STREAM-INF:BANDWIDTH={b},RESOLUTION={r},CODECS=\"avc1.4d401f,mp4a.40.2\"\n{u}/live.m3u8\n"
                              for b, r, u in ((800000, "640x360", "tv360"), (5000000, "1920x1080", "tv1080"), (2500000, "1280x720", "tv720"))), m3u)

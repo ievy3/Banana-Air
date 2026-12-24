@@ -8,11 +8,11 @@ Banana Air 是一款在 BananaOS（RG DS、RG DS Plus）上看网络电视、听
 
 ![在电脑上用模拟频道截取的五个主题：深夜航线的电台、咖啡馆电波的电台、海浪俱乐部的收藏、黑色的电台、白色的频道列表](docs/screens-zh.png)
 
-> **在 RG DS Plus 上已确认画面、主题、按键、添加频道网页，以及几个真实频道的播放。播放时音量为 0 且时间较短，尚未确认声音和长时间播放。还没有在 RG DS 上运行过。** 详细范围请看[测试结果](docs/TEST-RESULTS.md)（韩文）。
+> **在 RG DS 和 RG DS Plus 上已确认画面、按键、触摸，以及几个真实频道的播放。更换主题和用手机添加频道的网页只在 RG DS Plus 上确认过。因为是远程操作、音量为 0、播放时间较短，所以尚未确认声音和长时间播放。** 详细范围请看[测试结果](docs/TEST-RESULTS.md)（韩文）。
 
 ## 安装
 
-1. 把 `Banana-Air-v0.11.0-rgds.zip` 解压到装有 BananaOS 的 SD 卡的根目录（有 `roms` 和 `banana` 文件夹的位置）。`store/tiles` 里出现 `Banana Air.sh`，`store/apps` 里出现 `bananaair` 文件夹就对了。
+1. 把 `Banana-Air-v0.11.1-rgds.zip` 解压到装有 BananaOS 的 SD 卡的根目录（有 `roms` 和 `banana` 文件夹的位置）。`store/tiles` 里出现 `Banana Air.sh`，`store/apps` 里出现 `bananaair` 文件夹就对了。
 2. 在 BananaOS 的 **Apps** 中运行 **Banana Air**。
 3. 在首个画面按 A 添加频道。可以用手机发送地址，也可以选择国家或地区来获取电视或电台列表。还可以自己把频道文件放到卡上。
 

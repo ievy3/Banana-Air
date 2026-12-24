@@ -163,6 +163,24 @@ def tv_variant(n):
 
 
 @test
+def tv_gzip(n):
+    """묻지 않아도 재생목록을 gzip으로 보내는 서버. 다시 받을 때마다 압축했다 안 했다 한다"""
+    r = Run(n, tv=[("t", H.format(n) + "gz/tv360/live.m3u8")], script="A,wait:9000,state,A,wait:300,A,wait:3000,state")
+    need([s["st"] for s in r.states] == ["playing"] * 2 and r.seq() == ["connecting", "playing", "stopped", "connecting", "playing"], "압축된 재생목록을 재생", r)
+    got = len(r.requests("live.m3u8"))
+    need(got >= 6, f"목록을 여러 번 받음 {got}", r)
+    return f"재생목록 {got}번"
+
+
+@test
+def tv_fmp4(n):
+    """fMP4 조각으로 된 HLS. 두 번째 채널은 영상의 머리(init.mp4)와 조각까지 모두 gzip으로 온다"""
+    r = Run(n, tv=[("a", H.format(n) + "fmp4/index.m3u8"), ("b", H.format(n) + "gz/fmp4/index.m3u8")], script="A,wait:4000,state,R,wait:4000,state")
+    need([s["st"] for s in r.states] == ["playing"] * 2 and r.seq() == ["connecting", "playing"] * 2, "그대로 온 것과 압축된 것을 재생", r)
+    need(r.requests("gz/fmp4/init.mp4"), "압축된 머리를 받음", r)
+
+
+@test
 def tv_aes(n):
     r = Run(n, tv=[("t", H.format(n) + "aes.m3u8")], script="A,wait:4000,state")
     need(r.states[-1]["st"] == "playing", "AES-128 HLS", r)
@@ -387,6 +405,7 @@ def failure(name, path, want, count=1, tv=True, part=None, wait=2500):
 failure("denied_403", "403", "denied")
 failure("missing_404", "404", "not-found")
 failure("html_page", "html", "unsupported", tv=False)
+failure("gzip_broken", "gz-broken.m3u8", "unsupported")
 failure("nested_403", "nested-403.m3u8", "denied", count=None, wait=9000)
 failure("refused_port", "http://localhost:8399/c/{n}/x", "network", count=0, wait=11000)
 failure("server_503", "503", "network", count=3, wait=11000)
@@ -455,6 +474,10 @@ list_bad("part", "0 network")
 list_bad("half", "0 network")
 list_bad("open", "1 channels=500")
 list_bad("huge", "0 unsupported")
+list_bad("gz", "1 channels=500")
+list_bad("gz0", "1 channels=500")
+list_bad("gzcut", "0 network")
+list_bad("gzbad", "0 unsupported")
 
 
 @test
