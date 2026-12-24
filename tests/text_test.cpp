@@ -80,8 +80,9 @@ static int testContrast()
 
 // 크레딧의 이름과 버전이 설치 ZIP에 넣는 안내와 같은지, 빠진 것이 없는지.
 // 안내에서 함께 넣은 것은 "이름 버전"으로 시작하는 문단이고 Source 줄이 있다. BananaOS의 것은 "not included" 줄에 이름만 있다.
-static int testCredits(const std::string& notice)
+static int testCredits(const std::string& root)
 {
+	std::string notice = root + "/packaging/licenses/NOTICE.txt";
 	std::ifstream f(notice);
 	std::string line, head, fromOs;
 	std::vector<std::string> shipped;		// Source 줄이 있는 문단의 첫 줄
@@ -93,6 +94,11 @@ static int testCredits(const std::string& notice)
 	}
 	int fails = 0;
 	auto fail = [&](const std::string& why) { fails++; printf("실패 크레딧: %s\n", why.c_str()); };
+	// 만든 사람과 Banana Air의 라이선스는 화면, 안내, LICENSE가 모두 같아야 한다
+	auto whole = [](const std::string& path) { std::ifstream in(path); return std::string(std::istreambuf_iterator<char>(in), {}); };
+	std::string license = whole(root + "/LICENSE"), by = std::string(" ") + Maker, title = std::string(License) + " License";
+	if (license.compare(0, title.size() + 1, title + "\n") || license.find("Copyright (c) 2026" + by + "\n") == std::string::npos) fail("LICENSE가 화면과 다름");
+	if (whole(notice).find("Banana Air is made by" + by + ".\n  Copyright (c) 2026" + by + ". " + title + "\n") == std::string::npos) fail("NOTICE.txt의 Banana Air가 화면과 다름");
 	if (shipped.empty()) fail(notice + "에서 읽은 것이 없음");
 	std::string os;
 	size_t n = 0;
@@ -153,7 +159,7 @@ int main(int argc, char** argv)
 			for (S b : {S::Prev, S::VolDown, S::VolUp, S::Next, S::List, S::Favorite, S::Group, S::Back, S::Menu, S::Stop, S::Cancel, S::Retry, S::WatchAgain, S::ListenAgain})
 				fits("재생 화면의 버튼", tr(b), c.width(tr(b), Font::Body) > 106 ? Font::Small : Font::Body, 106);
 			fits("창의 닫기", std::string("B ") + tr(S::Close), Font::Small, 92);
-			fits("크레딧의 만든 사람", tr(S::CreditsMadeBy, Maker), Font::Small, 500);
+			fits("크레딧의 만든 사람", tr(S::CreditsMadeBy, Maker), Font::Small, 500 - 24 - c.width(License, Font::Small));
 			for (auto& k : credits)
 			{
 				int right = c.width(k.license, Font::Small) + 24;
@@ -186,5 +192,5 @@ int main(int argc, char** argv)
 		}
 	}
 	printf("문구 %d개 확인, %d개 실패\n", checks, fails);
-	return testContrast() + testCredits(std::string(argv[1]) + "/../../packaging/licenses/NOTICE.txt") + fails ? 1 : 0;
+	return testContrast() + testCredits(std::string(argv[1]) + "/../..") + fails ? 1 : 0;
 }

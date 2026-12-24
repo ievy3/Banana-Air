@@ -12,7 +12,7 @@ Banana Air 是一款在 BananaOS（RG DS、RG DS Plus）上看网络电视、听
 
 ## 安装
 
-1. 把 `Banana-Air-v0.8.0-rgds.zip` 解压到 SD 卡的根目录。`roms/ports` 里出现 `Banana Air.sh` 和 `BananaAir` 文件夹就对了。
+1. 把 `Banana-Air-v0.8.1-rgds.zip` 解压到 SD 卡的根目录。`roms/ports` 里出现 `Banana Air.sh` 和 `BananaAir` 文件夹就对了。
 2. 在 BananaOS 的 **Ports** 中运行 **Banana Air**。
 3. 在首个画面按 A，用手机添加频道。也可以自己把频道文件放到卡上。
 
@@ -134,10 +134,12 @@ https://example.invalid/live/index.m3u8
 
 如果连频道文件和收藏也要删除，请把 `banana/air` 一起删掉。
 
-## 鸣谢
+## 鸣谢与许可证
 
 Banana Air 由 [Noctil Patchworks (@ievy3)](https://github.com/ievy3) 制作。应用版本以及内含的库和字体可在 **START → 设置 → 鸣谢** 中查看。
 
+Banana Air 采用 MIT 许可证。只要保留版权声明和许可声明，任何人都可以使用、修改和分发。内含的库和字体各自遵循自己的许可证。许可证全文和清单在安装文件夹的 `licenses` 中。
+
 ## 开发
 
-[内含的库和字体](packaging/licenses/NOTICE.txt)（英文） · 韩文：[构建方法](docs/BUILD.md) · [测试结果](docs/TEST-RESULTS.md) · [开发说明书](BANANA-AIR.md)
+[许可证（MIT）](LICENSE) · [内含的库和字体](packaging/licenses/NOTICE.txt)（英文） · 韩文：[构建方法](docs/BUILD.md) · [测试结果](docs/TEST-RESULTS.md) · [开发说明书](BANANA-AIR.md)

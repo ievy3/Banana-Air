@@ -4,6 +4,7 @@
 namespace ba
 {
 	constexpr const char* Maker = "Noctil Patchworks (ievy3)";	// 만든 사람의 다른 앱(Twinana의 AUTHOR)과 같은 이름
+	constexpr const char* License = "MIT";		// Banana Air의 것. 전문은 저장소의 LICENSE
 
 	struct Credit { const char* name; const char* by; const char* license; };	// by가 없으면 BananaOS에 들어 있는 것
 

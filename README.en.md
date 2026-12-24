@@ -12,7 +12,7 @@ Banana Air plays internet TV and radio on BananaOS handhelds (RG DS and RG DS Pl
 
 ## Installation
 
-1. Unzip `Banana-Air-v0.8.0-rgds.zip` into the top folder of your SD card. You should now see `Banana Air.sh` and a `BananaAir` folder inside `roms/ports`.
+1. Unzip `Banana-Air-v0.8.1-rgds.zip` into the top folder of your SD card. You should now see `Banana Air.sh` and a `BananaAir` folder inside `roms/ports`.
 2. Start **Banana Air** from **Ports** in BananaOS.
 3. On the first screen, press A to add channels from your phone. You can also copy channel files to the card yourself.
 
@@ -134,10 +134,12 @@ Delete these three items from the card:
 
 To remove your channel files and favorites as well, delete `banana/air` too.
 
-## Credits
+## Credits and license
 
 Banana Air is made by [Noctil Patchworks (@ievy3)](https://github.com/ievy3). To see the app version and the libraries and fonts it includes, choose **START → Settings → Credits**.
 
+Banana Air is under the MIT License: anyone may use, change and share it, as long as the copyright and license notice stays with it. The libraries and fonts it includes keep their own licenses. The full texts and the list are in the `licenses` folder of the installed app.
+
 ## Development
 
-[Included libraries and fonts](packaging/licenses/NOTICE.txt) · In Korean: [Build guide](docs/BUILD.md) · [Test results](docs/TEST-RESULTS.md) · [Development brief](BANANA-AIR.md)
+[License (MIT)](LICENSE) · [Included libraries and fonts](packaging/licenses/NOTICE.txt) · In Korean: [Build guide](docs/BUILD.md) · [Test results](docs/TEST-RESULTS.md) · [Development brief](BANANA-AIR.md)

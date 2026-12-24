@@ -463,6 +463,7 @@ namespace ba
 			c.icon(60, 108, 64);
 			c.text("Banana Air " BA_VERSION, 104, 95, Font::Title, t.Cream);
 			c.text(tr(S::CreditsMadeBy, Maker), 104, 124, Font::Small, t.Key);
+			c.text(License, lay::creditRow(0).x + lay::creditRow(0).w - 12, 124, Font::Small, t.Key, Align::Right);
 			for (int i = 0; i < CreditCount; i++)
 			{
 				const Credit& k = credits[i];

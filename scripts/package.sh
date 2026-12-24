@@ -42,6 +42,7 @@ echo "$VERSION" > "$G/VERSION"
 # 라이선스와, FFmpeg에서 바꾼 부분
 F=$B/src/ffmpeg
 cp "$ROOT/packaging/licenses/NOTICE.txt" "$G/licenses/"
+cp "$ROOT/LICENSE" "$G/licenses/Banana-Air-LICENSE.txt"
 cp -r "$ROOT/assets/fonts/Galmuri-LICENSE.txt" "$ROOT/assets/fonts/fusion-pixel-licenses" "$G/licenses/"
 cp "$F/COPYING.LGPLv3" "$G/licenses/FFmpeg-COPYING.LGPLv3.txt"
 cp "$F/COPYING.GPLv3" "$G/licenses/FFmpeg-COPYING.GPLv3.txt"
@@ -54,6 +55,7 @@ for f in http.c tls.h tls_mbedtls.c; do
 done > "$G/licenses/FFmpeg-changes.patch"
 rm -rf "$STAGE/orig"
 [ -s "$G/licenses/FFmpeg-changes.patch" ]
+cp "$ROOT/scripts/build-deps.sh" "$G/licenses/FFmpeg-build.sh"		# LGPL: 바꾼 소스와 함께 빌드하는 방법도 준다
 
 # 기기에 있어야 하는 라이브러리 말고 다른 것을 찾지 않는지 본다
 need=$(aarch64-linux-gnu-readelf -d "$G/bin/banana-air" "$G"/lib/* | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p' | sort -u)

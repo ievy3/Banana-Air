@@ -30,7 +30,7 @@ ok "빈 카드: 폴더를 만들고 정상 종료" '[ -d "$A" ] && grep -q "^sta
 
 printf '#EXTM3U\n#EXTINF:-1 tvg-id="fm" group-title="음악",바나나 FM\nhttp://localhost:8690/c/i/radio.mp3\n#EXTINF:-1 tvg-id="two",둘째\nhttp://localhost:8690/c/i/radio.aac\n' > "$A/radio.m3u"
 cp "$A/radio.m3u" "$W/radio.before"
-run "X,A,wait:4000,state,Select,wait:500"
+run "X,A,wait:10000,state,Select,wait:500"	# 바쁜 PC에서 qemu로 돌리면 첫 소리까지 5초를 넘기도 한다
 ok "ZIP에 든 FFmpeg로 라디오 재생" 'grep -q "^state playing ch=radio:fm" "$A/log.txt"'
 ok "즐겨찾기와 마지막 채널 저장" 'tr -d " \n" < "$A/state.json" | grep -q "\"favorites\":\[\"radio:fm\"\].*\"last\":\"radio:fm\""'
 
@@ -45,8 +45,10 @@ run "wait:500,state"
 ok "처음에는 영어, 설정에서 바꾼 언어(중국어)는 다시 켜도 유지" 'grep -q "lang=zh" "$A/log.txt" && grep -q "\"language\": \"zh\"" "$A/state.json" && grep -q "lang=en" "$W/log.before"'
 ok "이전 기록을 남김" '[ -f "$A/log-old.txt" ]'
 
+rm -f "$A/log.txt"	# 앞 실행의 기록을 보고 껐다고 여기지 않게
 SCRIPT="Down,X,A,wait:60000" HOME=$C SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy bash "$C/roms/ports/Banana Air.sh" & L=$!
-sleep 5; T0=$(date +%s%N); kill -TERM $L; wait $L; MS=$((($(date +%s%N) - T0) / 1000000))
+for i in $(seq 150); do grep -q " playing radio:two" "$A/log.txt" && break; sleep 0.2; done	# 켜지기 전에 끄면 시험이 되지 않는다
+T0=$(date +%s%N); kill -TERM $L; wait $L; MS=$((($(date +%s%N) - T0) / 1000000))
 ok "메뉴에서 끝낼 때(TERM) ${MS}ms 안에 저장하고 종료" '[ $MS -lt 4000 ] && tr -d " \n" < "$A/state.json" | grep -q "\"favorites\":\[[^]]*radio:two" && ! pgrep -f "$W/real" > /dev/null'
 ok "기록에 방송 주소가 없음" '! grep -rq "http" "$A/log.txt" "$A/log-old.txt" "$A/state.json"'
 

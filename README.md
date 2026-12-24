@@ -12,7 +12,7 @@ BananaOS(RG DS, RG DS Plus)에서 인터넷 TV와 라디오를 듣고 보는 앱
 
 ## 설치
 
-1. `Banana-Air-v0.8.0-rgds.zip`을 SD 카드의 맨 위 폴더에 풉니다. `roms/ports` 안에 `Banana Air.sh`와 `BananaAir` 폴더가 생기면 됩니다.
+1. `Banana-Air-v0.8.1-rgds.zip`을 SD 카드의 맨 위 폴더에 풉니다. `roms/ports` 안에 `Banana Air.sh`와 `BananaAir` 폴더가 생기면 됩니다.
 2. BananaOS의 **Ports**에서 **Banana Air**를 실행합니다.
 3. 첫 화면에서 A를 눌러 휴대폰으로 채널을 추가합니다. 채널 파일을 카드에 직접 넣어도 됩니다.
 
@@ -134,10 +134,12 @@ https://example.invalid/live/index.m3u8
 
 채널 파일과 즐겨찾기까지 지우려면 `banana/air`도 지웁니다.
 
-## 크레딧
+## 크레딧과 라이선스
 
 [Noctil Patchworks (@ievy3)](https://github.com/ievy3)가 만들었습니다. 앱의 버전과 함께 넣은 라이브러리, 글꼴은 **START → 설정 → 크레딧**에서 볼 수 있습니다.
 
+Banana Air는 MIT 라이선스입니다. 저작권과 라이선스 표시만 남기면 누구나 쓰고, 고치고, 나눠 줄 수 있습니다. 함께 넣은 라이브러리와 글꼴은 각각의 라이선스를 따릅니다. 전문과 목록은 설치 폴더의 `licenses`에 있습니다.
+
 ## 개발
 
-[빌드 방법](docs/BUILD.md) · [시험 결과](docs/TEST-RESULTS.md) · [개발 지시서](BANANA-AIR.md) · [포함된 라이브러리와 글꼴](packaging/licenses/NOTICE.txt)
+[빌드 방법](docs/BUILD.md) · [시험 결과](docs/TEST-RESULTS.md) · [개발 지시서](BANANA-AIR.md) · [라이선스(MIT)](LICENSE) · [포함된 라이브러리와 글꼴](packaging/licenses/NOTICE.txt)

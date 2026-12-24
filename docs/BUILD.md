@@ -26,7 +26,7 @@ arm64 패키지는 `dpkg --add-architecture arm64`와 ports.ubuntu.com 저장소
 ```bash
 scripts/build-deps.sh aarch64
 scripts/build.sh aarch64
-scripts/package.sh            # dist/Banana-Air-v0.8.0-rgds.zip
+scripts/package.sh            # dist/Banana-Air-v0.8.1-rgds.zip
 ```
 
 중간 파일은 `/tmp/banana-air-build`에 놓습니다. Windows 드라이브(`/mnt/...`)에서는 압축을 푸는 데만 몇 분이 걸리기 때문입니다. 다른 곳을 쓰려면 `BA_BUILD`를 정합니다.
@@ -116,7 +116,7 @@ tests/ui-shots.sh            /tmp/banana-air-build/x86_64/app/bin/banana-air /tm
 
 ## FFmpeg에서 바꾼 것
 
-`build-deps.sh`가 세 곳을 고칩니다. ZIP의 `licenses/FFmpeg-changes.patch`에 차이가 들어갑니다.
+`build-deps.sh`가 세 곳을 고칩니다. ZIP의 `licenses`에 차이(`FFmpeg-changes.patch`)와 빌드 스크립트(`FFmpeg-build.sh`)가 들어갑니다.
 
 - 인증서 검증을 기본으로 켭니다. 원래 기본값은 끔입니다.
 - 주소가 IP인 HTTPS 서버도 인증서의 이름을 대조합니다.
