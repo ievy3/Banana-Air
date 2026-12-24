@@ -116,17 +116,25 @@ def tones(path, names=(440, 550, 660, 880, 1320), win=4800, least=120):
 
 
 # ---- 정상 재생 ----
+def per_sound(r):
+    """첫 state와 둘째 state 사이에서 소리 1초에 나온 그림 수. PC 시계로 나누지 않는 까닭은 tv_loop에 있다"""
+    sound = r.heard[1] - r.heard[0]
+    need(sound > 1, f"소리가 거의 나오지 않음 {sound:.1f}", r)
+    fps = (int(r.states[1]["frames"]) - int(r.states[0]["frames"])) / sound
+    need(fps > 25, f"소리 1초에 그림이 적음 {fps:.1f}", r)
+    return fps
+
+
 @test
 def tv_hls(n):
-    r = Run(n, tv=[("t", H.format(n) + "tv360/live.m3u8")], script="A,wait:4000,state,wait:3000,state,shot:tv,A,wait:300,state,wait:3500,state,A,wait:3000,state")
+    r = Run(n, tv=[("t", H.format(n) + "tv360/live.m3u8")], script="A,wait:4000,state,wait:3000,state,shot:tv,A,wait:300,state,wait:3500,state,A,wait:3000,state", audio="disk")
     need([s["st"] for s in r.states] == ["playing", "playing", "stopped", "stopped", "playing"], "재생-정지-다시 보기", r)
-    fps = (int(r.states[1]["frames"]) - int(r.states[0]["frames"])) / 3 / SLOW
-    need(fps > 24, f"초당 그림 {fps:.0f}", r)
+    fps = per_sound(r)
     # 정지한 뒤에는 요청이 없어야 한다
     q = [float(x[0]) for x in r.requests("GET")]
     gap = max(b - a for a, b in zip(q, q[1:]))
     need(gap > 3.2, f"정지 중에도 요청이 있음 {gap:.1f}", r)
-    return f"첫 화면 {r.moves[1][0] - r.moves[0][0]:.1f}초, 초당 {fps:.0f}장"
+    return f"첫 화면 {r.moves[1][0] - r.moves[0][0]:.1f}초, 소리 1초에 그림 {fps:.1f}장"
 
 
 @test
@@ -165,8 +173,9 @@ def tv_hevc(n):
 
 @test
 def tv_ts(n):
-    r = Run(n, tv=[("t", H.format(n) + "tv.ts")], script="A,wait:4000,state")
-    need(r.states[-1]["st"] == "playing" and int(r.states[-1]["frames"]) > 50, "MPEG-TS 직접 연결", r)
+    r = Run(n, tv=[("t", H.format(n) + "tv.ts")], script="A,wait:4000,state,wait:3000,state", audio="disk")
+    need([s["st"] for s in r.states] == ["playing"] * 2, "MPEG-TS 직접 연결", r)
+    return f"소리 1초에 그림 {per_sound(r):.1f}장"
 
 
 @test
@@ -337,9 +346,9 @@ def cancel_retry(n):
     # BA_SLOW로 기다림을 늘리면 확인하는 때가 2초 뒤의 재시도와 겹친다. 대기 중과 다시 연결 중 모두 재시도 중이다
     first, last = r.states
     need(first["st"] in ("waiting", "connecting") and first["ch"] == "tv:t" and (last["st"], last["ch"]) == ("playing", "tv:u"), "재시도 중 다른 방송", r)
-    # 바꾸기 전에 화면에 나온 연결 횟수만큼만 요청해야 한다. 바꾼 뒤의 요청은 한 번도 없어야 한다
+    # 바꾸기 전에 화면에 나온 연결 횟수보다 많이 요청하지 않는다(연결을 시작하자마자 바꾸면 요청 전에 취소된다). 바꾼 뒤의 요청은 한 번도 없어야 한다
     old, new = r.requests("GET /c/" + n + "/503"), r.requests("GET /c/" + n + "/tv360")
-    need(len(old) == sum(m[1:3] == ("connecting", "tv:t") for m in r.moves) and float(old[-1][0]) < float(new[0][0]), "이전 재시도가 되살아나지 않음", r)
+    need(1 <= len(old) <= sum(m[1:3] == ("connecting", "tv:t") for m in r.moves) and float(old[-1][0]) < float(new[0][0]), "이전 재시도가 되살아나지 않음", r)
 
 
 @test

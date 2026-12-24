@@ -204,7 +204,7 @@ def slow_big_upload():
 
 def slow_and_many():
     """느리거나 말이 없는 접속이 많아도 화면은 움직이고 새 접속을 받는다"""
-    with Run(OPEN + "wait:3000,state,B,state") as r:
+    with Run(OPEN + "wait:9000,state,B,state") as r:     # 바쁜 PC에서도 창이 열려 있는 동안 아래를 다 하도록 넉넉히
         at = r.url()
         quiet = [socket.create_connection(at[:2], timeout=5) for _ in range(30)]
         for s in quiet[-6:]:
@@ -215,14 +215,16 @@ def slow_and_many():
         assert time.time() - t < 2, time.time() - t
         with concurrent.futures.ThreadPoolExecutor(5) as pool:
             jobs = [pool.submit(ask, at, "POST", at[2] + "/add", [("kind", "tv"), ("url", f"http://p.invalid/{i}")]) for i in range(5)]
-            assert [j.result()[0] for j in jobs] == [303] * 5
+            got = [j.result()[0] for j in jobs]
+            assert got == [303] * 5, got
         s = socket.create_connection(at[:2], timeout=5)
         for b in f"GET {at[2]} HTTP/1.1\r\n\r\n".encode():
             s.sendall(bytes([b]))
             time.sleep(0.005)
-        assert b"200 OK" in s.recv(100)
-        a, b = r.state(0), r.state(1)
-        assert int(b["frames"]) >= int(a["frames"]) and r.state(2)["modal"] == "0"
+        got = s.recv(100)
+        assert b"200 OK" in got, got
+        a, b, c = r.state(0), r.state(1), r.state(2)
+        assert int(b["frames"]) >= int(a["frames"]) and c["modal"] == "0", (a, b, c)
         assert r.file("phone-tv.m3u").count("http://") == 5
 
 
@@ -249,14 +251,17 @@ def port_taken():
         pass
     with Run(OPEN + "wait:800") as r:
         at = r.url()
-        assert at[1] != 8090 and ask(at, "GET", at[2])[0] == 200
+        assert at[1] != 8090, "8090이 비어 있었음"
+        assert ask(at, "GET", at[2])[0] == 200
     s.close()
 
 
-tests = [add_and_play, closed_when_hidden, wrong_requests, slow_big_upload, slow_and_many, first_run, port_taken]
+tests = [add_and_play, closed_when_hidden, wrong_requests, slow_big_upload, slow_and_many, first_run]
 bad = 0
 with concurrent.futures.ThreadPoolExecutor(6) as pool:
     jobs = [(f.__name__, pool.submit(f)) for f in tests]
+    concurrent.futures.wait([j for _, j in jobs])
+    jobs.append((port_taken.__name__, pool.submit(port_taken)))      # 다른 시험이 8090을 잡았다 놓지 않을 때 한다
     for name, j in jobs:
         e = j.exception()
         bad += bool(e)
