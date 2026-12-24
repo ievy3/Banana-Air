@@ -514,7 +514,8 @@ namespace ba
 	{
 		if (pb.active()) pb.stop();
 		if (mod == Modal::Phone) closeModal();	// 접속을 받는 화면은 깨어난 뒤에 다시 연다
-		off = PanelsOff::None;
+		setSleep(0, now);
+		wake(now);
 		touching = dragging = false;
 		pressTarget = 0;
 		velocity = 0;
@@ -542,6 +543,29 @@ namespace ba
 		if (pb.state() != before || pb.title() != title) rev++;
 		if (!toastText.empty() && now >= toastUntil) { toastText.clear(); rev++; }
 		if (card.percent >= 0 && now >= cardUntil) { card.percent = -1; rev++; }
+		if (soonUntil && now >= soonUntil) { soonUntil = 0; rev++; }
+		if (sleepAt)
+		{
+			int left = (int)((sleepAt - now + 59999) / 60000);
+			if (left != sleepShown)
+			{
+				sleepShown = left;
+				rev++;
+				if (left == 1) { say(tr(S::SleepSoon), now, 6000); soonUntil = now + 6000; }
+			}
+			if (left <= 0)
+			{
+				setSleep(0, now);
+				if (pb.active()) pb.stop();
+				if (mod == Modal::Phone) closeModal();	// 아무도 보지 않는 동안 접속을 받지 않는다
+				toastText.clear();
+				off = PanelsOff::Both;
+				slept = true;
+				touching = dragging = false;
+				pressTarget = 0;
+				velocity = 0;
+			}
+		}
 		if (velocity != 0 && !touching)
 		{
 			float& s = scrollY[(int)st.tab];
@@ -562,6 +586,27 @@ namespace ba
 		}
 	}
 
+	// ---- 취침 타이머. 시간이 되면 방송을 멈추고 두 화면을 끈다. 앱을 끄거나 덮개를 닫으면 사라지고 저장하지 않는다
+
+	namespace { constexpr int SleepMinutes[] = {0, 15, 30, 60, 90, 120}, SleepSteps = 6; }
+
+	void App::setSleep(int step, int64_t now)
+	{
+		sleepStep = step;
+		sleepShown = SleepMinutes[step];
+		sleepAt = step ? now + SleepMinutes[step] * (int64_t)60000 : 0;
+		soonUntil = 0;
+		rev++;
+	}
+
+	void App::wake(int64_t now)
+	{
+		off = PanelsOff::None;
+		if (slept) say(tr(S::SleepDone), now, 5000);
+		slept = false;
+		rev++;
+	}
+
 	// ---- 창
 
 	std::vector<std::string> App::modalItems() const
@@ -570,7 +615,7 @@ namespace ba
 		switch (mod)
 		{
 		case Modal::Menu:
-			v = {tr(S::TitleDetail), tr(S::TitlePhone), tr(S::Reload), tr(S::TitleSettings), tr(S::ScreenOff), tr(S::TitleCredits), tr(S::Exit)};
+			v = {tr(S::TitleSearch), tr(S::TitleDetail), tr(S::TitlePhone), tr(S::Reload), tr(S::TitleSettings), tr(S::ScreenOff), tr(S::Exit)};
 			break;
 		case Modal::Groups:
 			for (auto& g : groups()) v.push_back(g.name);
@@ -580,7 +625,9 @@ namespace ba
 				std::string(tr(S::SetStartTab)) + "\t" + tr(st.startTab < 0 ? S::LastTab : tabName(st.startTab)),
 				std::string(tr(S::SetWaves)) + "\t" + tr(st.waves ? S::On : S::Off),
 				std::string(tr(S::SetTheme)) + "\t" + tr(themeName(st.theme)),
-				std::string(tr(S::SetSounds)) + "\t" + (st.menuSounds ? std::to_string(st.menuSounds) + "%" : tr(S::Off))};
+				std::string(tr(S::SetSounds)) + "\t" + (st.menuSounds ? std::to_string(st.menuSounds) + "%" : tr(S::Off)),
+				std::string(tr(S::SetSleep)) + "\t" + (sleepStep ? tr(S::Minutes, SleepMinutes[sleepStep]) : tr(S::Off)),
+				tr(S::TitleCredits)};
 			break;
 		case Modal::Report:
 			// 휴대폰 파일은 이름이 길어 행 번호가 잘리므로 .m3u를 뺀다
@@ -609,6 +656,13 @@ namespace ba
 			phoneUrl.clear();
 			phoneNew.clear();
 		}
+		if (m == Modal::Search)
+		{
+			if (all.empty()) { say(tr(S::EmptyTitle), now, 1600); closeModal(); heard = Cue::No; return; }
+			look.open(all);
+			keysOn = true;
+			keyCur = Search::Cols;		// 숫자 아래의 첫 글자
+		}
 		mod = m;
 		heard = Cue::Ok;
 		modCur = modTop = 0;
@@ -634,6 +688,7 @@ namespace ba
 			phoneUrl.clear();
 			phoneNew.clear();
 		}
+		if (mod == Modal::Search) look.close();
 		mod = Modal::None;
 		heard = Cue::Back;
 		detailSet = false;
@@ -654,13 +709,21 @@ namespace ba
 		else if (i == 1) st.startTab = (st.startTab + 1 + dir + TabCount + 1) % (TabCount + 1) - 1;
 		else if (i == 2) st.waves = !st.waves;
 		else if (i == 3) st.theme = (ThemeId)(((int)st.theme + dir + ThemeCount) % ThemeCount);
-		else
+		else if (i == SoundsRow)
 		{
 			int step = st.menuSounds / SoundStep + dir, last = 100 / SoundStep;
 			int v = SoundStep * (wrap && step > last ? 0 : std::max(0, std::min(step, last)));
 			if (v == st.menuSounds) return;
 			st.menuSounds = v;
 		}
+		else if (i == SleepRow)
+		{
+			int step = sleepStep + dir;
+			step = wrap && step >= SleepSteps ? 0 : std::max(0, std::min(step, SleepSteps - 1));
+			if (step == sleepStep) return;
+			setSleep(step, now);
+		}
+		else return;
 		heard = Cue::Ok;
 		dirty(now);
 	}
@@ -680,18 +743,18 @@ namespace ba
 		{
 		case Modal::Menu:
 			closeModal();
-			if (i == 0) openModal(Modal::Detail, now);
-			else if (i == 1) openModal(Modal::Phone, now);
-			else if (i == 2)
+			if (i == 0) openModal(Modal::Search, now);
+			else if (i == 1) openModal(Modal::Detail, now);
+			else if (i == 2) openModal(Modal::Phone, now);
+			else if (i == 3)
 			{
 				reload(now);
 				Cue result = heard;		// 결과 창이 열려도 읽은 결과의 소리를 낸다
 				if (!problems.empty()) openModal(Modal::Report, now);
 				heard = result;
 			}
-			else if (i == 3) openModal(Modal::Settings, now);
-			else if (i == 4) screenOff(now);
-			else if (i == 5) openModal(Modal::Credits, now);
+			else if (i == 4) openModal(Modal::Settings, now);
+			else if (i == 5) screenOff(now);
 			else openModal(Modal::Exit, now);
 			break;
 		case Modal::Groups:
@@ -707,7 +770,19 @@ namespace ba
 			dirty(now);
 			break;
 		}
-		case Modal::Settings: changeSetting(i, 1, true, now); break;
+		case Modal::Settings:
+			if (i == CreditsRow) openModal(Modal::Credits, now);
+			else changeSetting(i, 1, true, now);
+			break;
+		case Modal::Search:
+		{
+			// 고른 채널이 있는 탭과 행으로 옮겨 재생한다. 이전·다음은 그 목록의 순서를 따른다
+			std::string id = all[look.found()[i]].id;
+			closeModal();
+			focus(id);
+			playSelected(now);
+			break;
+		}
 		case Modal::Exit:
 			if (i == 1) quit = true;
 			closeModal();
@@ -746,6 +821,7 @@ namespace ba
 		}
 		if (mod == Modal::Credits) { if (b == Btn::A) closeModal(); return; }
 		if (mod == Modal::Phone) return;
+		if (mod == Modal::Search) { searchButton(b, now); return; }
 		int n = (int)modalItems().size();
 		int d = b == Btn::Up ? -1 : b == Btn::Down ? 1 : 0;
 		if (mod == Modal::Settings && (b == Btn::Left || b == Btn::Right)) { changeSetting(modCur, b == Btn::Left ? -1 : 1, false, now); return; }
@@ -769,6 +845,53 @@ namespace ba
 			rev++;
 		}
 		else if (b == Btn::A) modalPick(modCur, now);
+	}
+
+	// ---- 채널 검색
+
+	void App::typeLetter(int i)
+	{
+		if (!look.type(look.keys()[i])) { heard = Cue::No; return; }
+		modCur = modTop = 0;
+		heard = look.found().empty() ? Cue::No : Cue::Ok;
+		rev++;
+	}
+
+	void App::eraseLetter()
+	{
+		if (!look.erase()) { heard = Cue::No; return; }
+		modCur = modTop = 0;
+		if (look.found().empty()) keysOn = true;
+		heard = Cue::Back;
+		rev++;
+	}
+
+	// 자판의 맨 윗줄에서 ↑, 또는 START로 결과에 간다. 결과의 끝에서 ↓, 또는 START로 자판에 돌아온다
+	void App::searchButton(Btn b, int64_t now)
+	{
+		int keys = (int)look.keys().size(), n = modalCount(), rows = modalRows();
+		if (b == Btn::X) { eraseLetter(); return; }
+		if (b == Btn::A) { if (keysOn) typeLetter(keyCur); else modalPick(modCur, now); return; }
+		bool was = keysOn;
+		int key = keyCur, cur = modCur;
+		if (b == Btn::Start) { if (!keysOn || n) keysOn = !keysOn; else heard = Cue::No; }
+		else if (keysOn)
+		{
+			int col = key % Search::Cols, start = key - col, width = std::min(Search::Cols, keys - start);
+			if (b == Btn::Left) keyCur = start + (col + width - 1) % width;
+			else if (b == Btn::Right) keyCur = start + (col + 1) % width;
+			else if (b == Btn::Down && start + Search::Cols < keys) keyCur = std::min(key + Search::Cols, keys - 1);
+			else if (b == Btn::Up && start) keyCur = key - Search::Cols;
+			else if (b == Btn::Up && n) keysOn = false;
+		}
+		else
+		{
+			int d = b == Btn::Up ? -1 : b == Btn::Down ? 1 : b == Btn::Left ? -rows : b == Btn::Right ? rows : 0;
+			if (b == Btn::Down && cur == n - 1) keysOn = true;
+			modCur = std::max(0, std::min(cur + d, n - 1));
+			modTop = std::max(modCur - rows + 1, std::min(modTop, modCur));
+		}
+		if (keysOn != was || keyCur != key || modCur != cur) { heard = Cue::Move; rev++; }
 	}
 
 	// ---- 버튼
@@ -804,7 +927,7 @@ namespace ba
 	void App::press(Btn b, int64_t now)
 	{
 		if (b == Btn::None) return;
-		if (off != PanelsOff::None) { off = PanelsOff::None; rev++; return; }
+		if (off != PanelsOff::None) { wake(now); return; }
 		if (velocity != 0) settle();		// 보이지 않는 행에 대고 누른 것이 되지 않게
 		if (mod != Modal::None) { modalButton(b, now); return; }
 		if (b == Btn::Start) { openModal(Modal::Menu, now); return; }
@@ -868,8 +991,12 @@ namespace ba
 			if (modalClose().has(x, y)) return HModalClose;
 			if (mod == Modal::Detail) return isAdded(detailCh) && deleteRow.has(x, y) ? HDelete : HNone;
 			if (mod == Modal::Phone || mod == Modal::Credits) return HNone;
-			int n = (int)modalItems().size();
-			for (int i = 0; i < ModalRows && modTop + i < n; i++) if (modalRow(i).has(x, y)) return HModal + modTop + i;
+			int n = modalCount(), rows = modalRows();
+			bool finding = mod == Modal::Search;
+			for (int i = 0; i < rows && modTop + i < n; i++) if ((finding ? findRow(i) : modalRow(i)).has(x, y)) return HModal + modTop + i;
+			if (!finding) return HNone;
+			if (findErase.has(x, y)) return HErase;
+			for (int i = 0; i < (int)look.keys().size(); i++) if (findKey(rows, i).has(x, y)) return HLetter + i;
 			return HNone;
 		}
 		if (scr == Screen::Player)
@@ -910,7 +1037,7 @@ namespace ba
 	{
 		if (t == Touch::Down)
 		{
-			if (off != PanelsOff::None) { off = PanelsOff::None; swallow = true; rev++; return; }
+			if (off != PanelsOff::None) { wake(now); swallow = true; return; }
 			touching = true;
 			dragging = false;
 			// 미끄러지는 목록을 짚으면 멈추기만 한다
@@ -931,7 +1058,9 @@ namespace ba
 			if (pressTarget == HVolume) { setVolume((x - lay::volume.x) * 100 / lay::volume.w, now); return; }
 			bool listDrag = mod == Modal::None && scr == Screen::List && lay::list.has(downX, downY);
 			// 밀어서 넘길 것이 있는 창에서만 끌기로 본다. 아니면 손가락이 조금만 미끄러져도 버튼이 말없이 취소된다
-			bool modalDrag = mod != Modal::None && downY >= lay::ModalY && (int)modalItems().size() > lay::ModalRows;
+			int rows = modalRows();
+			bool inRows = mod == Modal::Search ? downY >= lay::FindY && downY < lay::FindY + rows * lay::ModalRowH : downY >= lay::ModalY;
+			bool modalDrag = mod != Modal::None && inRows && modalCount() > rows;
 			if (!dragging && std::abs(y - downY) > 12 && (listDrag || modalDrag))
 			{
 				dragging = true;
@@ -947,9 +1076,8 @@ namespace ba
 			}
 			else if (dragging && modalDrag)
 			{
-				int n = (int)modalItems().size();
-				modTop = std::max(0, std::min((int)dragFrom - (y - downY) / lay::ModalRowH, n - lay::ModalRows));
-				modCur = std::max(modTop, std::min(modCur, modTop + lay::ModalRows - 1));
+				modTop = std::max(0, std::min((int)dragFrom - (y - downY) / lay::ModalRowH, modalCount() - rows));
+				modCur = std::max(modTop, std::min(modCur, modTop + rows - 1));
 				rev++;
 			}
 			lastY = y;
@@ -988,6 +1116,8 @@ namespace ba
 		if (h >= HEmpty) { static const Btn b[4] = {Btn::A, Btn::X, Btn::B, Btn::Start}; press(b[h - HEmpty], now); return; }
 		if (h >= HConfirm) { modalPick(h - HConfirm, now); return; }
 		if (h == HModalClose) { closeModal(); return; }
+		if (h >= HLetter) { keyCur = h - HLetter; keysOn = true; typeLetter(keyCur); return; }
+		if (h == HErase) { eraseLetter(); return; }
 		if (h == HDelete) { openModal(Modal::Delete, now); return; }
 		if (h >= HFoot)
 		{

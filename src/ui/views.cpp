@@ -22,7 +22,8 @@ namespace ba
 			c.text("!", r.x + r.w / 2, r.y + r.h / 2, Font::Body, t.Ink, Align::Center);
 		}
 
-		void header(Canvas& c, const Theme& t, const SysInfo& s, bool overlay)
+		// sleep: 취침 타이머가 끝날 때까지 남은 분
+		void header(Canvas& c, const Theme& t, const SysInfo& s, bool overlay, int sleep)
 		{
 			t.topBar(c, overlay);
 			c.icon(30, 24, 40);
@@ -46,7 +47,11 @@ namespace ba
 				c.pixels(art::wifi3, x - 13, 17, s.wifi >= 3 ? t.Cream : t.Line);
 				c.pixels(art::wifi2, x - 13, 24, s.wifi >= 2 ? t.Cream : t.Line);
 				c.pixels(art::wifi1, x - 13, 31, s.wifi >= 1 ? t.Cream : t.Line);
+				x -= 42;
 			}
+			if (!sleep) return;
+			x -= c.text(tr(S::Minutes, sleep), x, 24, Font::Small, t.Cream, Align::Right);
+			c.pixels(art::moon, x - 15, 24, t.Key);
 		}
 
 		std::string dots(int64_t now) { return std::string((now / 400) % 4, '.'); }
@@ -133,7 +138,7 @@ namespace ba
 			bool letterbox = r.y >= 48, brief = now - a.startedAt() < NameShown;
 			if (letterbox || brief)
 			{
-				header(c, t, sys, !letterbox);
+				header(c, t, sys, !letterbox, a.sleepLeft());
 				footer(c, t, a, !letterbox);
 			}
 			if (brief)
@@ -147,7 +152,7 @@ namespace ba
 		}
 
 		c.begin(t.Bg);
-		header(c, t, sys, false);
+		header(c, t, sys, false, a.sleepLeft());
 		if (a.emptyLibrary() && !p.hasChannel())
 		{
 			t.backdrop(c, 190, false);
@@ -190,12 +195,20 @@ namespace ba
 	{
 		topScreen(c, a, player, fresh, sys, now);
 		const App::VolumeCard& v = a.volumeCard();
-		if (v.percent < 0 || a.panelsOff() == PanelsOff::Both) return;
+		if ((v.percent < 0 && !a.sleepSoon()) || a.panelsOff() == PanelsOff::Both) return;
 		// 머리글과 LIVE 표시, 채널명을 가리지 않는 자리. 바탕은 음량 막대가 원래 놓이는 색이라야 빈 칸도 보인다
 		const Theme& t = theme(a.state().theme);
 		constexpr Rect r{136, 63, 368, 52};
 		constexpr int cy = r.y + r.h / 2;
 		t.toast(c, r, t.Bg);
+		if (v.percent < 0)
+		{
+			std::string s = tr(S::SleepSoon);
+			int x = 320 - (c.width(s, Font::Small) + 26) / 2;
+			c.pixels(art::moon, x + 9, cy, t.Key);
+			c.text(s, x + 26, cy, Font::Small, t.Cream);
+			return;
+		}
 		c.text(tr(v.device ? S::DeviceVolume : S::Volume), r.x + 16, cy, Font::Small, t.Cream);
 		t.volume(c, {r.x + 126, cy - 14, 172, 28}, v.percent);
 		c.text(std::to_string(v.percent) + "%", r.x + r.w - 14, cy, Font::Small, t.Key, Align::Right);
@@ -207,6 +220,14 @@ namespace ba
 		{
 			t.toast(c, r, t.TealHot);
 			c.text(a.toast(), r.x + r.w / 2, r.y + r.h / 2, Font::Small, t.Cream, Align::Center, r.w - 20);
+		}
+
+		// 목록과 창에서 보이는 행보다 많을 때 오른쪽 끝에 두는 막대
+		void scrollBar(Canvas& c, const Theme& t, Rect r, float at, int total)
+		{
+			int h = std::max(16, r.h * r.h / total);
+			c.fill({632, r.y, 4, r.h}, t.Dim);
+			c.fill({632, r.y + (int)((r.h - h) * at / (total - r.h)), 4, h}, t.Gold);
 		}
 
 		void drawList(Canvas& c, const Theme& t, const App& a, int64_t now)
@@ -273,13 +294,7 @@ namespace ba
 				c.pixels(fav ? art::starOn : art::starOff, 592, m, fav && !(cur && t.brightPick) ? t.Yellow : t.rowNote(cur));
 			}
 			c.clip(nullptr);
-			if ((int)rows.size() > lay::Rows)
-			{
-				int total = (int)rows.size() * lay::RowH, h = std::max(16, lay::list.h * lay::list.h / total);
-				int y = lay::ListY + (int)((lay::list.h - h) * a.scroll() / (total - lay::list.h));
-				c.fill({632, lay::ListY, 4, lay::list.h}, t.Dim);
-				c.fill({632, y, 4, h}, t.Gold);
-			}
+			if ((int)rows.size() > lay::Rows) scrollBar(c, t, lay::list, a.scroll(), (int)rows.size() * lay::RowH);
 
 			bool step = a.canStep(), has = p.hasChannel();
 			for (int i = 0; i < 4; i++)
@@ -461,6 +476,73 @@ namespace ba
 			else c.text(tr(S::CreditsNote), 28, 456, Font::Small, t.Gray, Align::Left, 584);
 		}
 
+		void drawSearch(Canvas& c, const Theme& t, const App& a)
+		{
+			const Search& s = a.finder();
+			Rect f = lay::findField, e = lay::findErase;
+			int cy = f.y + f.h / 2, n = (int)s.found().size(), rows = a.modalRows();
+			t.field(c, f, a.pressed() == App::HErase);
+			c.pixels(art::erase, e.x + e.w / 2, cy, s.empty() ? t.Muted : t.Key);
+			if (s.empty()) c.text(tr(S::SearchName), f.x + 18, cy, Font::Body, t.Gray);
+			else
+			{
+				int count = c.text(tr(S::SearchFound, n), e.x - 8, cy, Font::Small, t.Gray, Align::Right), room = e.x - 8 - count - f.x - 34;
+				std::string q = s.text();		// 길면 방금 친 쪽을 보여 준다
+				for (size_t i = 0; c.width(q, Font::Body) > room && i < s.text().size();) { nextCodepoint(s.text(), i); q = "…" + s.text().substr(i); }
+				int w = c.text(q, f.x + 14, cy, Font::Body, t.Cream);
+				c.fill({f.x + 17 + w, cy - 12, 2, 24}, t.Key);
+			}
+
+			int mid = lay::FindY + rows * lay::ModalRowH / 2;
+			if (s.empty())
+			{
+				S hints[3] = {S::SearchHint, S::None, S::None};
+				int k = 1;
+				if (s.korean()) hints[k++] = S::SearchKorean;
+				if (s.chinese()) hints[k++] = S::SearchChinese;
+				for (int i = 0; i < k; i++) c.text(tr(hints[i]), 320, mid + i * 36 - (k - 1) * 18, Font::Small, i ? t.Key : t.Cream, Align::Center);
+			}
+			else if (!n) c.text(tr(S::SearchNone), 320, mid, Font::Body, t.Cream, Align::Center);
+			bool onKeys = a.letter() >= 0;
+			for (int i = 0; i < rows && a.modalTop() + i < n; i++)
+			{
+				int k = a.modalTop() + i;
+				const Channel& ch = a.channels()[s.found()[k]];
+				Rect r = lay::findRow(i);
+				bool on = !onKeys && k == a.modalCursor(), playing = a.isCurrent(ch) && a.playback().state() == PlayState::Playing;
+				bool line = !on && i + 1 < rows && k + 1 < n && (onKeys || k + 1 != a.modalCursor());
+				t.row(c, {{r.x, r.y + 2, r.w, 44}, {r.x + 4, r.y + 47, r.w - 8, line ? 2 : 0}, k, false, on, playing, a.pressed() == App::HModal + k});
+				int y = r.y + r.h / 2;
+				c.text(ch.label(), r.x + t.rowX, y, Font::Body, t.rowText(on, playing), Align::Left, 380);
+				int x = r.x + r.w - 14;
+				if (playing) { c.pixels(art::play, x - 7, y, t.rowText(on, true)); x -= 26; }
+				c.text(std::string(kindName(ch.kind)) + " · " + ch.groupLabel(), x, y, Font::Small, t.rowNote(on), Align::Right, x - r.x - t.rowX - 396);
+			}
+			if (n > rows) scrollBar(c, t, {0, lay::FindY, 0, rows * lay::ModalRowH}, (float)a.modalTop() * lay::ModalRowH, n * lay::ModalRowH);
+
+			// 더 쳐도 찾을 것이 없는 글자는 흐리게
+			for (int i = 0; i < (int)s.keys().size(); i++)
+			{
+				char32_t k = s.keys()[i];
+				Rect r = lay::findKey(rows, i);
+				r = {r.x + 2, r.y + 2, r.w - 4, r.h - 4};
+				bool on = i == a.letter(), down = a.pressed() == App::HLetter + i, dead = !s.leads(k);
+				if (on) t.cursor(c, r);
+				else t.button(c, r, Face::Foot, down);
+				c.text(utf8(k), r.x + r.w / 2, r.y + r.h / 2 - (on ? 0 : t.lift), Font::Body, on ? t.rowText(true, false) : t.ink(Face::Foot, down, dead), Align::Center);
+			}
+			if (!a.toast().empty()) { toastLine(c, t, a, {16, 447, 608, 31}); return; }
+			int x = 16;
+			for (int i = 0; i < 2; i++)
+			{
+				keyBadge(c, t, i ? "X" : "A", x, 463);
+				x += 33;
+				x += c.text(tr(i ? S::Delete : onKeys ? S::SearchType : S::Play), x, 463, Font::Small, t.Cream) + 20;
+			}
+			int w = c.text(tr(onKeys ? S::SearchResults : S::SearchKeys), 624, 463, Font::Small, t.Cream, Align::Right);
+			c.text("START", 624 - w - 8, 463, Font::Small, t.Key, Align::Right);
+		}
+
 		void drawModal(Canvas& c, const Theme& t, const App& a)
 		{
 			Modal m = a.modal();
@@ -482,14 +564,19 @@ namespace ba
 				}
 				return;
 			}
-			static const S titles[] = {S::None, S::Menu, S::TitleGroups, S::TitleDetail, S::TitleSettings, S::TitleReport, S::None, S::TitlePhone, S::None, S::TitleCredits};
+			static const S titles[] = {S::None, S::Menu, S::TitleGroups, S::TitleDetail, S::TitleSettings, S::TitleReport, S::None, S::TitlePhone, S::None, S::TitleCredits, S::None};
 			c.fill({0, 0, 640, 480}, t.Bg);
 			t.modalHead(c);
-			int tw = c.text(tr(titles[(int)m]), 28, 37, Font::Title, t.Cream);
-			t.emblem(c, 28 + tw + 24, 27);
+			if (m == Modal::Search) drawSearch(c, t, a);
+			else
+			{
+				int tw = c.text(tr(titles[(int)m]), 28, 37, Font::Title, t.Cream);
+				t.emblem(c, 28 + tw + 24, 27);
+			}
 			Rect x = lay::modalClose();
 			t.button(c, x, Face::Normal, a.pressed() == App::HModalClose);
 			keyed(c, "B", std::string(" ") + tr(S::Close), x.x + x.w / 2, x.y + x.h / 2 - t.lift, Font::Small, t.Key, t.Cream);
+			if (m == Modal::Search) return;
 
 			if (m == Modal::Detail)
 			{
@@ -507,7 +594,9 @@ namespace ba
 					c.text(r[1], 160, y, Font::Body, t.Cream, Align::Left, 452);
 					y += 40;
 				}
-				if (!a.isAdded(*d)) return;
+				bool added = a.isAdded(*d);
+				if (!a.toast().empty()) toastLine(c, t, a, {24, added ? 384 : 440, 592, 34});
+				if (!added) return;
 				Rect r = lay::deleteRow;
 				t.button(c, r, Face::Normal, a.pressed() == App::HDelete);
 				int w = 38 + c.width(tr(S::DeleteThis), Font::Body), x0 = r.x + (r.w - w) / 2, cy = r.y + r.h / 2 - t.lift;
@@ -544,7 +633,8 @@ namespace ba
 					if (chosen) c.pixels(art::check, right - 22, cy, t.rowText(on, true));
 					c.text(std::to_string(groups[k].count), right - 42, cy, Font::Small, t.rowNote(on), Align::Right);
 				}
-				if (m == Modal::Settings)
+				if (m == Modal::Settings && value.empty()) c.pixels(art::play, right - 20, cy, t.rowValue(on));	// 다른 창을 여는 줄
+				else if (m == Modal::Settings)
 				{
 					int w = c.text(value, right - 42, cy, Font::Body, t.rowValue(on), Align::Right);
 					c.pixels(art::play, right - 20, cy, t.rowValue(on));
@@ -556,7 +646,11 @@ namespace ba
 			std::string note;
 			if (!a.toast().empty()) { toastLine(c, t, a, {24, 440, 592, 34}); return; }
 			if (m == Modal::Report) note = tr(S::ReportNote, (int)a.issues().size());
-			else if (m == Modal::Settings) note = tr(a.modalCursor() == App::SoundsRow ? S::SoundsNote : S::SetNote);
+			else if (m == Modal::Settings)
+			{
+				int k = a.modalCursor(), left = a.sleepLeft();
+				note = k == App::SleepRow ? left ? tr(S::SleepNoteOn, left) : tr(S::SleepNote) : k == App::CreditsRow ? "" : tr(k == App::SoundsRow ? S::SoundsNote : S::SetNote);
+			}
 			else if (m == Modal::Menu && !a.writable()) note = tr(S::NotWritable);
 			if (!note.empty()) c.text(note, 28, 456, Font::Small, t.Gray, Align::Left, 584);
 		}

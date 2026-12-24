@@ -17,7 +17,7 @@ endif()
 find_package(Threads REQUIRED)
 find_program(PYTHON3 python3 REQUIRED)
 
-add_library(core STATIC src/core/app.cpp src/core/http.cpp src/core/json.cpp src/core/m3u.cpp src/core/phone.cpp src/core/playback.cpp src/core/state.cpp src/core/stream.cpp src/core/strings.cpp)
+add_library(core STATIC src/core/app.cpp src/core/http.cpp src/core/json.cpp src/core/m3u.cpp src/core/phone.cpp src/core/playback.cpp src/core/search.cpp src/core/state.cpp src/core/stream.cpp src/core/strings.cpp)
 target_include_directories(core PUBLIC src)
 
 enable_testing()

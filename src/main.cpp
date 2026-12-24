@@ -209,8 +209,8 @@ int main(int argc, char** argv)
 				{
 					auto& v = app.volumeCard();
 					std::string card = v.percent < 0 ? "-" : (v.device ? "device:" : "app:") + std::to_string(v.percent);
-					printf("state %s ch=%s title=\"%s\" err=%s screen=%s cursor=%d tab=%d modal=%d fav=%d vol=%d menu=%d card=%s lang=%s theme=%s phone=%s frames=%lld slow=%lld top=%lld bottom=%lld\n", stateName(app.playback().state()), app.playback().channel().id.c_str(),
-						app.playback().title().c_str(), errKey(app.playback().error()), app.screen() == Screen::List ? "list" : "player", app.cursor(), (int)app.tab(), (int)app.modal(), (int)app.state().favorites.size(), app.state().volume, app.state().menuSounds, card.c_str(), langKey(app.state().lang), themeKey(app.state().theme), app.phone().c_str(), (long long)frames, (long long)slow, (long long)drewTop, (long long)drewBottom);
+					printf("state %s ch=%s title=\"%s\" err=%s screen=%s cursor=%d tab=%d modal=%d fav=%d vol=%d menu=%d card=%s lang=%s theme=%s find=\"%s\" found=%d letter=%d sleep=%d off=%d phone=%s frames=%lld slow=%lld top=%lld bottom=%lld\n", stateName(app.playback().state()), app.playback().channel().id.c_str(),
+						app.playback().title().c_str(), errKey(app.playback().error()), app.screen() == Screen::List ? "list" : "player", app.cursor(), (int)app.tab(), (int)app.modal(), (int)app.state().favorites.size(), app.state().volume, app.state().menuSounds, card.c_str(), langKey(app.state().lang), themeKey(app.state().theme), app.finder().text().c_str(), (int)app.finder().found().size(), app.letter(), app.sleepLeft(), (int)app.panelsOff(), app.phone().c_str(), (long long)frames, (long long)slow, (long long)drewTop, (long long)drewBottom);
 				}
 				else if (pushButton(s, true)) pushButton(s, false);
 				else { printf("unknown step: %s\n", s.c_str()); rc = 2; break; }
@@ -242,6 +242,7 @@ int main(int argc, char** argv)
 			}
 			else if (phoneState) { phone.close(); phoneState = nullptr; phoneLog("closed"); }
 			app.tick(now);
+			if (app.panelsOff() != PanelsOff::None) held = Btn::None;	// 누르고 있던 방향키가 방금 꺼진 화면을 다시 켜지 않게
 			const Playback& pb = app.playback();
 			if (pb.state() != lastState)
 			{

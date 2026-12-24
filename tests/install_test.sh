@@ -40,7 +40,7 @@ run "wait:2500,state"
 cp "$A/log.txt" "$W/log.before"
 ok "덮어쓴 뒤에도 즐겨찾기가 남고 자동으로 재생하지 않음" 'grep -q "^state stopped ch=radio:fm.* fav=1 " "$A/log.txt" && [ "$(grep -c GET "$W/server/requests.log")" = "$n" ]'
 ok "사용자의 채널 파일을 바꾸지 않음" 'cmp -s "$A/radio.m3u" "$W/radio.before"'
-run "wait:500,Start,Down,Down,Down,A,A,state,wait:300"
+run "wait:500,Start,Down,Down,Down,Down,A,A,state,wait:300"
 run "wait:500,state"
 ok "처음에는 영어, 설정에서 바꾼 언어(중국어)는 다시 켜도 유지" 'grep -q "lang=zh" "$A/log.txt" && grep -q "\"language\": \"zh\"" "$A/state.json" && grep -q "lang=en" "$W/log.before"'
 ok "이전 기록을 남김" '[ -f "$A/log-old.txt" ]'
@@ -51,7 +51,7 @@ ok "메뉴에서 끝낼 때(TERM) ${MS}ms 안에 저장하고 종료" '[ $MS -lt
 ok "기록에 방송 주소가 없음" '! grep -rq "http" "$A/log.txt" "$A/log-old.txt" "$A/state.json"'
 
 # 휴대폰 대신 curl로 채널 추가 화면에 접속한다
-SCRIPT="wait:500,Start,Down,A,wait:500,state,wait:8000,B,wait:300,state" HOME=$C SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy bash "$C/roms/ports/Banana Air.sh" & L=$!
+SCRIPT="wait:500,Start,Down,Down,A,wait:500,state,wait:8000,B,wait:300,state" HOME=$C SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy bash "$C/roms/ports/Banana Air.sh" & L=$!
 for i in $(seq 100); do U=$(grep -o 'phone=http[^ ]*' "$A/log.txt" 2>/dev/null | cut -d= -f2-); [ -n "$U" ] && break; sleep 0.2; done
 R=$(curl -s -m 10 -o /dev/null -w '%{http_code}' --form-string kind=radio --form-string url=http://localhost:8690/c/i/new.mp3 --form-string name=새방송 "$U/add"; curl -s -m 10 "$U" | grep -c 새방송; curl -s -m 10 -o /dev/null -w '%{http_code}' "${U%?}")
 wait $L

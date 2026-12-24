@@ -63,7 +63,7 @@ def touch_only(size, k):
          "tap:78:316,state,"                                           # 목록
          "tap:385:28,state,tap:515:28,state,"                          # 즐겨찾기 탭, 최근 탭
          "tap:125:28,tap:540:84,state,tap:200:156,state,"               # TV 탭, 그룹 창, 두 번째 그룹
-         "tap:548:422,state,tap:200:204,state,tap:568:36,state,"        # 메뉴, 목록 다시 읽기, 닫기
+         "tap:548:422,state,tap:200:252,state,tap:568:36,state,"        # 메뉴, 목록 다시 읽기, 닫기
          "tap:548:422,tap:200:396,state,tap:434:292")                   # 메뉴의 종료, 종료 확인
     st, out, code = run(size, s + ",wait:3000,state")
     v = [(x["st"], x["ch"], x["screen"], x["tab"], x["modal"]) for x in st]
@@ -72,13 +72,13 @@ def touch_only(size, k):
     assert v[3][1] == "radio:jazz" and v[4][1] == "radio:bfm" and st[5]["fav"] == "1", out
     assert v[6][0] == "stopped" and v[7][0] == "playing" and v[8][2] == "list" and v[9][3] == "2" and v[10][3] == "3", out
     assert v[11][4] == "2" and v[12][4] == "0", "그룹 창\n" + out
-    assert v[13][4] == "1" and v[15][4] == "0", "메뉴\n" + out
+    assert v[13][4] == "1" and v[14][4] == "5" and v[15][4] == "0", "메뉴\n" + out
     assert v[16][4] == "6" and len(st) == 17 and code == 0, "터치로 종료\n" + out
 
 
 def buttons_only(size, k):
     s = ("A,wait:900,state,Right,Right,Left,state,R,wait:900,state,L,wait:900,X,state,Select,state,hold:Down:3000,state,Left,state,"
-         "L,state,R,Y,Down,A,state,Start,Down,Down,Down,A,state,B,state,B,state,A,state,B,Right,A,wait:3000,state")
+         "L,state,R,Y,Down,A,state,Start,Down,Down,Down,Down,A,state,B,state,B,state,A,state,B,Right,A,wait:3000,state")
     st, out, code = run(size, s)
     assert st[0]["ch"] == "tv:sea" and st[1]["vol"] == "65" and st[2]["ch"] == "tv:travel" and st[3]["fav"] == "1", out
     assert st[4]["screen"] == "list" and int(st[5]["cursor"]) == 7 and int(st[6]["cursor"]) == 1, "길게 누르기와 쪽 넘기기\n" + out
@@ -101,10 +101,10 @@ def empty(size, k):
 
 def language(size, k):
     """기본은 영어. 재생 중에 버튼으로, 채널이 없을 때 터치로 바꾼다"""
-    st, out, _ = run(size, "A,wait:900,state,Start,Down,Down,Down,A,A,state,Right,state,Right,state,Left,state,B,Select,state")
+    st, out, _ = run(size, "A,wait:900,state,Start,Down,Down,Down,Down,A,A,state,Right,state,Right,state,Left,state,B,Select,state")
     assert [x["lang"] for x in st] == ["en", "zh", "ko", "en", "ko", "ko"], out
     assert all(x["st"] == "playing" and x["ch"] == "tv:sea" for x in st), "언어를 바꿔도 방송은 그대로\n" + out
-    st, out, _ = run(size, "state,tap:460:419,state,tap:200:252,state,tap:200:108,state,tap:568:36,state", lists=False)
+    st, out, _ = run(size, "state,tap:460:419,state,tap:200:300,state,tap:200:108,state,tap:568:36,state", lists=False)
     assert [x["modal"] for x in st] == ["0", "1", "4", "4", "0"] and [x["lang"] for x in st] == ["en", "en", "en", "zh", "zh"], out
 
 
@@ -122,7 +122,7 @@ def theme(size, k):
             out.append(b[at:at + (w * 3 + 3) // 4 * 4 * (h - skip)])     # BMP는 아래 줄부터 있다
         return out
     try:
-        settings = "wait:4200,Start,Down,Down,Down,A,Down,Down,Down,"
+        settings = "wait:4200,Start,Down,Down,Down,Down,A,Down,Down,Down,"
         # shot은 두 화면을 억지로 다시 그리므로, 스스로 다시 그리는지는 그림을 찍지 않고 센다
         st, out, _ = run(size, settings + "wait:300,state,Right,wait:300,state")
         assert all(int(st[1][n]) > int(st[0][n]) for n in ("top", "bottom")), "바꿔도 다시 그리지 않음\n" + out
@@ -134,6 +134,38 @@ def theme(size, k):
         st, out, _ = run(size, "state," + settings + "shot:again", home=d)
         assert st[0]["theme"] == "wave", "다시 켜면 테마가 돌아옴\n" + out
         assert shot("again") == live["wave"], "바로 바꾼 화면과 다시 켠 화면이 다름\n" + out
+    finally:
+        shutil.rmtree(d)
+
+
+def search(size, k):
+    """방송을 켜 둔 채 버튼으로, 또 터치로 찾아서 재생한다"""
+    def key(i):     # 자판의 i번째 글자. 숫자 다음이 ㄱ이다
+        return f"tap:{50 + i % 10 * 60}:{244 + i // 10 * 44},"
+    st, out, _ = run(size, "A,wait:900,Select,Start,A,state,Right,Right,Right,Right,Right,Right,A,state,Start,state,Start,X,state,"
+                     + key(16) + key(22) + "state,tap:200:100,wait:900,state,Select,Start,A,"
+                     + key(15) + key(11) + "tap:478:37,state," + key(11) + "Start,A,wait:900,state")
+    assert [x["modal"] for x in st] == ["10"] * 5 + ["0", "10", "0"], out
+    assert [x["find"] for x in st] == ['""', '"ㅅ"', '"ㅅ"', '""', '"ㅅㅍ"', '""', '"ㅂ"', '""'], out
+    assert [x["letter"] for x in st[:4]] == ["10", "16", "-1", "16"] and int(st[1]["found"]) > 1 and st[4]["found"] == "1", out
+    assert all(x["ch"] == "tv:sea" and x["st"] == "playing" for x in st[:5]), "찾는 동안 방송이 바뀜\n" + out
+    assert st[5]["ch"] == "tv:sports" and st[5]["screen"] == "player" and st[7]["ch"] == "radio:bfm" and st[7]["tab"] == "1", out
+
+
+def sleep_timer(size, k):
+    """설정에서 켜고 끄기. 위 화면의 머리글에도 남은 시간이 나온다"""
+    d = tempfile.mkdtemp(prefix="banana-air-input-")
+
+    def head(name):     # 머리글에서 시계 왼쪽의 남은 시간 자리. BMP는 아래 줄부터 있다
+        b = open(os.path.join(d, name + "-top.bmp"), "rb").read()
+        at, w, h = (int.from_bytes(b[i:i + 4], "little") for i in (10, 18, 22))
+        return [b[at + (h - 1 - y) * ((w * 3 + 3) // 4 * 4) + int(400 * k) * 3:][:int(140 * k) * 3] for y in range(int(4 * k), int(44 * k))]
+    try:
+        st, out, _ = run(size, "wait:4200,Start,Down,Down,Down,Down,A,Down,Down,Down,Down,Down,state,shot:off,Right,Right,state,shot:half,Left,state,shot:quarter,"
+                         "tap:200:348,state,Left,Left,state,shot:again", home=d)
+        assert [x["sleep"] for x in st] == ["0", "30", "15", "30", "0"] and all(x["modal"] == "4" for x in st), out
+        off, half, quarter, again = map(head, ("off", "half", "quarter", "again"))
+        assert off == again and off != half != quarter != off, "머리글의 남은 시간\n" + out
     finally:
         shutil.rmtree(d)
 
@@ -174,7 +206,7 @@ def volume_keys(size, k):
         shutil.rmtree(d)
 
 
-tests = [f for f in (rows_corners, star_and_scroll, touch_only, buttons_only, screen_off, empty, language, theme, volume_keys)]
+tests = [f for f in (rows_corners, star_and_scroll, touch_only, buttons_only, screen_off, empty, language, theme, search, sleep_timer, volume_keys)]
 bad = 0
 with concurrent.futures.ThreadPoolExecutor(6) as pool:
     jobs = [(f, size, k, pool.submit(f, size, k)) for f in tests for size, k in SIZES]

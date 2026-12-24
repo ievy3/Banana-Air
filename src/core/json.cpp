@@ -62,14 +62,6 @@ namespace ba
 			void ws() { while (i < t.size() && (t[i] == ' ' || t[i] == '\n' || t[i] == '\r' || t[i] == '\t')) i++; }
 			bool lit(const char* w) { std::string s = w; if (t.compare(i, s.size(), s)) return false; i += s.size(); return true; }
 
-			static void utf8(std::string& s, uint32_t c)
-			{
-				if (c < 0x80) s += (char)c;
-				else if (c < 0x800) { s += (char)(0xC0 | c >> 6); s += (char)(0x80 | (c & 63)); }
-				else if (c < 0x10000) { s += (char)(0xE0 | c >> 12); s += (char)(0x80 | (c >> 6 & 63)); s += (char)(0x80 | (c & 63)); }
-				else { s += (char)(0xF0 | c >> 18); s += (char)(0x80 | (c >> 12 & 63)); s += (char)(0x80 | (c >> 6 & 63)); s += (char)(0x80 | (c & 63)); }
-			}
-
 			bool hex4(uint32_t& v)
 			{
 				if (i + 4 > t.size()) return false;
@@ -106,7 +98,7 @@ namespace ba
 							if (!lit("\\u") || !hex4(lo) || lo < 0xDC00 || lo > 0xDFFF) return false;
 							u = 0x10000 + ((u - 0xD800) << 10) + (lo - 0xDC00);
 						}
-						utf8(s, u);
+						s += utf8(u);
 						break;
 					case '"': case '\\': case '/': s += c; break;
 					default: return false;

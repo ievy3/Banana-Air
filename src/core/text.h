@@ -36,6 +36,14 @@ namespace ba
 		return true;
 	}
 
+	inline std::string utf8(uint32_t c)
+	{
+		if (c < 0x80) return {(char)c};
+		if (c < 0x800) return {(char)(0xC0 | c >> 6), (char)(0x80 | (c & 63))};
+		if (c < 0x10000) return {(char)(0xE0 | c >> 12), (char)(0x80 | (c >> 6 & 63)), (char)(0x80 | (c & 63))};
+		return {(char)(0xF0 | c >> 18), (char)(0x80 | (c >> 12 & 63)), (char)(0x80 | (c >> 6 & 63)), (char)(0x80 | (c & 63))};
+	}
+
 	inline std::string trim(const std::string& s)
 	{
 		size_t a = 0, b = s.size();

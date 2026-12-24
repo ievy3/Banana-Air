@@ -38,6 +38,11 @@ namespace ba
 		inline Rect modalRow(int i) { return {24, ModalY + i * ModalRowH, 592, ModalRowH}; }
 		inline Rect creditRow(int i) { return {24, 142 + i * 48, 592, 48}; }	// 크레딧은 한 행이 두 줄이다
 		inline Rect modalClose() { return {516, 14, 104, 46}; }
+		// 채널 검색: 제목 자리에 친 글자, 그 아래에 결과와 자판. 한글 첫소리가 있으면 자판이 한 줄 늘고 결과가 한 줄 준다
+		constexpr Rect findField{24, 14, 480, 46}, findErase{452, 14, 52, 46};
+		constexpr int FindY = 76;
+		inline Rect findRow(int i) { return {16, FindY + i * ModalRowH, 608, ModalRowH}; }
+		inline Rect findKey(int rows, int i) { return {20 + i % 10 * 60, FindY + rows * ModalRowH + 2 + i / 10 * 44, 60, 44}; }	// 결과가 rows행일 때
 		constexpr Rect deleteRow{24, 424, 592, 44};		// 상세 정보에서 휴대폰으로 넣은 채널 지우기
 		constexpr Rect qr{24, 82, 296, 296}, qrText{344, 82, 272, 296};
 		inline Rect confirm(int i) { return {100 + i * 228, 262, 212, 60}; }	// 취소, 종료

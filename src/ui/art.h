@@ -22,6 +22,8 @@ namespace ba
 		inline const char* const focus[] = {"##...", ".##..", "..##.", "...##", "..##.", ".##..", "##...", nullptr};
 		inline const char* const spark[] = {"..#..", "..#..", "#####", "..#..", "..#..", nullptr};
 		inline const char* const check[] = {"........#", ".......##", "##....##.", ".##..##..", "..####...", "...##....", nullptr};
+		inline const char* const erase[] = {"....#########", "...##.###.###", "..####.#.####", ".######.#####", "..####.#.####", "...##.###.###", "....#########", nullptr};
+		inline const char* const moon[] = {"...###...", "..###....", ".###.....", ".###.....", ".###....#", ".####..##", "..######.", "...####..", nullptr};
 		inline const char* const dot[] = {".###.", "#####", "#####", "#####", ".###.", nullptr};
 		// Wi-Fi: 바깥 호부터 세 단계
 		inline const char* const wifi3[] = {"...#######...", ".##.......##.", "#...........#", nullptr};

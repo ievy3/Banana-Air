@@ -82,6 +82,18 @@ STR(Kind, Small, 124, "Type", "类型", "종류")
 STR(ListFile, Small, 124, "File", "频道文件", "목록 파일")
 STR(LineNo, Small, 100, "line {0}", "行 {0}", "{0}행")
 
+// 채널 검색
+STR(TitleSearch, Body, 440, "Search channels", "搜索频道", "채널 검색")
+STR(SearchName, Body, 300, "Channel name", "频道名称", "채널 이름")
+STR(SearchHint, Small, 584, "Any part of the name works. Skip spaces and symbols.", "输入名称中的任意一段即可，不用输入空格和符号", "이름의 일부만 쳐도 됩니다. 빈칸과 기호는 빼고 칩니다")
+STR(SearchKorean, Small, 584, "Korean names: use first consonants, 바나나 → ㅂㄴㄴ", "韩文名称：输入每个字的首辅音，바나나 → ㅂㄴㄴ", "한글은 첫소리만 칩니다. 바나나 → ㅂㄴㄴ")
+STR(SearchChinese, Small, 584, "Chinese names: use pinyin initials, 新闻 → XW", "中文名称：输入拼音首字母，新闻 → XW", "중국어는 병음의 첫 글자를 칩니다. 新闻 → XW")
+STR(SearchNone, Body, 584, "No matching channels", "没有匹配的频道", "맞는 채널이 없습니다")
+STR(SearchFound, Small, 100, "{0} found", "{0} 个", "{0}개")
+STR(SearchType, Small, 80, "Type", "输入", "입력")
+STR(SearchResults, Small, 100, "Results", "结果", "결과")
+STR(SearchKeys, Small, 100, "Keyboard", "键盘", "자판")
+
 // 설정
 STR(SetStartTab, Body, 300, "Startup tab", "启动时显示", "시작 탭")
 STR(LastTab, Body, 180, "Last used", "与上次相同", "마지막 탭")
@@ -93,9 +105,13 @@ STR(ThemeNight, Body, 240, "Night Voyage", "深夜航线", "심야 항로")
 STR(ThemeDial, Body, 240, "Coffeehouse Dial", "咖啡馆电波", "다방 주파수")
 STR(ThemeWave, Body, 240, "Wave Club", "海浪俱乐部", "파도 클럽")
 STR(SetSounds, Body, 300, "Menu sounds", "菜单音效", "메뉴 소리")
+STR(SetSleep, Body, 300, "Sleep timer", "睡眠定时", "취침 타이머")
+STR(Minutes, Body, 120, "{0} min", "{0} 分钟", "{0}분")
 STR(SetLanguage, Body, 300, "Language", "语言 (Language)", "언어 (Language)")
 STR(SetNote, Small, 584, "Use ← → or A to change a setting", "按 ← → 或 A 更改", "← → 또는 A로 바꿉니다")
 STR(SoundsNote, Small, 584, "Silent while a channel is on", "播放频道时不会发出音效", "방송을 켜 둔 동안에는 나지 않습니다")
+STR(SleepNote, Small, 584, "Stops the channel and turns both screens off", "到时停止播放并关闭两个屏幕", "시간이 되면 방송을 멈추고 두 화면을 끕니다")
+STR(SleepNoteOn, Small, 584, "Stops and turns both screens off in {0} min", "{0} 分钟后停止播放并关闭两个屏幕", "{0}분 뒤에 방송을 멈추고 두 화면을 끕니다")
 STR(ReportNote, Small, 584, "Problems: {0} · Other channels aren't affected", "{0} 个问题 · 其余频道可正常使用", "{0}건 · 나머지 채널은 그대로 쓸 수 있습니다")
 
 // 휴대폰으로 채널 추가
@@ -160,6 +176,8 @@ STR(FavAdded, Small, 400, "Added to favorites · {0}", "已收藏 · {0}", "즐�
 STR(FavRemoved, Small, 400, "Removed from favorites · {0}", "已取消收藏 · {0}", "즐겨찾기에서 뺐습니다 · {0}")
 STR(NoStep, Small, 540, "No other channel to switch to", "没有其他频道可切换", "옮길 채널이 없습니다")
 STR(NoSelection, Small, 540, "No channel selected", "未选择频道", "선택한 채널이 없습니다")
+STR(SleepSoon, Small, 310, "Sleep timer ends in 1 minute", "睡眠定时将在 1 分钟后结束", "1분 뒤에 취침 타이머가 끝납니다")
+STR(SleepDone, Small, 540, "Turned off by the sleep timer", "睡眠定时已到，已自动关闭", "취침 타이머가 끝나서 껐습니다")
 STR(Cancelled, Small, 540, "Connection canceled", "已取消连接", "연결을 취소했습니다")
 
 // 오류와 할 일

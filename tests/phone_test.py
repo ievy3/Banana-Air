@@ -109,7 +109,7 @@ def raw(at, data, wait=10):
     return out
 
 
-OPEN = "A,wait:900,Select,Start,Down,A,wait:300,state,"
+OPEN = "A,wait:900,Select,Start,Down,Down,A,wait:300,state,"
 
 
 def add_and_play():
@@ -142,7 +142,7 @@ def add_and_play():
 
 def closed_when_hidden():
     """화면을 닫으면 접속을 받지 않고, 다시 열면 번호가 바뀐다"""
-    with Run(OPEN + "wait:900,B,wait:300,state,wait:3000,Start,Down,A,wait:300,state,wait:2000,suspend,wait:300,state,wait:3000") as r:
+    with Run(OPEN + "wait:900,B,wait:300,state,wait:3000,Start,Down,Down,A,wait:300,state,wait:2000,suspend,wait:300,state,wait:3000") as r:
         at = r.url()
         assert r.ports() == {at[1]}
         idle = socket.create_connection(at[:2], timeout=5)

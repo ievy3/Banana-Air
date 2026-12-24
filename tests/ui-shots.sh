@@ -17,14 +17,17 @@ run() {	# 크기 이름 목록 순서
 for theme in ${BA_THEMES:-night dial wave}; do
 for lang in ${BA_LANGS:-en zh ko}; do
 lists=$HERE/lists; [ $lang = ko ] || lists=$lists/$lang
+# 검색에서 처음 칠 글자: ㅅ, C, Y
+case $lang in ko) find=Right,Right,Right,Right,Right,Right;; en) find=Right,Right;; zh) find=Down,Down,Right,Right,Right,Right;; esac
 for size in 640x480 1024x768; do
 	run $size empty "" "shot:01-empty,B,shot:02-exit" &
-	run $size tv "$lists" "wait:4200,shot:03-list,X,Down,A,shot:04-connecting,wait:1400,shot:05-tv-new,wait:3200,shot:06-tv,Select,Down,Down,shot:07-list-playing,Down,Down,Down,Start,A,shot:08-detail,B,shot:30-list-long,A,wait:900,shot:31-player-long" &
-	run $size radio "$lists" "R,X,Down,Down,A,wait:900,shot:09-radio,Left,Left,L,wait:900,shot:10-radio-notitle,Select,Up,L,X,R,R,wait:1900,shot:11-favorites,Y,Down,shot:12-groups,B,Start,Down,Down,Down,A,shot:13-settings,B,Start,shot:14-menu,Down,Down,A,shot:15-report" &
+	run $size tv "$lists" "wait:4200,shot:03-list,X,Down,A,shot:04-connecting,wait:1400,shot:05-tv-new,wait:3200,shot:06-tv,Select,Down,Down,shot:07-list-playing,Down,Down,Down,Start,Down,A,shot:08-detail,B,shot:30-list-long,A,wait:900,shot:31-player-long" &
+	run $size radio "$lists" "R,X,Down,Down,A,wait:900,shot:09-radio,Left,Left,L,wait:900,shot:10-radio-notitle,Select,Up,L,X,R,R,wait:1900,shot:11-favorites,Y,Down,shot:12-groups,B,Start,Down,Down,Down,Down,A,shot:13-settings,B,Start,shot:14-menu,Down,Down,Down,A,shot:15-report" &
 	run $size more "$lists" "wait:4200,Down,Down,Down,Down,Down,Down,shot:32-idle-long,Up,Up,Up,Up,Up,Up,X,A,wait:4200,shot:33-player-favorite,Select,shot:34-cursor-playing,Down,Down,A,wait:900,shot:35-tv43-new" &
-	run $size phone "$lists" "wait:4200,A,wait:900,Select,Start,Down,A,wait:200,shot:27-phone,B,R,Up,Up,Up,Up,Up,Up,Down,Down,Down,Down,Down,Down,Down,Start,A,shot:28-detail-added,X,shot:29-delete,B,B,state" &
+	run $size phone "$lists" "wait:4200,A,wait:900,Select,Start,Down,Down,A,wait:200,shot:27-phone,B,R,Up,Up,Up,Up,Up,Up,Down,Down,Down,Down,Down,Down,Down,Start,Down,A,shot:28-detail-added,X,shot:29-delete,B,B,state" &
+	run $size find "$lists" "wait:4200,A,wait:900,Start,A,wait:100,shot:37-search,$find,A,shot:38-search-typed,Start,Down,shot:39-search-results,Start,A,A,A,A,shot:40-search-none,B,Start,Down,Down,Down,Down,A,Down,Down,Down,Down,Down,Right,Right,shot:41-sleep,state" &
 	run $size fail "$lists" "Down,Down,A,wait:4000,shot:16-tv43,wait:100,Select,Down,Down,A,wait:900,shot:17-waiting,Select,Down,A,wait:900,shot:18-denied,Select,shot:19-list-failed" &
-	run $size tabs "$lists" "wait:4200,R,R,shot:20-no-favorites,R,shot:21-no-recent,L,L,L,Start,A,shot:22-detail-tv,B,Start,Down,Down,Down,Down,Down,A,shot:36-credits,B,Start,Down,Down,Down,Down,Down,Down,A,shot:23-exit,A,Down,Down,Down,Down,Down,A,wait:900,shot:24-refused,B,Select,shot:25-player-failed,Select,Up,Up,A,wait:900,A,shot:26-player-stopped" &
+	run $size tabs "$lists" "wait:4200,R,R,shot:20-no-favorites,R,shot:21-no-recent,L,L,L,Start,Down,A,shot:22-detail-tv,B,Start,Down,Down,Down,Down,A,Down,Down,Down,Down,Down,Down,A,shot:36-credits,B,Start,Down,Down,Down,Down,Down,Down,A,shot:23-exit,A,Down,Down,Down,Down,Down,A,wait:900,shot:24-refused,B,Select,shot:25-player-failed,Select,Up,Up,A,wait:900,A,shot:26-player-stopped" &
 done
 wait	# 언어를 하나씩 돌린다. 한꺼번에 띄우면 늦게 뜬 화면이 다음 상태로 찍힌다
 done

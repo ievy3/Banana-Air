@@ -3,6 +3,7 @@
 #include "cue.h"
 #include "layout.h"
 #include "playback.h"
+#include "search.h"
 #include "state.h"
 #include <functional>
 #include <unordered_map>
@@ -11,7 +12,7 @@ namespace ba
 {
 	enum class Btn { None, A, B, X, Y, L, R, Up, Down, Left, Right, Start, Select };
 	enum class Screen { List, Player };
-	enum class Modal { None, Menu, Groups, Detail, Settings, Report, Exit, Phone, Delete, Credits };
+	enum class Modal { None, Menu, Groups, Detail, Settings, Report, Exit, Phone, Delete, Credits, Search };
 	enum class Touch { Down, Move, Up };
 	enum class PanelsOff { None, Bottom, Both };
 
@@ -34,7 +35,9 @@ namespace ba
 		struct VolumeCard { int percent = -1; bool device = false; };		// -1이면 보이지 않는다
 		void showVolume(bool device, int percent, int64_t now);
 		const VolumeCard& volumeCard() const { return card; }
-		static constexpr int SoundsRow = 4;		// 설정에서 메뉴 소리의 줄
+		static constexpr int SoundsRow = 4, SleepRow = 5, CreditsRow = 6;	// 설정의 줄
+		int sleepLeft() const { return sleepShown; }	// 취침 타이머가 끝날 때까지 남은 분. 0이면 꺼져 있다
+		bool sleepSoon() const { return soonUntil > 0; }	// 끝나기 1분 전의 알림. 아래 화면이 꺼져 있을 수 있어 위 화면에도 보인다
 
 		// ---- 화면이 읽는 값
 		const std::vector<Channel>& channels() const { return all; }
@@ -55,7 +58,11 @@ namespace ba
 		Modal modal() const { return mod; }
 		int modalCursor() const { return modCur; }
 		int modalTop() const { return modTop; }
-		std::vector<std::string> modalItems() const;
+		std::vector<std::string> modalItems() const;	// 검색 결과는 finder()에 있다
+		int modalCount() const { return mod == Modal::Search ? (int)look.found().size() : (int)modalItems().size(); }
+		int modalRows() const { return mod == Modal::Search ? (look.korean() ? 3 : 4) : lay::ModalRows; }	// 한 번에 보이는 행
+		const Search& finder() const { return look; }
+		int letter() const { return keysOn ? keyCur : -1; }		// 검색 자판의 커서. 결과에 있으면 -1
 		const Channel* detail() const { return detailSet ? &detailCh : nullptr; }
 		const std::vector<Issue>& issues() const { return problems; }
 		const State& state() const { return st; }
@@ -95,7 +102,7 @@ namespace ba
 
 		// 터치 판정 값
 		enum Hit { HNone = 0, HTab = 100, HNow = 200, HGroup, HControl = 300, HKey = 400, HFoot = 500, HVolume = 600,
-			HModalClose = 700, HDelete = 710, HModal = 1000, HConfirm = 800, HEmpty = 900, HRow = 100000, HStar = 200000 };
+			HModalClose = 700, HDelete = 710, HErase, HLetter = 720, HModal = 1000, HConfirm = 800, HEmpty = 900, HRow = 100000, HStar = 200000 };
 
 	private:
 		static constexpr int SoundStep = 20;	// 메뉴 소리 음량의 한 칸
@@ -118,6 +125,11 @@ namespace ba
 		void modalButton(Btn b, int64_t now);
 		void modalPick(int i, int64_t now);
 		void changeSetting(int i, int dir, bool wrap, int64_t now);
+		void searchButton(Btn b, int64_t now);
+		void typeLetter(int i);
+		void eraseLetter();
+		void setSleep(int step, int64_t now);
+		void wake(int64_t now);				// 꺼 둔 화면을 켠다
 		void back(int64_t now);
 		void say(const std::string& s, int64_t now, int ms = 2600);
 		void dirty(int64_t now) { rev++; if (!saveAt) saveAt = now + 1000; }
@@ -148,6 +160,12 @@ namespace ba
 		Screen scr = Screen::List;
 		Modal mod = Modal::None;
 		int modCur = 0, modTop = 0;
+		Search look;
+		int keyCur = 0;
+		bool keysOn = true;
+		int sleepStep = 0, sleepShown = 0;
+		int64_t sleepAt = 0, soonUntil = 0;
+		bool slept = false;					// 취침 타이머가 끈 뒤 아직 아무도 켜지 않았다
 		Channel detailCh;
 		bool detailSet = false;
 		VolumeCard card;

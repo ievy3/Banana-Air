@@ -12,7 +12,7 @@ Banana Air plays internet TV and radio on BananaOS handhelds (RG DS and RG DS Pl
 
 ## Installation
 
-1. Unzip `Banana-Air-v0.7.0-rgds.zip` into the top folder of your SD card. You should now see `Banana Air.sh` and a `BananaAir` folder inside `roms/ports`.
+1. Unzip `Banana-Air-v0.8.0-rgds.zip` into the top folder of your SD card. You should now see `Banana Air.sh` and a `BananaAir` folder inside `roms/ports`.
 2. Start **Banana Air** from **Ports** in BananaOS.
 3. On the first screen, press A to add channels from your phone. You can also copy channel files to the card yourself.
 
@@ -86,6 +86,31 @@ https://example.invalid/live/index.m3u8
 - **Screen off** turns off only the bottom screen while TV is playing, and both screens otherwise. Press any button or touch the bottom screen to turn them back on; that press or touch does nothing else.
 - Closing the lid stops playback. Open it again and press A on the Player screen to reconnect to the same channel.
 
+## Finding a channel
+
+Open **START → Search channels**. A keyboard appears on the bottom screen, and matching TV and radio channels appear as you type. Choosing one plays it right away. Whatever is playing keeps playing while you search.
+
+- Any part of the name works. Leave out spaces and symbols: for `CCTV-1`, type `CCTV1`.
+- For Korean names, type the first consonant of each syllable: `바나나` is `ㅂㄴㄴ`. For a doubled consonant, type the single one: `까치` is `ㄱㅊ`.
+- For Chinese names, type the first letter of each syllable in pinyin: `新闻` is `XW`. All common simplified characters work, but only some rare and traditional ones do. A character with several readings is usually found under just one of them.
+- The consonant keys appear only if your lists contain Korean names. Dimmed keys lead to no channel. Letters that are not on the keyboard, such as Japanese kana or Cyrillic, can't be typed.
+
+| Button | On the keyboard | On the results |
+| --- | --- | --- |
+| Arrows | Choose a letter. ↑ from the top row goes to the results | ↑ ↓ one row, ← → one page. ↓ from the last row goes back to the keyboard |
+| A | Type the letter | Play |
+| X | Delete one letter | Delete one letter |
+| START | Go to the results | Go to the keyboard |
+| B | Close | Close |
+
+You can also tap the keys, the results and the delete icon.
+
+## Sleep timer
+
+Open **START → Settings → Sleep timer** and use ← and → to choose 15, 30, 60, 90 or 120 minutes. When the time is up, the channel stops and both screens turn off. The time left is shown in Settings and next to the moon at the top of the top screen, and both screens let you know one minute before. While a 4:3 channel fills the top screen, look in Settings instead. Press any button or touch the bottom screen to turn the screens back on. Quitting the app or closing the lid cancels the timer.
+
+The timer does not switch the device off.
+
 ## When a channel won't play
 
 | Message | What it means |
@@ -111,7 +136,7 @@ To remove your channel files and favorites as well, delete `banana/air` too.
 
 ## Credits
 
-Banana Air is made by [Noctil Patchworks (@ievy3)](https://github.com/ievy3). To see the app version and the libraries and fonts it includes, choose **START → Credits**.
+Banana Air is made by [Noctil Patchworks (@ievy3)](https://github.com/ievy3). To see the app version and the libraries and fonts it includes, choose **START → Settings → Credits**.
 
 ## Development
 
