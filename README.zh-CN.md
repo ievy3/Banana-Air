@@ -109,4 +109,4 @@
 
 Banana Air 由 [Noctil Patchworks (@ievy3)](https://github.com/ievy3) 制作，采用 [MIT 许可证](LICENSE)。只要保留版权声明和许可声明，任何人都可以使用、修改和分发。
 
-应用包含 FFmpeg（LGPL 3.0 或更高版本）、Mbed TLS、二维码生成库，以及 Galmuri、Fusion Pixel 和 Noto Sans CJK KR 字体。它们各自遵循自己的许可证，详见[内含的库和字体](packaging/licenses/NOTICE.txt)。
+应用包含 FFmpeg（LGPL 3.0 或更高版本）、Mbed TLS（Apache 2.0）、二维码生成库（MIT）、Unicode CLDR 的国家/地区名称（Unicode License v3），以及 Galmuri、Fusion Pixel 和 Noto Sans CJK KR 字体（SIL Open Font License 1.1）。它们各自遵循自己的许可证，详见[内含的库和字体](packaging/licenses/NOTICE.txt)。
