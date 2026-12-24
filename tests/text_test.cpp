@@ -168,7 +168,7 @@ int main(int argc, char** argv)
 			}
 			for (int n = 0; n < LangCount; n++) fits("언어 이름", langName((Lang)n), Font::Body, 180);
 			// 목록 아래의 버튼 안내 한 줄: [A]재생 [B]종료 [X]즐겨찾기 [Y]그룹   SELECT 재생 화면
-			int row = 16 + 4 * 52 + c.width("SELECT", Font::Small) + 8 + c.width(tr(S::PlayerScreen), Font::Small) + 16;
+			int row = 16 + 4 * 44 + c.width("SELECT", Font::Small) + 8 + c.width(tr(S::PlayerScreen), Font::Small) + 16;
 			for (S h : {S::Play, S::Exit, S::Favorite, S::Group}) row += c.width(tr(h), Font::Small);
 			checks++;
 			if (row > 640) fail(l, "버튼 안내", std::to_string(row));

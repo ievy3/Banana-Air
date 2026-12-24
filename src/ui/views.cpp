@@ -61,18 +61,15 @@ namespace ba
 			const Playback& p = a.playback();
 			t.bottomBar(c, overlay);
 			c.pixels(art::play, 28, 456, t.Mint);
-			int w = c.text(p.channel().label(), 50, 456, Font::Body, t.Mint, Align::Left, 360);
+			int w = c.text(p.channel().label(), 50, 456, Font::Body, t.Cream, Align::Left, 360);
 			std::string sub = p.title().empty() ? p.channel().groupLabel() : p.title();
-			int x = 50 + w + 16;
-			if (x > 560) return;
-			c.fill({x, 446, 2, 20}, t.Line);
-			c.text(sub, x + 18, 456, Font::Small, t.Cream, Align::Left, 616 - x - 18);
+			int x = 50 + w + 26;
+			c.text(sub, x, 456, Font::Small, t.Gray, Align::Left, 616 - x);
 		}
 
 		void keyBadge(Canvas& c, const Theme& t, const std::string& k, int x, int cy)
 		{
-			c.box({x, cy - 13, 26, 26}, t.badge);
-			c.text(k, x + 13, cy, Font::Small, t.Ink, Align::Center);
+			c.text(k, x + 13, cy, Font::Small, t.Cream, Align::Center);
 		}
 
 		// 단축키와 하는 일을 한 줄로 가운데에 놓는다. 단축키만 색을 달리한다
@@ -128,11 +125,11 @@ namespace ba
 		const Picture* pic = player.picture();
 		if (p.state() == PlayState::Playing && p.channel().kind == Kind::TV && pic)
 		{
-			c.begin(Black);
 			int w = 640, h = (int)std::lround(640 / pic->aspect);
 			if (h > 480) { h = 480; w = (int)std::lround(480 * pic->aspect); }
 			if (std::abs(h - 480) < 6) h = 480;		// 4:3에 가까우면 화면을 채운다
 			Rect r{(640 - w) / 2, (480 - h) / 2, w, h};
+			c.begin(r.y >= 48 ? t.Bg : Black);
 			c.video(*pic, fresh, r);
 			// 위아래 빈 띠에는 시안처럼 머리글과 채널명을 두고, 그림을 가리는 표시는 전환 뒤 3초만 둔다
 			bool letterbox = r.y >= 48, brief = now - a.startedAt() < NameShown;
@@ -169,8 +166,8 @@ namespace ba
 			c.text(p.channel().label(), 320, 404, Font::Title, t.Cream, Align::Center, 420);
 			c.text(song ? p.title() : p.channel().groupLabel(), 320, 444, Font::Body, song ? t.song : t.Gray, Align::Center, 420);
 			float level = a.state().waves ? player.level() : 1;
-			c.bars(24, 440, 5, level, t.song, t.barOff, false);
-			c.bars(552, 440, 5, level, t.song, t.barOff, true);
+			c.bars(24, 440, 5, level, t.Mint, t.barOff, false);
+			c.bars(552, 440, 5, level, t.Mint, t.barOff, true);
 			return;
 		}
 		switch (p.state())
@@ -209,16 +206,16 @@ namespace ba
 			c.text(s, x + 26, cy, Font::Small, t.Cream);
 			return;
 		}
-		c.text(tr(v.device ? S::DeviceVolume : S::Volume), r.x + 16, cy, Font::Small, t.Cream);
+		c.text(tr(v.device ? S::DeviceVolume : S::Volume), r.x + 16, cy, Font::Small, t.Gray);
 		t.volume(c, {r.x + 126, cy - 14, 172, 28}, v.percent);
-		c.text(std::to_string(v.percent) + "%", r.x + r.w - 14, cy, Font::Small, t.Key, Align::Right);
+		c.text(std::to_string(v.percent) + "%", r.x + r.w - 14, cy, Font::Small, t.Cream, Align::Right);
 	}
 
 	namespace
 	{
 		void toastLine(Canvas& c, const Theme& t, const App& a, Rect r)
 		{
-			t.toast(c, r, t.TealHot);
+			t.toast(c, r, t.Surface);
 			c.text(a.toast(), r.x + r.w / 2, r.y + r.h / 2, Font::Small, t.Cream, Align::Center, r.w - 20);
 		}
 
@@ -226,8 +223,7 @@ namespace ba
 		void scrollBar(Canvas& c, const Theme& t, Rect r, float at, int total)
 		{
 			int h = std::max(16, r.h * r.h / total);
-			c.fill({632, r.y, 4, r.h}, t.Dim);
-			c.fill({632, r.y + (int)((r.h - h) * at / (total - r.h)), 4, h}, t.Gold);
+			c.fill({632, r.y + (int)((r.h - h) * at / (total - r.h)), 4, h}, t.Muted);
 		}
 
 		void drawList(Canvas& c, const Theme& t, const App& a, int64_t now)
@@ -245,12 +241,12 @@ namespace ba
 				bool on = (int)a.tab() == i;
 				if (on) t.tab(c, r);
 				else if (a.pressed() == App::HTab + i) c.box({r.x + 6, r.y + 4, r.w - 12, r.h - 8}, t.Dim);
-				c.text(tr(tabName(i)), r.x + r.w / 2, r.y + r.h / 2 - 1, Font::Body, on ? t.tabText : t.Cream, Align::Center);
+				c.text(tr(tabName(i)), r.x + r.w / 2, r.y + r.h / 2 - 1, Font::Body, on ? t.tabText : t.Gray, Align::Center);
 			}
 
 			const Playback& p = a.playback();
 			int cy = lay::nowBar.y + lay::nowBar.h / 2;
-			t.nowPanel(c, {16, 62, 418, 42});
+			t.nowPanel(c, {lay::nowBar.x, lay::nowBar.y, lay::nowBar.w + lay::groupBox.w, lay::nowBar.h - 4});
 			if (p.hasChannel())
 			{
 				bool playing = p.state() == PlayState::Playing, failed = p.state() == PlayState::Failed;
@@ -260,13 +256,15 @@ namespace ba
 				else c.pixels(art::stop, 36, cy, t.Gray);
 				std::string s = playing ? "" : tr(p.active() ? S::Connecting : failed ? S::FailedShort : S::Stopped);
 				int sw = s.empty() ? 0 : c.width(s, Font::Small) + 14;
-				int w = c.text(p.channel().label(), 58, cy, Font::Body, playing ? t.Mint : failed ? t.Orange : t.Gray, Align::Left, 366 - sw);
+				int w = c.text(p.channel().label(), 58, cy, Font::Body, playing ? t.Cream : failed ? t.Orange : t.Gray, Align::Left, 366 - sw);
 				if (sw) c.text(s, 58 + w + 14, cy, Font::Small, t.Gray);
 			}
 			else c.text(tr(S::NothingPlaying), 28, cy, Font::Small, t.Gray);
-			t.field(c, {446, 62, 178, 42}, a.pressed() == App::HGroup);
-			c.pixels(art::down, 606, cy, t.Key);
-			c.text(a.groupName(), 588, cy - 1, Font::Body, t.Cream, Align::Right, 134);
+			constexpr Rect group = lay::groupBox;
+			constexpr int arrow = group.x + group.w - 34;
+			t.field(c, {group.x + 6, group.y + 6, group.w - 22, group.h - 14}, a.pressed() == App::HGroup);
+			c.pixels(art::down, arrow, cy, t.Key);
+			c.text(a.groupName(), arrow - 18, cy, Font::Body, t.Cream, Align::Right, group.w - 66);
 
 			auto& rows = a.rows();
 			if (rows.empty())
@@ -291,18 +289,20 @@ namespace ba
 				c.text(ch.label(), 122, m, Font::Body, t.rowText(cur, on), Align::Left, mixed ? 360 : 430);
 				if (mixed) c.text(kindName(ch.kind), 556, m, Font::Small, t.rowNote(cur), Align::Right);
 				bool fav = a.favorite(ch.id);
-				c.pixels(fav ? art::starOn : art::starOff, 592, m, fav && !(cur && t.brightPick) ? t.Yellow : t.rowNote(cur));
+				c.pixels(fav ? art::starOn : art::starOff, lay::StarX + 28, m, cur ? t.rowNote(true) : fav ? t.Yellow : t.Muted);
 			}
 			c.clip(nullptr);
 			if ((int)rows.size() > lay::Rows) scrollBar(c, t, lay::list, a.scroll(), (int)rows.size() * lay::RowH);
 
+			Rect controls = lay::control(0);
+			c.fill({0, controls.y, lay::W, controls.h}, t.Surface);
 			bool step = a.canStep(), has = p.hasChannel();
 			for (int i = 0; i < 4; i++)
 			{
 				Rect r = lay::control(i);
 				bool down = a.pressed() == App::HControl + i, dead = i == 1 ? !has : i != 3 && !step;
-				Face f = i == 1 && has ? Face::Main : Face::Normal;
-				t.button(c, {r.x + 2, r.y, r.w - 4, r.h}, f, down);
+				Face f = Face::Normal;
+				t.button(c, r, f, down);
 				// 그림과 글을 함께 가운데에 둔다. 다음만 그림이 오른쪽이다
 				int x = r.x + r.w / 2 + (i == 2 ? -12 : 12), y = r.y + r.h / 2 - t.lift;
 				Color col = t.ink(f, down, dead);
@@ -310,20 +310,20 @@ namespace ba
 				c.text(label, x, y, Font::Small, col, Align::Center);
 				int w = c.width(label, Font::Small) / 2;
 				bool isPlay = i == 1 && has && !p.active();
-				if (i == 2) c.pixels(art::play, x + w + 14, y, col);
-				else c.pixels(i == 0 ? art::back : i == 3 ? art::menu : isPlay ? art::play : art::stop, x - w - 15, y, col);
+				if (i == 2) c.pixels(art::play, x + w + 17, y, col);
+				else c.pixels(i == 0 ? art::back : i == 3 ? art::menu : isPlay ? art::play : art::stop, x - w - (i == 3 ? 19 : 17), y, col);
 			}
 			if (!a.toast().empty()) { toastLine(c, t, a, {16, 447, 608, 31}); return; }
 			static const struct { const char* key; S what; } hints[4] = {{"A", S::Play}, {"B", S::Exit}, {"X", S::Favorite}, {"Y", S::Group}};
 			int x = 16;
 			for (auto& h : hints)
 			{
-				keyBadge(c, t, h.key, x, 463);
-				x += 33;
-				x += c.text(tr(h.what), x, 463, Font::Small, t.Cream) + 20;
+				c.text(h.key, x, 463, Font::Small, t.Cream);
+				x += 22;
+				x += c.text(tr(h.what), x, 463, Font::Small, t.Gray) + 22;
 			}
-			int w = c.text(tr(S::PlayerScreen), 624, 463, Font::Small, t.Cream, Align::Right);
-			c.text("SELECT", 624 - w - 8, 463, Font::Small, t.Key, Align::Right);
+			int w = c.text(tr(S::PlayerScreen), 624, 463, Font::Small, t.Gray, Align::Right);
+			c.text("SELECT", 624 - w - 8, 463, Font::Small, t.Cream, Align::Right);
 		}
 
 		void drawPlayer(Canvas& c, const Theme& t, const App& a, int64_t now)
@@ -347,17 +347,18 @@ namespace ba
 			c.text(a.status(), t.titleX + 32, 78, Font::Body, col, Align::Left, std::min(440, room));
 
 			int v = a.state().volume;
-			c.text(tr(S::Volume), 26, 124, Font::Small, t.Cream);
-			c.text(std::to_string(v) + "%", 614, 124, Font::Small, t.Key, Align::Right);
+			c.text(tr(S::Volume), 26, 124, Font::Small, t.Gray);
+			c.text(std::to_string(v) + "%", 614, 124, Font::Small, t.Cream, Align::Right);
 			t.volume(c, lay::volume, v);
 
 			const char* label[10] = {tr(S::Prev), tr(S::VolDown), a.primaryLabel(), tr(S::VolUp), tr(S::Next), tr(S::List), tr(S::Favorite), tr(S::Group), tr(S::Back), tr(S::Menu)};
 			static const char* const key[10] = {"L", nullptr, "A", nullptr, "R", "SELECT", "X", "Y", "B", "START"};
+			Rect first = lay::key(0), last = lay::key(4);
+			c.fill({first.x, first.y, last.x + last.w - first.x, first.h}, t.Surface);
 			for (int i = 0; i < 10; i++)
 			{
 				Rect r = lay::key(i);
-				// 버튼에 꽉 차는 말은 작은 글자로. 640x480의 Channels와 Favorite가 그렇다
-				Font f = c.width(label[i], Font::Body) > r.w - 10 ? Font::Small : Font::Body;
+				Font f = i >= 5 || c.width(label[i], Font::Body) > r.w - 10 ? Font::Small : Font::Body;
 				t.key(c, r, i == 2 ? Face::Main : i < 5 ? Face::Normal : Face::Sub,
 					{label[i], f, key[i], i == 1 ? art::arrowL : art::arrowR, (i == 0 || i == 4) && !a.canStep(), a.pressed() == App::HKey + i});
 			}
@@ -377,7 +378,7 @@ namespace ba
 			{
 				Rect r = lay::foot(i);
 				t.button(c, r, Face::Foot, a.pressed() == App::HFoot + i);
-				c.text(tr(foot[i]), r.x + r.w / 2, r.y + r.h / 2 - t.lift, Font::Small, t.Cream, Align::Center);
+				c.text(tr(foot[i]), r.x + r.w / 2, r.y + r.h / 2 - t.lift, Font::Small, t.Gray, Align::Center);
 			}
 		}
 
@@ -446,7 +447,8 @@ namespace ba
 			int y = lay::qrText.y + 14;
 			for (int i = 0; i < 3; i++)
 			{
-				keyBadge(c, t, std::to_string(i + 1), lay::qrText.x, y);
+				c.box({lay::qrText.x, y - 13, 26, 26}, t.badge);
+				c.text(std::to_string(i + 1), lay::qrText.x + 13, y, Font::Small, t.Ink, Align::Center);
 				Font f = c.pick(tr(steps[i]), Font::Small);
 				for (auto& l : c.wrap(tr(steps[i]), f, lay::qrText.w - 38, 3)) { c.text(l, lay::qrText.x + 38, y, f, t.Cream); y += 26; }
 				y += 20;
@@ -515,7 +517,7 @@ namespace ba
 				t.row(c, {{r.x, r.y + 2, r.w, 44}, {r.x + 4, r.y + 47, r.w - 8, line ? 2 : 0}, k, false, on, playing, a.pressed() == App::HModal + k});
 				int y = r.y + r.h / 2;
 				c.text(ch.label(), r.x + t.rowX, y, Font::Body, t.rowText(on, playing), Align::Left, 380);
-				int x = r.x + r.w - 14;
+				int x = r.x + r.w - t.rowX;
 				if (playing) { c.pixels(art::play, x - 7, y, t.rowText(on, true)); x -= 26; }
 				c.text(std::string(kindName(ch.kind)) + " · " + ch.groupLabel(), x, y, Font::Small, t.rowNote(on), Align::Right, x - r.x - t.rowX - 396);
 			}
@@ -536,12 +538,12 @@ namespace ba
 			int x = 16;
 			for (int i = 0; i < 2; i++)
 			{
-				keyBadge(c, t, i ? "X" : "A", x, 463);
-				x += 33;
-				x += c.text(tr(i ? S::Delete : onKeys ? S::SearchType : S::Play), x, 463, Font::Small, t.Cream) + 20;
+				c.text(i ? "X" : "A", x, 463, Font::Small, t.Cream);
+				x += 22;
+				x += c.text(tr(i ? S::Delete : onKeys ? S::SearchType : S::Play), x, 463, Font::Small, t.Gray) + 22;
 			}
-			int w = c.text(tr(onKeys ? S::SearchResults : S::SearchKeys), 624, 463, Font::Small, t.Cream, Align::Right);
-			c.text("START", 624 - w - 8, 463, Font::Small, t.Key, Align::Right);
+			int w = c.text(tr(onKeys ? S::SearchResults : S::SearchKeys), 624, 463, Font::Small, t.Gray, Align::Right);
+			c.text("START", 624 - w - 8, 463, Font::Small, t.Cream, Align::Right);
 		}
 
 		void drawModal(Canvas& c, const Theme& t, const App& a)
@@ -634,12 +636,12 @@ namespace ba
 					if (chosen) c.pixels(art::check, right - 22, cy, t.rowText(on, true));
 					c.text(std::to_string(groups[k].count), right - 42, cy, Font::Small, t.rowNote(on), Align::Right);
 				}
-				if (m == Modal::Settings && value.empty()) c.pixels(art::play, right - 20, cy, t.rowValue(on));	// 다른 창을 여는 줄
+				if (m == Modal::Settings && value.empty()) c.pixels(art::play, right - 23, cy, on ? t.rowValue(true) : t.Muted);	// 다른 창을 여는 줄
 				else if (m == Modal::Settings)
 				{
-					int w = c.text(value, right - 42, cy, Font::Body, t.rowValue(on), Align::Right);
-					c.pixels(art::play, right - 20, cy, t.rowValue(on));
-					c.pixels(art::back, right - 42 - w - 18, cy, t.rowValue(on));
+					int w = c.text(value, right - 44, cy, Font::Body, t.rowValue(on), Align::Right);
+					c.pixels(art::play, right - 23, cy, on ? t.rowValue(true) : t.Muted);
+					c.pixels(art::back, right - 44 - w - 21, cy, on ? t.rowValue(true) : t.Muted);
 				}
 			}
 			if (a.modalTop() > 0) c.pixels(art::up, 320, 80, t.Key);

@@ -39,6 +39,7 @@ namespace ba
 	class Theme : public Palette
 	{
 	public:
+		bool brightMain = true;
 		bool brightPick = false;	// 커서가 밝은 색이라 그 위의 글자를 어둡게 쓴다
 		Color tabText, tabBg;		// 고른 탭의 글자와 그 뒤의 색
 		Color clock, badge;			// 시계, 버튼 표시의 바탕
@@ -49,36 +50,37 @@ namespace ba
 		int rowX = 20;				// 창의 행에서 글이 시작하는 자리(행의 왼쪽 끝에서)
 		int markShift = 0;			// 커서가 놓인 행에서 ▶를 옮기는 만큼
 
+		void bareDefaults();
 		virtual ~Theme() = default;
 
 		// ---- 위 화면
-		virtual void topBar(Canvas& c, bool overlay) const = 0;		// overlay: 영상 위에 겹쳐 그린다
-		virtual void bottomBar(Canvas& c, bool overlay) const = 0;
-		virtual void backdrop(Canvas& c, int cy, bool failed) const = 0;	// 가운데 아이콘의 둘레 장식
+		virtual void topBar(Canvas& c, bool overlay) const;		// overlay: 영상 위에 겹쳐 그린다
+		virtual void bottomBar(Canvas& c, bool overlay) const;
+		virtual void backdrop(Canvas&, int, bool) const {}	// 가운데 아이콘의 둘레 장식
 
 		// ---- 목록
-		virtual void tabBar(Canvas& c) const = 0;
-		virtual void tab(Canvas& c, Rect t) const = 0;				// 고른 탭
-		virtual void nowPanel(Canvas& c, Rect r) const = 0;
-		virtual void field(Canvas& c, Rect r, bool pressed) const = 0;		// 그룹 칸
-		virtual void row(Canvas& c, const Row& r) const = 0;
-		virtual void number(Canvas& c, int cx, int cy, const std::string& n, const Row& r) const = 0;
+		virtual void tabBar(Canvas&) const {}
+		virtual void tab(Canvas& c, Rect t) const;				// 고른 탭
+		virtual void nowPanel(Canvas& c, Rect r) const;
+		virtual void field(Canvas& c, Rect r, bool pressed) const;		// 그룹 칸
+		virtual void row(Canvas& c, const Row& r) const;
+		virtual void number(Canvas& c, int cx, int cy, const std::string& n, const Row& r) const;
 
 		// ---- 재생 화면
-		virtual void playerHead(Canvas& c, bool failed, bool star) const = 0;	// star: 제목 옆에 별이 있다
-		virtual void volume(Canvas& c, Rect b, int percent) const = 0;
-		virtual void key(Canvas& c, Rect r, Face f, const Cap& k) const = 0;
-		virtual void infoPanel(Canvas& c) const = 0;
+		virtual void playerHead(Canvas&, bool, bool) const {}	// star: 제목 옆에 별이 있다
+		virtual void volume(Canvas& c, Rect b, int percent) const;
+		virtual void key(Canvas& c, Rect r, Face f, const Cap& k) const;
+		virtual void infoPanel(Canvas&) const {}
 		virtual void footMark(Canvas&) const {}
 
 		// ---- 창과 그 밖
-		virtual void button(Canvas& c, Rect r, Face f, bool pressed) const = 0;
+		virtual void button(Canvas& c, Rect r, Face f, bool pressed) const;
 		virtual void cursor(Canvas& c, Rect r) const = 0;			// 커서가 놓인 행이나 버튼
 		virtual void panel(Canvas& c, Rect r) const;
 		virtual void toast(Canvas& c, Rect r, Color fill) const;	// 알림과 음량 표시의 바탕
-		virtual void rule(Canvas& c, Rect r) const = 0;				// 구분선
-		virtual void emblem(Canvas& c, int x, int y) const = 0;		// 제목 옆의 작은 표시
-		virtual void modalHead(Canvas& c) const = 0;
+		virtual void rule(Canvas&, Rect) const {}				// 구분선
+		virtual void emblem(Canvas&, int, int) const {}		// 제목 옆의 작은 표시
+		virtual void modalHead(Canvas&) const {}
 		virtual void modalFoot(Canvas&) const {}
 
 		// 버튼의 바탕과 그 위의 글자색
@@ -86,7 +88,7 @@ namespace ba
 		Color rowText(bool cursor, bool playing) const { return cursor && brightPick ? Ink : playing ? Mint : Cream; }
 		Color rowNote(bool cursor) const { return cursor && brightPick ? Ink : Gray; }
 		Color rowValue(bool cursor) const { return cursor && brightPick ? Ink : Key; }
-		Color ink(Face f, bool pressed, bool dead = false) const { return dead ? Muted : f == Face::Main && !pressed ? Ink : Cream; }
+		Color ink(Face f, bool pressed, bool dead = false) const { return dead ? Muted : f == Face::Main && brightMain && !pressed ? Ink : Cream; }
 	};
 
 	const Theme& theme(ThemeId id);
