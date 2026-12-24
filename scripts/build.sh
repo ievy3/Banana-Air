@@ -11,6 +11,5 @@ if [ "$ARCH" = aarch64 ]; then
 		-DCMAKE_CXX_FLAGS=-mcpu=cortex-a55 -DCMAKE_FIND_ROOT_PATH_MODE_PROGRAM=NEVER)
 fi
 [ -f "$OUT/build.ninja" ] || cmake -S "$ROOT" -B "$OUT" -G Ninja "${ARGS[@]}" > "$OUT.cmake.log" 2>&1 || { cat "$OUT.cmake.log"; exit 1; }
-ninja -C "$OUT" -j"${JOBS:-6}" | grep -vE '^\[[0-9]+/[0-9]+\] (Building|Linking|Generating)' || true
-[ "${PIPESTATUS[0]}" = 0 ]
+ninja -C "$OUT" -j"${JOBS:-6}" | { grep -vE '^\[[0-9]+/[0-9]+\] (Building|Linking|Generating)' || true; }	# ninja가 실패하면 pipefail로 여기서 끝난다
 echo "$OUT"
