@@ -85,12 +85,12 @@ Search, the sleep timer, the phone page and what the error messages mean are exp
 
 ## Tested on
 
-| Handheld | BananaOS | What was checked |
-| --- | --- | --- |
-| RG DS | 0.8.1 | Both screens, buttons, touch, a few real TV and radio streams, a country's radio list, fill screen, screen off, quitting |
-| RG DS Plus | 0.8.1 | Both screens, buttons, touch, a few real TV and radio streams, country lists, fill screen, the five themes, the phone page, menu sounds, quitting |
+| Handheld | BananaOS | Banana Air | What was checked |
+| --- | --- | --- | --- |
+| RG DS | 0.8.1 | up to test version 0.0.18, the same program as 0.1.0 | Both screens, buttons, touch, a few real TV and radio streams, a country's radio list, fill screen, screen off, quitting |
+| RG DS Plus | 0.8.1 | up to test version 0.0.16 | Both screens, buttons, touch, a few real TV and radio streams, country lists, the five themes, the phone page, menu sounds, quitting |
 
-This was done over the network by a script, at volume 0 and for a few minutes at a time. **Still to be checked by a person:** the sound itself, headphones and Bluetooth, the phone page on a real phone, longer playback, battery use, and closing the lid. The full record is in the [test results](docs/TEST-RESULTS.md) (in Korean).
+This was done over the network by a script, at volume 0 and for a few minutes at a time. **The final program has not been started on the RG DS Plus yet**, so fill screen is unchecked there. **Still to be checked by a person:** the sound itself, headphones and Bluetooth, the phone page on a real phone, longer playback, battery use, and closing the lid. The full record is in the [test results](docs/TEST-RESULTS.md) (in Korean).
 
 Something doesn't work? Please [open an issue](https://github.com/ievy3/Banana-Air/issues) with your handheld and BananaOS version. The file `banana/air/log.txt` on the card helps too: it names channels by their ID but contains no stream addresses.
 
