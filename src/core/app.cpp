@@ -1134,6 +1134,14 @@ namespace ba
 		dirty(now);
 	}
 
+	void App::toggleFill(int64_t now)
+	{
+		st.fill = !st.fill;
+		say(tr(st.fill ? S::FillOn : S::FillOff), now, 2500);
+		heard = Cue::Ok;
+		dirty(now);
+	}
+
 	void App::screenOff(int64_t now)
 	{
 		(void)now;
@@ -1344,8 +1352,9 @@ namespace ba
 		else openModal(Modal::Exit, now);
 	}
 
-	void App::button(Btn b, int64_t now)
+	void App::button(Btn b, int64_t now, bool again)
 	{
+		if (again && b == Btn::Up && scr == Screen::Player && mod == Modal::None) return;	// 그림 크기가 깜빡이지 않게
 		bool onAir = pb.active();
 		heard = Cue::None;
 		press(b, now);
@@ -1384,6 +1393,7 @@ namespace ba
 			case Btn::A: toggle(now); break;
 			case Btn::L: step(-1, now); break;
 			case Btn::R: step(1, now); break;
+			case Btn::Up: if (canFill()) toggleFill(now); break;
 			case Btn::Left: setVolume(st.volume - 5, now); break;
 			case Btn::Right: setVolume(st.volume + 5, now); break;
 			case Btn::X: if (pb.hasChannel()) toggleFavorite(pb.channel().id, now); break;
@@ -1439,6 +1449,7 @@ namespace ba
 			if (volumeTouch.has(x, y)) return HVolume;
 			for (int i = 0; i < 10; i++) if (key(i).has(x, y)) return HKey + i;
 			for (int i = 0; i < 3; i++) if (foot(i).has(x, y)) return HFoot + i;
+			if (canFill() && lay::fill.has(x, y)) return HFill;
 			return HNone;
 		}
 		if (all.empty())
@@ -1554,6 +1565,7 @@ namespace ba
 		if (h >= HLetter) { keyCur = h - HLetter; keysOn = true; typeLetter(keyCur); return; }
 		if (h == HErase) { eraseLetter(); return; }
 		if (h == HDelete) { openModal(Modal::Delete, now); return; }
+		if (h == HFill) { press(Btn::Up, now); return; }
 		if (h >= HFoot)
 		{
 			if (h == HFoot) openModal(Modal::Detail, now);

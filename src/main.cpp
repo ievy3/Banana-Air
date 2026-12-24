@@ -178,7 +178,7 @@ int main(int argc, char** argv)
 				if (plat.touch(e, t)) app.touch(t.type, t.x, t.y, now);
 			}
 			if (rc < 0) { rc = 0; break; }
-			if (held != Btn::None && now >= repeatAt) { app.button(held, now); repeatAt = now + 90; }
+			if (held != Btn::None && now >= repeatAt) { app.button(held, now, true); repeatAt = now + 90; }
 			touches.clear();
 			plat.pollTouch(touches);
 			for (auto& t : touches) app.touch(t.type, t.x, t.y, now);
@@ -214,8 +214,8 @@ int main(int argc, char** argv)
 				{
 					auto& v = app.volumeCard();
 					std::string card = v.percent < 0 ? "-" : (v.device ? "device:" : "app:") + std::to_string(v.percent);
-					printf("state %s ch=%s title=\"%s\" err=%s screen=%s cursor=%d tab=%d modal=%d fav=%d vol=%d menu=%d card=%s lang=%s theme=%s find=\"%s\" found=%d letter=%d sleep=%d off=%d phone=%s frames=%lld slow=%lld top=%lld bottom=%lld\n", stateName(app.playback().state()), app.playback().channel().id.c_str(),
-						app.playback().title().c_str(), errKey(app.playback().error()), app.screen() == Screen::List ? "list" : "player", app.cursor(), (int)app.tab(), (int)app.modal(), (int)app.state().favorites.size(), app.state().volume, app.state().menuSounds, card.c_str(), langKey(app.state().lang), themeKey(app.state().theme), app.finder().text().c_str(), (int)app.finder().found().size(), app.letter(), app.sleepLeft(), (int)app.panelsOff(), app.phone().c_str(), (long long)frames, (long long)slow, (long long)drewTop, (long long)drewBottom);
+					printf("state %s ch=%s title=\"%s\" err=%s screen=%s cursor=%d tab=%d modal=%d fav=%d vol=%d menu=%d card=%s lang=%s theme=%s find=\"%s\" found=%d letter=%d sleep=%d off=%d fill=%d phone=%s frames=%lld slow=%lld top=%lld bottom=%lld\n", stateName(app.playback().state()), app.playback().channel().id.c_str(),
+						app.playback().title().c_str(), errKey(app.playback().error()), app.screen() == Screen::List ? "list" : "player", app.cursor(), (int)app.tab(), (int)app.modal(), (int)app.state().favorites.size(), app.state().volume, app.state().menuSounds, card.c_str(), langKey(app.state().lang), themeKey(app.state().theme), app.finder().text().c_str(), (int)app.finder().found().size(), app.letter(), app.sleepLeft(), (int)app.panelsOff(), (int)app.state().fill, app.phone().c_str(), (long long)frames, (long long)slow, (long long)drewTop, (long long)drewBottom);
 				}
 				else if (pushButton(s, true)) pushButton(s, false);
 				else { printf("unknown step: %s\n", s.c_str()); rc = 2; break; }

@@ -2111,6 +2111,51 @@ static void testTheme()
 
 // 조작 한 번에 메뉴 소리가 많아야 하나 나고, 아무것도 바뀌지 않으면 나지 않는다
 // 음량을 바꾸면 위 화면에 1.5초 보인다. 기기의 음량은 보여 주기만 하고 앱의 값은 건드리지 않는다
+static void testFill()
+{
+	Fixture f;
+	auto fill = [&] { return f.app->state().fill; };
+	f.press({Btn::Down, Btn::Up});		// 목록에서는 커서만 움직인다
+	CHECK(!fill());
+	f.press({Btn::A});
+	f.playing();
+	size_t n = f.player.opened.size();
+	f.press({Btn::Up});
+	CHECK(fill() && f.st() == PlayState::Playing && f.player.opened.size() == n && !f.app->toast().empty());
+	f.app->button(Btn::Up, f.now += 400, true);		// 누르고 있으면 되풀이되지 않는다
+	f.app->button(Btn::Up, f.now += 90, true);
+	CHECK(fill());
+	int v = f.app->state().volume;
+	f.app->button(Btn::Right, f.now += 90, true);	// 음량은 되풀이된다
+	EQ(f.app->state().volume, v + 5);
+	f.run(3000);
+	CHECK(f.app->toast().empty());
+	f.launch();
+	CHECK(fill());		// 다시 켜도 남는다
+	f.press({Btn::A});
+	f.playing();
+	f.tapRect(lay::fill);
+	CHECK(!fill());
+	f.tapRect(lay::fill);
+	CHECK(fill());
+	f.press({Btn::R});		// 채널을 바꿔도 그대로
+	f.playing();
+	CHECK(fill());
+	f.tapRect(lay::foot(1));
+	f.press({Btn::Up});		// 꺼진 화면을 켜기만 한다
+	CHECK(fill() && f.app->panelsOff() == PanelsOff::None);
+	f.press({Btn::Select, Btn::R, Btn::A});
+	f.playing();
+	CHECK(f.app->playback().channel().kind == Kind::Radio && !f.app->canFill());
+	f.press({Btn::Up});		// 라디오에는 그림이 없다
+	f.tapRect(lay::fill);
+	CHECK(fill() && f.app->modal() == Modal::None);
+	for (int i = 0; i < 3; i++) CHECK(lay::fill.x + lay::fill.w <= lay::foot(i).x);
+
+	State s;
+	CHECK(State::fromJson("{\"version\":1,\"settings\":{\"volume\":40}}", s) && !s.fill);	// 앞선 버전의 상태 파일
+}
+
 static void testVolumeCard()
 {
 	Fixture f;
@@ -2194,13 +2239,15 @@ static void testMenuSounds()
 	f.playing();
 	press("다음 채널", Btn::R, Cue::None);
 	f.playing();
+	press("방송 중 꽉 채우기", Btn::Up, Cue::None);
 	press("정지", Btn::A, Cue::None);
-	press("멈춘 채 ↑", Btn::Up, Cue::None);
+	press("멈춘 채 ↓", Btn::Down, Cue::None);
+	press("멈춘 채 ↑", Btn::Up, Cue::Ok);
 	press("음량 올리기", Btn::Right, Cue::Move);
 	f.press({Btn::Right, Btn::Right, Btn::Right, Btn::Right, Btn::Right, Btn::Right, Btn::Right});
 	got.clear();
 	press("음량이 100일 때 →", Btn::Right, Cue::None);
-	press("재생 화면에서 ↑", Btn::Up, Cue::None);
+	press("재생 화면에서 ↓", Btn::Down, Cue::None);
 	press("목록으로", Btn::Select, Cue::Back);
 	press("재생 화면으로", Btn::Select, Cue::Ok);
 	press("다시 보기", Btn::A, Cue::Ok);
@@ -2592,6 +2639,7 @@ int main()
 	testMenusAndExit();
 	testLanguage();
 	testTheme();
+	testFill();
 	testVolumeCard();
 	testMenuSounds();
 	testSearchKey();

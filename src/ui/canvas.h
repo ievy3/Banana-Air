@@ -75,7 +75,7 @@ namespace ba
 		void pixels(const char* const* rows, int cx, int cy, Color c, int scale = 1);
 		void image(const std::string& name, Rect r);
 		void icon(int cx, int cy, int size);		// 크기에 맞는 원본을 골라 정수배로
-		void video(const Picture& p, bool fresh, Rect area);
+		void video(const Picture& p, bool fresh, Rect area, bool cover = false);		// cover: 비율을 지키며 area를 채우고 넘치는 쪽을 자른다
 		void bars(int x, int base, int n, float level, Color on, Color off, bool mirror);
 
 	private:

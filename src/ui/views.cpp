@@ -138,10 +138,11 @@ namespace ba
 			int w = 640, h = (int)std::lround(640 / pic->aspect);
 			if (h > 480) { h = 480; w = (int)std::lround(480 * pic->aspect); }
 			if (std::abs(h - 480) < 6) h = 480;		// 4:3에 가까우면 화면을 채운다
-			Rect r{(640 - w) / 2, (480 - h) / 2, w, h};
+			bool cover = a.state().fill && w == 640 && h < 480;
+			Rect r = cover ? Rect{0, 0, 640, 480} : Rect{(640 - w) / 2, (480 - h) / 2, w, h};
 			bool letterbox = r.y >= 48;
 			c.begin(letterbox ? t.Bg : Black);
-			c.video(*pic, fresh, r);
+			c.video(*pic, fresh, r, cover);
 			// 위아래 빈 띠에는 시안처럼 머리글과 채널명을 두고, 그림을 가리는 표시는 전환 뒤 3초만 둔다
 			bool brief = now - a.startedAt() < NameShown;
 			if (letterbox || brief)
@@ -385,6 +386,10 @@ namespace ba
 				t.button(c, r, Face::Foot, a.pressed() == App::HFoot + i);
 				c.text(tr(foot[i]), r.x + r.w / 2, r.y + r.h / 2, Font::Small, t.Gray, Align::Center);
 			}
+			if (!a.canFill()) return;
+			Rect r = lay::fill;
+			t.button(c, r, Face::Foot, a.pressed() == App::HFill);
+			keyed(c, "↑", std::string("  ") + tr(a.state().fill ? S::OriginalSize : S::FillScreen), r.x + r.w / 2, r.y + r.h / 2, Font::Small, t.Cream, t.Gray);
 		}
 
 		void drawEmpty(Canvas& c, const Theme& t, const App& a)

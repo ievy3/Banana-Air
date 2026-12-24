@@ -209,7 +209,36 @@ def volume_keys(size, k):
         shutil.rmtree(d)
 
 
-tests = [f for f in (rows_corners, star_and_scroll, touch_only, buttons_only, screen_off, empty, language, theme, search, sleep_timer, volume_keys)]
+def fill(size, k):
+    """16:9 방송을 꽉 채우기. 모의 방송은 둘레에 흰 테두리가 있고 줄무늬 하나가 원본 40픽셀(높이 480)이다"""
+    d = tempfile.mkdtemp(prefix="banana-air-input-")
+
+    def look(name):     # 위 화면의 (맨 윗줄이 흰지, 왼쪽 끝이 흰지, 줄무늬 너비, 위 테두리의 두께)
+        b = open(os.path.join(d, name + "-top.bmp"), "rb").read()
+        at, w, h = (int.from_bytes(b[i:i + 4], "little") for i in (10, 18, 22))
+
+        def g(x, y):    # 초록. BMP는 아래 줄부터 있다
+            return b[at + (h - 1 - y) * ((w * 3 + 3) // 4 * 4) + x * 3 + 1]
+        m = h * 3 // 8
+        step = [abs(g(x + 2, m) - g(x - 2, m)) for x in range(int(12 * k), w - int(12 * k))]
+        edges = [i for i in range(6, len(step) - 6) if step[i] > 12 and step[i] == max(step[i - 6:i + 7]) and step[i] != step[i - 1]]
+        gaps = sorted(q - p for p, q in zip(edges, edges[1:]))
+        col = [g(w // 2, y) > 200 for y in range(h // 2)]
+        return g(w // 2, 0) > 200, g(1, m) > 200, gaps[len(gaps) // 2] / k, sum(col) / k
+    try:
+        st, out, _ = run(size, "A,wait:4500,state,shot:fit,hold:Up:1200,wait:100,state,shot:cut,tap:128:438,wait:100,state,shot:back,Up,wait:3000,state", home=d)
+        assert [x["fill"] for x in st] == ["0", "1", "0", "1"] and all(x["ch"] == "tv:sea" and x["st"] == "playing" for x in st), out
+        fit, cut, back = look("fit"), look("cut"), look("back")
+        assert fit[:2] == (False, True) and abs(fit[2] - 30) < 1.5 and abs(fit[3] - 3) < 1.5, f"원래 크기 {fit}"
+        assert cut[:2] == (True, False) and abs(cut[2] - 40) < 1.5 and abs(cut[3] - 4) < 1.5, f"꽉 채우기 {cut}"
+        assert back[:2] == fit[:2] and abs(back[2] - 30) < 1.5, f"되돌리기 {back}"
+        st, out, _ = run(size, "state", home=d)
+        assert st[0]["fill"] == "1", "다시 켜면 풀림\n" + out
+    finally:
+        shutil.rmtree(d)
+
+
+tests = [f for f in (rows_corners, star_and_scroll, touch_only, buttons_only, screen_off, empty, language, theme, search, sleep_timer, volume_keys, fill)]
 bad = 0
 with concurrent.futures.ThreadPoolExecutor(6) as pool:
     jobs = [(f, size, k, pool.submit(f, size, k)) for f in tests for size, k in SIZES]

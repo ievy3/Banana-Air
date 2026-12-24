@@ -25,10 +25,11 @@ namespace ba
 		inline Rect control(int i) { return {16 + i * 152, 402, 152, 42}; }	// 이전, 정지, 다음, 메뉴
 		constexpr Rect hints{0, 446, W, 34};
 
-		// 재생 화면: 음량 막대, 버튼 5열 2행, 아래 줄 3개
+		// 재생 화면: 음량 막대, 버튼 5열 2행, 아래 줄 4개
 		constexpr Rect volume{24, 146, 592, 28}, volumeTouch{12, 132, 616, 54};
 		inline Rect key(int i) { return {20 + (i % 5) * 121, 196 + (i / 5) * 82, 116, 76}; }
 		inline Rect foot(int i) { return {i == 0 ? 248 : i == 1 ? 370 : 508, 416, i == 1 ? 130 : 114, 44}; }	// 정보, 화면 끄기(말이 길어 넓다), 종료
+		constexpr Rect fill{24, 416, 208, 44};		// 꽉 채우기. TV일 때만
 
 		// 빈 화면
 		inline Rect empty(int i) { return {40 + i % 2 * 284, 330 + i / 2 * 62, 276, 54}; }	// 채널 추가, 다시 읽기, 종료, 메뉴

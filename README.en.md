@@ -12,7 +12,7 @@ Banana Air plays internet TV and radio on BananaOS handhelds (RG DS and RG DS Pl
 
 ## Installation
 
-1. Unzip `Banana-Air-v0.11.1-rgds.zip` into the top folder of the SD card that holds BananaOS (the folder with `roms` and `banana` in it). You should now see `Banana Air.sh` inside `store/tiles` and a `bananaair` folder inside `store/apps`.
+1. Unzip `Banana-Air-v0.12.0-rgds.zip` into the top folder of the SD card that holds BananaOS (the folder with `roms` and `banana` in it). You should now see `Banana Air.sh` inside `store/tiles` and a `bananaair` folder inside `store/apps`.
 2. Start **Banana Air** from **Apps** in BananaOS.
 3. On the first screen, press A to add channels. You can send an address from your phone, or pick a country to load its TV or radio list. You can also copy channel files to the card yourself.
 
@@ -86,7 +86,7 @@ https://example.invalid/live/index.m3u8
 
 | Button | Channels screen | Player screen |
 | --- | --- | --- |
-| ↑ ↓ | Move one row | |
+| ↑ ↓ | Move one row | ↑: fill the screen / original size |
 | ← → | Move six rows | Change the app volume |
 | A | Play the selected channel | Stop, or Watch / Listen to start again |
 | B | Quit (asks first). Cancels first if a channel is connecting | Cancel connecting, or go back to Channels |
@@ -99,6 +99,7 @@ https://example.invalid/live/index.m3u8
 - Every button, tab, row and star on the bottom screen can also be tapped. Swipe up or down to scroll the list.
 - The highlighted row is your cursor, and ▶ marks the channel that is playing. Browsing the list does not change the channel.
 - The device's volume buttons and the app volume work separately. The app volume changes only the channel; the device volume changes both the channel and the menu sounds. Whichever you change, the top screen shows the new level for a moment.
+- **Fill screen** shows wide TV, such as 16:9, on the top screen without the bands above and below. The picture keeps its shape, so the left and right sides are cut off: an eighth on each side for 16:9. If that cuts off subtitles, press ↑ again to go back to the original size. The size you choose stays when you change channels or restart the app. While the picture fills the screen, the clock and channel name show only for 3 seconds after you change channels. 4:3 channels always fill the screen.
 - **Screen off** turns off only the bottom screen while TV is playing, and both screens otherwise. Press any button or touch the bottom screen to turn them back on; that press or touch does nothing else.
 - Closing the lid stops playback. Open it again and press A on the Player screen to reconnect to the same channel.
 

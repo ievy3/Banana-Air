@@ -27,7 +27,7 @@ namespace ba
 		App(IPlayer& player, Storage& storage, IFetcher* fetcher = nullptr);	// fetcher가 없으면 목록을 받지 않는다
 
 		void start(int64_t now);
-		void button(Btn b, int64_t now);
+		void button(Btn b, int64_t now, bool again = false);		// again: 누르고 있어서 되풀이된 것
 		void touch(Touch t, int x, int y, int64_t now);	// 아래 화면의 논리 좌표
 		void tick(int64_t now);
 		void suspend(int64_t now);	// 덮개를 닫거나 절전에서 돌아옴: 연결을 닫고 정지 상태로
@@ -57,6 +57,7 @@ namespace ba
 		bool isCurrent(const Channel& c) const { return pb.hasChannel() && pb.channel().id == c.id; }
 		const Playback& playback() const { return pb; }
 		bool canStep() const;
+		bool canFill() const { return pb.hasChannel() && pb.channel().kind == Kind::TV; }
 		int orderIndex() const { countOrder(); return orderAt; }
 		int orderCount() const { countOrder(); return orderN; }
 		Screen screen() const { return scr; }
@@ -126,7 +127,7 @@ namespace ba
 		const std::string& phone() const { return phoneUrl; }
 
 		// 터치 판정 값
-		enum Hit { HNone = 0, HTab = 100, HNow = 200, HGroup, HControl = 300, HKey = 400, HFoot = 500, HVolume = 600,
+		enum Hit { HNone = 0, HTab = 100, HNow = 200, HGroup, HControl = 300, HKey = 400, HFoot = 500, HFill = 550, HVolume = 600,
 			HModalClose = 700, HDelete = 710, HErase, HLetter = 720, HModal = 1000, HConfirm = 800, HEmpty = 900, HRow = 100000, HStar = 200000 };
 
 	private:
@@ -166,6 +167,7 @@ namespace ba
 		void toggleFavorite(const std::string& id, int64_t now);
 		void setVolume(int v, int64_t now);
 		void press(Btn b, int64_t now);
+		void toggleFill(int64_t now);
 		void finger(Touch t, int x, int y, int64_t now);
 		void ring(bool onAir);
 		void openModal(Modal m, int64_t now);

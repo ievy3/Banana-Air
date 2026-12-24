@@ -468,7 +468,7 @@ namespace ba
 		SDL_RenderCopy(ren, best->t, nullptr, &d);
 	}
 
-	void Canvas::video(const Picture& p, bool fresh, Rect area)
+	void Canvas::video(const Picture& p, bool fresh, Rect area, bool cover)
 	{
 		if (!yuv || yuvW != p.w || yuvH != p.h)
 		{
@@ -482,8 +482,16 @@ namespace ba
 		if (!yuv) return;
 		SDL_SetYUVConversionMode(p.fullRange ? SDL_YUV_CONVERSION_JPEG : SDL_YUV_CONVERSION_AUTOMATIC);
 		if (fresh) SDL_UpdateYUVTexture(yuv, nullptr, p.plane[0], p.pitch[0], p.plane[1], p.pitch[1], p.plane[2], p.pitch[2]);
-		SDL_Rect d = px(area);
-		SDL_RenderCopy(ren, yuv, nullptr, &d);
+		SDL_Rect s{0, 0, p.w, p.h}, d = px(area);
+		if (cover)
+		{
+			double k = area.w / (area.h * p.aspect);		// 1보다 작으면 그림이 더 넓다
+			if (k < 1) s.w = std::max(1, (int)std::lround(p.w * k));
+			else s.h = std::max(1, (int)std::lround(p.h / k));
+			s.x = (p.w - s.w) / 2;
+			s.y = (p.h - s.h) / 2;
+		}
+		SDL_RenderCopy(ren, yuv, &s, &d);
 	}
 
 	void Canvas::bars(int x, int base, int n, float level, Color on, Color off, bool mirror)
