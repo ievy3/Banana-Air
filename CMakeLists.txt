@@ -1,5 +1,8 @@
 cmake_minimum_required(VERSION 3.16)
-project(BananaAir VERSION 0.6.0 LANGUAGES CXX)
+# 버전은 VERSION 파일 하나에만 적는다. 크레딧 화면과 설치 ZIP의 이름이 이것을 따른다
+file(STRINGS VERSION BA_VERSION LIMIT_COUNT 1)
+project(BananaAir VERSION ${BA_VERSION} LANGUAGES CXX)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS VERSION)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE)
@@ -26,6 +29,7 @@ if(EXISTS ${BA_DEPS}/lib)
 	set(THEMES src/ui/theme.cpp src/ui/theme_dial.cpp src/ui/theme_night.cpp src/ui/theme_wave.cpp)
 	add_executable(banana-air src/main.cpp src/platform/phone_server.cpp src/platform/platform.cpp src/player/ffplayer.cpp src/player/mockplayer.cpp src/player/speaker.cpp src/third_party/qrcodegen.cpp src/ui/canvas.cpp
 		${THEMES} src/ui/views.cpp)
+	set_source_files_properties(src/ui/views.cpp PROPERTIES COMPILE_DEFINITIONS BA_VERSION="${BA_VERSION}")
 	target_include_directories(banana-air PRIVATE ${BA_DEPS}/include ${BA_DEPS}/include/SDL2 /usr/include/freetype2)
 	# 이름 뒤 숫자는 ABI 버전이다. SDL2와 FreeType은 BananaOS의 것을, FFmpeg은 함께 넣은 것을 쓴다
 	if(NOT BA_SDL)

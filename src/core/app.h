@@ -11,7 +11,7 @@ namespace ba
 {
 	enum class Btn { None, A, B, X, Y, L, R, Up, Down, Left, Right, Start, Select };
 	enum class Screen { List, Player };
-	enum class Modal { None, Menu, Groups, Detail, Settings, Report, Exit, Phone, Delete };
+	enum class Modal { None, Menu, Groups, Detail, Settings, Report, Exit, Phone, Delete, Credits };
 	enum class Touch { Down, Move, Up };
 	enum class PanelsOff { None, Bottom, Both };
 

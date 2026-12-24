@@ -36,7 +36,7 @@ guide README.md 사용안내.md
 guide README.en.md README.md
 guide README.zh-CN.md README.zh-CN.md
 cp "$ROOT/docs/TEST-RESULTS.md" "$G/시험결과.md"
-if grep -nE '@[0-9a-z]+' "$G/시험결과.md"; then echo "시험 결과에 채우지 않은 칸이 있음" >&2; exit 1; fi
+if grep -nE '@[0-9A-Za-z]+' "$G/시험결과.md"; then echo "시험 결과에 채우지 않은 칸이 있음" >&2; exit 1; fi
 echo "$VERSION" > "$G/VERSION"
 
 # 라이선스와, FFmpeg에서 바꾼 부분

@@ -569,6 +569,15 @@ static void testMenusAndExit()
 	CHECK(f.app->modal() == Modal::Exit);
 	f.press({Btn::A});	// 초점은 취소
 	CHECK(!f.app->quitting() && f.app->modal() == Modal::None);
+	for (Btn close : {Btn::A, Btn::B})
+	{
+		f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A});
+		CHECK(f.app->modal() == Modal::Credits);
+		f.press({Btn::Up, Btn::Down, Btn::Left, Btn::Right, Btn::X, Btn::Y, Btn::L, Btn::R, Btn::Select, Btn::Start});
+		CHECK(f.app->modal() == Modal::Credits);
+		f.press({close});
+		CHECK(f.app->modal() == Modal::None && f.app->screen() == Screen::List);
+	}
 	f.press({Btn::B, Btn::Right, Btn::A});
 	CHECK(f.app->quitting());
 
@@ -599,7 +608,15 @@ static void testMenusAndExit()
 	EQ(g.app->rows().size(), (size_t)5);
 	g.tapRect(lay::control(3));
 	CHECK(g.app->modal() == Modal::Menu);
+	EQ((int)g.app->modalItems().size(), lay::ModalRows);		// 메뉴는 밀지 않고 한눈에 보인다
 	g.tapRect(lay::modalRow(5));
+	CHECK(g.app->modal() == Modal::Credits);
+	g.tapRect(lay::creditRow(2));		// 읽기만 하는 화면이라 눌러도 그대로
+	CHECK(g.app->modal() == Modal::Credits);
+	g.tapRect(lay::modalClose());
+	CHECK(g.app->modal() == Modal::None);
+	g.tapRect(lay::control(3));
+	g.tapRect(lay::modalRow(6));
 	CHECK(g.app->modal() == Modal::Exit);
 	g.tapRect(lay::confirm(0));
 	CHECK(!g.app->quitting());

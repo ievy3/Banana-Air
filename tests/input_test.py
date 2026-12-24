@@ -64,7 +64,7 @@ def touch_only(size, k):
          "tap:385:28,state,tap:515:28,state,"                          # 즐겨찾기 탭, 최근 탭
          "tap:125:28,tap:540:84,state,tap:200:156,state,"               # TV 탭, 그룹 창, 두 번째 그룹
          "tap:548:422,state,tap:200:204,state,tap:568:36,state,"        # 메뉴, 목록 다시 읽기, 닫기
-         "tap:548:422,tap:200:348,state,tap:434:292")                   # 메뉴의 종료, 종료 확인
+         "tap:548:422,tap:200:396,state,tap:434:292")                   # 메뉴의 종료, 종료 확인
     st, out, code = run(size, s + ",wait:3000,state")
     v = [(x["st"], x["ch"], x["screen"], x["tab"], x["modal"]) for x in st]
     assert v[0][3] == "1" and v[1][:3] == ("playing", "radio:bfm", "player"), out

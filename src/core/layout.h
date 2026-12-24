@@ -36,6 +36,7 @@ namespace ba
 		// 창: 제목 아래에 행
 		constexpr int ModalRows = 7, ModalRowH = 48, ModalY = 84;
 		inline Rect modalRow(int i) { return {24, ModalY + i * ModalRowH, 592, ModalRowH}; }
+		inline Rect creditRow(int i) { return {24, 142 + i * 48, 592, 48}; }	// 크레딧은 한 행이 두 줄이다
 		inline Rect modalClose() { return {516, 14, 104, 46}; }
 		constexpr Rect deleteRow{24, 424, 592, 44};		// 상세 정보에서 휴대폰으로 넣은 채널 지우기
 		constexpr Rect qr{24, 82, 296, 296}, qrText{344, 82, 272, 296};

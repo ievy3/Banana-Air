@@ -24,7 +24,7 @@ for size in 640x480 1024x768; do
 	run $size more "$lists" "wait:4200,Down,Down,Down,Down,Down,Down,shot:32-idle-long,Up,Up,Up,Up,Up,Up,X,A,wait:4200,shot:33-player-favorite,Select,shot:34-cursor-playing,Down,Down,A,wait:900,shot:35-tv43-new" &
 	run $size phone "$lists" "wait:4200,A,wait:900,Select,Start,Down,A,wait:200,shot:27-phone,B,R,Up,Up,Up,Up,Up,Up,Down,Down,Down,Down,Down,Down,Down,Start,A,shot:28-detail-added,X,shot:29-delete,B,B,state" &
 	run $size fail "$lists" "Down,Down,A,wait:4000,shot:16-tv43,wait:100,Select,Down,Down,A,wait:900,shot:17-waiting,Select,Down,A,wait:900,shot:18-denied,Select,shot:19-list-failed" &
-	run $size tabs "$lists" "wait:4200,R,R,shot:20-no-favorites,R,shot:21-no-recent,L,L,L,Start,A,shot:22-detail-tv,B,Start,Down,Down,Down,Down,Down,A,shot:23-exit,A,Down,Down,Down,Down,Down,A,wait:900,shot:24-refused,B,Select,shot:25-player-failed,Select,Up,Up,A,wait:900,A,shot:26-player-stopped" &
+	run $size tabs "$lists" "wait:4200,R,R,shot:20-no-favorites,R,shot:21-no-recent,L,L,L,Start,A,shot:22-detail-tv,B,Start,Down,Down,Down,Down,Down,A,shot:36-credits,B,Start,Down,Down,Down,Down,Down,Down,A,shot:23-exit,A,Down,Down,Down,Down,Down,A,wait:900,shot:24-refused,B,Select,shot:25-player-failed,Select,Up,Up,A,wait:900,A,shot:26-player-stopped" &
 done
 wait	# 언어를 하나씩 돌린다. 한꺼번에 띄우면 늦게 뜬 화면이 다음 상태로 찍힌다
 done

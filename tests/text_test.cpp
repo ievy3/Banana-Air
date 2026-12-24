@@ -1,12 +1,15 @@
 // 세 언어의 문구를 앱과 같은 글꼴과 배율로 재서, 제자리를 넘치거나 글꼴에 없는 글자가 있는지 본다.
 // 테마마다 글자와 바탕의 명암비도 잰다.
 //   text-test <글꼴 폴더>
+#include "core/credits.h"
 #include "core/strings.h"
 #include "core/text.h"
 #include "ui/theme.h"
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <fstream>
 
 using namespace ba;
 
@@ -75,6 +78,42 @@ static int testContrast()
 	return fails;
 }
 
+// 크레딧의 이름과 버전이 설치 ZIP에 넣는 안내와 같은지, 빠진 것이 없는지.
+// 안내에서 함께 넣은 것은 "이름 버전"으로 시작하는 문단이고 Source 줄이 있다. BananaOS의 것은 "not included" 줄에 이름만 있다.
+static int testCredits(const std::string& notice)
+{
+	std::ifstream f(notice);
+	std::string line, head, fromOs;
+	std::vector<std::string> shipped;		// Source 줄이 있는 문단의 첫 줄
+	while (std::getline(f, line))
+	{
+		if (line.compare(0, 10, "  Source: ") == 0) shipped.push_back(head);
+		else if (!line.empty() && line[0] != ' ') head = line;
+		if (line.find(" are not included") != std::string::npos) fromOs = line.substr(0, line.find(" are not included"));
+	}
+	int fails = 0;
+	auto fail = [&](const std::string& why) { fails++; printf("실패 크레딧: %s\n", why.c_str()); };
+	if (shipped.empty()) fail(notice + "에서 읽은 것이 없음");
+	std::string os;
+	size_t n = 0;
+	for (auto& c : credits)
+	{
+		std::string name = c.name;
+		if (!c.by) { os = name; continue; }
+		std::string want = n < shipped.size() ? shipped[n] : "";
+		n++;
+		// 버전 바로 뒤에서 끝나야 한다(8.0과 8.0.1을 같다고 보지 않게)
+		char next = want.size() > name.size() ? want[name.size()] : ' ';
+		if (want.compare(0, name.size(), name) || (next != ' ' && next != ',')) fail(name + " / NOTICE.txt에는 " + want);
+		if (name.empty() || !isdigit((unsigned char)name.back())) fail(name + "에 버전이 없음");
+	}
+	if (n != shipped.size()) fail("함께 넣은 것이 NOTICE.txt에는 " + std::to_string(shipped.size()) + "개, 화면에는 " + std::to_string(n) + "개");
+	size_t dot = os.find(" · ");
+	if (dot == std::string::npos || os.replace(dot, 4, " and ") != fromOs) fail("BananaOS의 것이 " + os + " / NOTICE.txt에는 " + fromOs);
+	printf("크레딧 %d개 확인, %d개 실패\n", CreditCount, fails);
+	return fails;
+}
+
 int main(int argc, char** argv)
 {
 	setenv("SDL_VIDEODRIVER", "dummy", 1);
@@ -114,6 +153,13 @@ int main(int argc, char** argv)
 			for (S b : {S::Prev, S::VolDown, S::VolUp, S::Next, S::List, S::Favorite, S::Group, S::Back, S::Menu, S::Stop, S::Cancel, S::Retry, S::WatchAgain, S::ListenAgain})
 				fits("재생 화면의 버튼", tr(b), c.width(tr(b), Font::Body) > 106 ? Font::Small : Font::Body, 106);
 			fits("창의 닫기", std::string("B ") + tr(S::Close), Font::Small, 92);
+			fits("크레딧의 만든 사람", tr(S::CreditsMadeBy, Maker), Font::Small, 500);
+			for (auto& k : credits)
+			{
+				int right = c.width(k.license, Font::Small) + 24;
+				fits("크레딧의 이름", k.name, Font::Small, 580 - right);
+				fits("크레딧의 만든 이", k.by ? k.by : tr(S::CreditsFromOs), Font::Small, 580 - right);
+			}
 			for (int n = 0; n < LangCount; n++) fits("언어 이름", langName((Lang)n), Font::Body, 180);
 			// 목록 아래의 버튼 안내 한 줄: [A]재생 [B]종료 [X]즐겨찾기 [Y]그룹   SELECT 재생 화면
 			int row = 16 + 4 * 52 + c.width("SELECT", Font::Small) + 8 + c.width(tr(S::PlayerScreen), Font::Small) + 16;
@@ -140,5 +186,5 @@ int main(int argc, char** argv)
 		}
 	}
 	printf("문구 %d개 확인, %d개 실패\n", checks, fails);
-	return testContrast() + fails ? 1 : 0;
+	return testContrast() + testCredits(std::string(argv[1]) + "/../../packaging/licenses/NOTICE.txt") + fails ? 1 : 0;
 }

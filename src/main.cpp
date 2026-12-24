@@ -96,7 +96,7 @@ int main(int argc, char** argv)
 		if (!fonts.load(assets + "/fonts")) return 1;
 		Canvas top(plat.top, fonts, plat.device()), bottom(plat.bottom, fonts, false);
 		if (!top.ok() || !bottom.ok()) return 1;
-		for (const char* s : {"16", "32", "64", "128", "256"}) top.loadImage(std::string("icon") + s, assets + "/images/icon" + s + ".img");
+		for (const char* s : {"16", "32", "64", "128", "256"}) for (Canvas* c : {&top, &bottom}) c->loadImage(std::string("icon") + s, assets + "/images/icon" + s + ".img");
 		for (int i = 0; i < ThemeCount; i++) { std::string n = std::string("radio-") + themeKey((ThemeId)i); top.loadImage(n, assets + "/images/" + n + ".img"); }
 
 		Storage storage(Platform::dataFolder());

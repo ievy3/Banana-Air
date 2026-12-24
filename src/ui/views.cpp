@@ -1,4 +1,5 @@
 #include "views.h"
+#include "core/credits.h"
 #include "core/text.h"
 #include "theme.h"
 #include "third_party/qrcodegen.hpp"
@@ -441,6 +442,25 @@ namespace ba
 			else c.text(tr(S::PhoneNote), 28, 456, Font::Small, t.Gray, Align::Left, 584);
 		}
 
+		void drawCredits(Canvas& c, const Theme& t, const App& a)
+		{
+			t.modalFoot(c);
+			c.icon(60, 108, 64);
+			c.text("Banana Air " BA_VERSION, 104, 95, Font::Title, t.Cream);
+			c.text(tr(S::CreditsMadeBy, Maker), 104, 124, Font::Small, t.Key);
+			for (int i = 0; i < CreditCount; i++)
+			{
+				const Credit& k = credits[i];
+				Rect r = lay::creditRow(i);
+				t.row(c, {{r.x, r.y + 2, r.w, 44}, {r.x + 4, r.y + 47, r.w - 8, i + 1 < CreditCount ? 2 : 0}, i, false, false, false, false});
+				c.text(k.name, r.x + 12, r.y + 13, Font::Small, t.Cream);
+				c.text(k.by ? k.by : tr(S::CreditsFromOs), r.x + 12, r.y + 35, Font::Small, t.Gray);
+				c.text(k.license, r.x + r.w - 12, r.y + r.h / 2, Font::Small, t.Key, Align::Right);
+			}
+			if (!a.toast().empty()) toastLine(c, t, a, {24, 440, 592, 34});
+			else c.text(tr(S::CreditsNote), 28, 456, Font::Small, t.Gray, Align::Left, 584);
+		}
+
 		void drawModal(Canvas& c, const Theme& t, const App& a)
 		{
 			Modal m = a.modal();
@@ -462,7 +482,7 @@ namespace ba
 				}
 				return;
 			}
-			static const S titles[] = {S::None, S::Menu, S::TitleGroups, S::TitleDetail, S::TitleSettings, S::TitleReport, S::None, S::TitlePhone, S::None};
+			static const S titles[] = {S::None, S::Menu, S::TitleGroups, S::TitleDetail, S::TitleSettings, S::TitleReport, S::None, S::TitlePhone, S::None, S::TitleCredits};
 			c.fill({0, 0, 640, 480}, t.Bg);
 			t.modalHead(c);
 			int tw = c.text(tr(titles[(int)m]), 28, 37, Font::Title, t.Cream);
@@ -496,6 +516,7 @@ namespace ba
 				return;
 			}
 			if (m == Modal::Phone) { drawPhone(c, t, a); return; }
+			if (m == Modal::Credits) { drawCredits(c, t, a); return; }
 			t.modalFoot(c);
 			auto items = a.modalItems();
 			auto groups = m == Modal::Groups ? a.groups() : std::vector<Group>();

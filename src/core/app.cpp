@@ -570,7 +570,7 @@ namespace ba
 		switch (mod)
 		{
 		case Modal::Menu:
-			v = {tr(S::TitleDetail), tr(S::TitlePhone), tr(S::Reload), tr(S::TitleSettings), tr(S::ScreenOff), tr(S::Exit)};
+			v = {tr(S::TitleDetail), tr(S::TitlePhone), tr(S::Reload), tr(S::TitleSettings), tr(S::ScreenOff), tr(S::TitleCredits), tr(S::Exit)};
 			break;
 		case Modal::Groups:
 			for (auto& g : groups()) v.push_back(g.name);
@@ -691,6 +691,7 @@ namespace ba
 			}
 			else if (i == 3) openModal(Modal::Settings, now);
 			else if (i == 4) screenOff(now);
+			else if (i == 5) openModal(Modal::Credits, now);
 			else openModal(Modal::Exit, now);
 			break;
 		case Modal::Groups:
@@ -743,6 +744,7 @@ namespace ba
 			else if (b == Btn::X && isAdded(detailCh)) openModal(Modal::Delete, now);
 			return;
 		}
+		if (mod == Modal::Credits) { if (b == Btn::A) closeModal(); return; }
 		if (mod == Modal::Phone) return;
 		int n = (int)modalItems().size();
 		int d = b == Btn::Up ? -1 : b == Btn::Down ? 1 : 0;
@@ -865,7 +867,7 @@ namespace ba
 			}
 			if (modalClose().has(x, y)) return HModalClose;
 			if (mod == Modal::Detail) return isAdded(detailCh) && deleteRow.has(x, y) ? HDelete : HNone;
-			if (mod == Modal::Phone) return HNone;
+			if (mod == Modal::Phone || mod == Modal::Credits) return HNone;
 			int n = (int)modalItems().size();
 			for (int i = 0; i < ModalRows && modTop + i < n; i++) if (modalRow(i).has(x, y)) return HModal + modTop + i;
 			return HNone;
