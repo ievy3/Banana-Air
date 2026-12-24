@@ -28,11 +28,6 @@ namespace ba
 		Key = badge = song = Gray;
 		Line = barOff = Track;
 		Dim = Main = Teal;
-		Accent = Mint;
-		Gold = Edge = Muted;
-		titleX = 26;
-		orderX = 614;
-		rowX = 24;
 	}
 
 	void Theme::topBar(Canvas& c, bool overlay) const
@@ -92,6 +87,7 @@ namespace ba
 
 	void Theme::button(Canvas& c, Rect r, Face f, bool pressed) const
 	{
+		if (pressed && f == Face::Main) { c.box(r, Gray); r = inset(r, 2); }	// 이미 칠해진 버튼은 누르면 테두리를 두른다
 		if (pressed || f == Face::Main) c.box(r, fillOf(f, pressed));
 	}
 

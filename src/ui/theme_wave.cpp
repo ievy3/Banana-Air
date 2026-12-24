@@ -19,7 +19,7 @@ namespace ba
 			void cursor(Canvas& c, Rect r) const override
 			{
 				c.fill(r, Pick);
-				c.pixels(art::focus, r.x + (r.w < 80 ? 9 : 14), r.y + r.h / 2, Ink);
+				c.pixels(art::focus, r.x + 9, r.y + r.h / 2, Ink);
 			}
 		};
 	}

@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <ft2build.h>
 #include FT_FREETYPE_H
+#include FT_TRUETYPE_TABLES_H
 
 namespace ba
 {
@@ -43,7 +44,67 @@ namespace ba
 
 	static bool isHan(uint32_t c) { return (c >= 0x3400 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0x20000 && c <= 0x3FFFF); }
 
-	bool Fonts::has(Font f, uint32_t cp, bool smooth) const { return FT_Get_Char_Index(smooth ? sans : face[file(f)], cp) != 0; }
+	bool Fonts::has(Font f, uint32_t cp, bool smooth) const { return FT_Get_Char_Index(smooth ? sans : face[file(f)], cp) || (smooth && (has(f, cp) || has(Font::Han, cp))); }
+
+	// 윤곽선 글꼴은 한국어판이라 한자가 한국 자형으로 나온다. 같은 파일에 든 간체 자형은 GSUB 표의 locl(hani, ZHS)에 있다
+	unsigned Fonts::simplified(unsigned glyph)
+	{
+		if (!formsRead)
+		{
+			formsRead = true;
+			std::vector<uint8_t> b;
+			FT_ULong len = 0;
+			const FT_ULong gsub = FT_MAKE_TAG('G', 'S', 'U', 'B');
+			if (FT_Load_Sfnt_Table(sans, gsub, 0, nullptr, &len)) return glyph;
+			b.resize(len);
+			if (FT_Load_Sfnt_Table(sans, gsub, 0, b.data(), &len)) return glyph;
+			auto u16 = [&](size_t p) { return p + 2 <= b.size() ? (size_t)(b[p] << 8 | b[p + 1]) : 0; };
+			auto tag = [&](size_t p, const char* t) { return p + 4 <= b.size() && !memcmp(&b[p], t, 4); };
+			size_t scripts = u16(4), features = u16(6), lookups = u16(8);
+			std::vector<size_t> order;
+			for (size_t i = 0; i < u16(scripts); i++)
+			{
+				size_t rec = scripts + 2 + 6 * i, script = scripts + u16(rec + 4);
+				if (!tag(rec, "hani")) continue;
+				for (size_t k = 0; k < u16(script + 2); k++)
+				{
+					size_t sys = script + u16(script + 8 + 6 * k);
+					if (!tag(script + 4 + 6 * k, "ZHS ")) continue;
+					for (size_t n = 0; n < u16(sys + 4); n++)
+					{
+						size_t f = features + 2 + 6 * u16(sys + 6 + 2 * n), list = features + u16(f + 4);
+						if (tag(f, "locl")) for (size_t q = 0; q < u16(list + 2); q++) order.push_back(u16(list + 4 + 2 * q));
+					}
+				}
+			}
+			std::sort(order.begin(), order.end());
+			for (size_t li : order)
+			{
+				size_t look = lookups + u16(lookups + 2 + 2 * li);
+				std::unordered_map<uint16_t, uint16_t> to;
+				for (size_t i = 0; i < u16(look + 4); i++)
+				{
+					size_t t = look + u16(look + 6 + 2 * i), type = u16(look);
+					if (type == 7) { type = u16(t + 2); t += u16(t + 4) << 16 | u16(t + 6); }	// 멀리 있는 표
+					if (type != 1) continue;
+					size_t cover = t + u16(t + 2);
+					auto put = [&](size_t g, size_t at) {
+						if (u16(t) == 1) to.emplace(g, g + u16(t + 4));
+						else if (at < u16(t + 4)) to.emplace(g, u16(t + 6 + 2 * at));
+					};
+					for (size_t n = 0; n < u16(cover + 2); n++)
+					{
+						if (u16(cover) == 1) { put(u16(cover + 4 + 2 * n), n); continue; }
+						size_t r = cover + 4 + 6 * n, first = u16(r), last = u16(r + 2);
+						for (size_t g = first; g <= last; g++) put(g, u16(r + 4) + g - first);
+					}
+				}
+				forms.push_back(std::move(to));
+			}
+		}
+		for (auto& m : forms) { auto it = m.find(glyph); if (it != m.end()) glyph = it->second; }
+		return glyph;
+	}
 
 	Font Fonts::pick(const std::string& s, Font f)
 	{
@@ -63,13 +124,25 @@ namespace ba
 	const Fonts::Glyph& Fonts::glyph(Font f, uint32_t cp, int size)
 	{
 		// 픽셀 글꼴은 원본 한 벌, 윤곽선 글꼴은 패널에서 실제로 그릴 크기마다 저장한다.
-		auto& c = size ? scaled[size] : cache[file(f)];
+		bool local = size && lang() == Lang::Zh && isHan(cp);
+		auto& c = size ? scaled[local ? -size : size] : cache[file(f)];
 		auto it = c.find(cp);
 		if (it != c.end()) return it->second;
 		Glyph g;
 		FT_Face fc = size ? sans : face[file(f)];
-		if (size && FT_Set_Pixel_Sizes(fc, 0, size)) return c[cp] = g;
 		FT_UInt gi = FT_Get_Char_Index(fc, cp);
+		if (size && !gi && has(f, cp, true))
+		{
+			// 윤곽선 글꼴에 없는 글자(ł, ї, Њ 등)는 픽셀 글꼴의 글자를 같은 크기로 키워 쓴다
+			const Glyph& p = glyph(has(f, cp) ? f : Font::Han, cp);
+			int k = std::max(1, (int)std::lround(size / (f == Font::Small ? 9.0 : f == Font::Title ? 14.0 : 11.0)));
+			g.w = p.w * k; g.h = p.h * k; g.left = p.left * k; g.top = p.top * k; g.advance = p.advance * k;
+			g.bits.resize(g.w * g.h);
+			for (int i = 0; i < g.w * g.h; i++) g.bits[i] = p.bits[i / g.w / k * p.w + i % g.w / k];
+			return c[cp] = std::move(g);
+		}
+		if (local && gi) gi = simplified(gi);
+		if (size && FT_Set_Pixel_Sizes(fc, 0, size)) return c[cp] = g;
 		if (!gi && !size && f >= Font::Han) return c[cp] = glyph(Font::Body, cp);
 		if (!gi) gi = FT_Get_Char_Index(fc, 0x25A1);	// □
 		int how = size ? FT_LOAD_RENDER | FT_LOAD_TARGET_LIGHT : f >= Font::Han ? FT_LOAD_RENDER | FT_LOAD_TARGET_MONO | FT_LOAD_NO_HINTING : FT_LOAD_DEFAULT;
@@ -115,7 +188,7 @@ namespace ba
 		if (ren) SDL_DestroyRenderer(ren);
 	}
 
-	bool Canvas::loadImage(const std::string& name, const std::string& path)
+	bool Canvas::loadImage(const std::string& name, const std::string& path, bool smooth)
 	{
 		FILE* f = fopen(path.c_str(), "rb");
 		if (!f) { SDL_Log("image error: %s", path.c_str()); return false; }
@@ -129,6 +202,8 @@ namespace ba
 		SDL_Texture* t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, d[0], d[1]);
 		if (!t) return false;
 		SDL_UpdateTexture(t, nullptr, b.data(), d[0] * 4);
+		// 그리는 중에 바꾸면 opengles2에서는 지금 켜져 있는 다른 패널의 텍스처가 바뀐다. 만들 때 한 번만 정한다
+		SDL_SetTextureScaleMode(t, smooth ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
 		SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
 		images[name] = {t, (int)d[0], (int)d[1]};
 		return true;
@@ -192,7 +267,6 @@ namespace ba
 		auto it = images.find("modern");
 		if (n <= 0 || it == images.end()) { fill(r, c); return; }
 		SDL_Texture* t = it->second.t;
-		SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear);
 		SDL_SetTextureColorMod(t, c.r, c.g, c.b);
 		SDL_SetTextureAlphaMod(t, c.a);
 		for (int i : {0, 1}) for (int j : {0, 1})
@@ -219,24 +293,6 @@ namespace ba
 		SDL_Rect a[3] = {{p.x + u, p.y, p.w - 2 * u, u}, {p.x, p.y + u, p.w, p.h - 2 * u}, {p.x + u, p.y + p.h - u, p.w - 2 * u, u}};
 		SDL_SetRenderDrawColor(ren, c.r, c.g, c.b, c.a);
 		SDL_RenderFillRects(ren, a, 3);
-	}
-
-	void Canvas::steps(Rect r, Color c)
-	{
-		SDL_Rect a[5] = {px({r.x + 8, r.y, r.w - 16, 4}), px({r.x + 4, r.y + 4, r.w - 8, 4}), px({r.x, r.y + 8, r.w, r.h - 16}),
-			px({r.x + 4, r.y + r.h - 8, r.w - 8, 4}), px({r.x + 8, r.y + r.h - 4, r.w - 16, 4})};
-		SDL_SetRenderDrawColor(ren, c.r, c.g, c.b, c.a);
-		SDL_RenderFillRects(ren, a, 5);
-	}
-
-	void Canvas::dashes(Rect r, Color c)
-	{
-		// 간격이 들쭉날쭉하지 않게 글꼴 한 칸으로 잰다: 두 칸 긋고 한 칸 띄운다
-		std::vector<SDL_Rect> a;
-		SDL_Rect p = px(r);
-		for (int x = p.x; x < p.x + p.w; x += 3 * unit) a.push_back({x, p.y, std::min(2 * unit, p.x + p.w - x), p.h});
-		SDL_SetRenderDrawColor(ren, c.r, c.g, c.b, c.a);
-		SDL_RenderFillRects(ren, a.data(), (int)a.size());
 	}
 
 	const Fonts::Glyph& Canvas::glyph(Font f, uint32_t cp)
@@ -295,7 +351,7 @@ namespace ba
 
 	SDL_Texture* Canvas::textTexture(const std::string& s, Font f, int& w, int& h)
 	{
-		std::string key = std::string(1, (char)((modern ? 'a' : '0') + (int)f)) + s;
+		std::string key = std::string(1, (char)((!modern ? '0' : lang() == Lang::Zh ? 'A' : 'a') + (int)f)) + s;
 		auto it = texts.find(key);
 		if (it != texts.end())
 		{
@@ -368,7 +424,6 @@ namespace ba
 				SDL_Texture* t = it->second.t;
 				SDL_Rect src{(int)(pos - shapes) * 80, 0, 80, 80};
 				SDL_Rect dst = px({cx - 20*k, cy - 20*k, 40*k, 40*k});
-				SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear);
 				SDL_SetTextureColorMod(t, c.r, c.g, c.b);
 				SDL_SetTextureAlphaMod(t, c.a);
 				SDL_RenderCopy(ren, t, &src, &dst);
@@ -389,12 +444,11 @@ namespace ba
 			}
 	}
 
-	void Canvas::image(const std::string& name, Rect r, bool smooth)
+	void Canvas::image(const std::string& name, Rect r)
 	{
 		auto it = images.find(name);
 		if (it == images.end()) return;
 		SDL_Rect d = px(r);
-		SDL_SetTextureScaleMode(it->second.t, smooth ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
 		SDL_RenderCopy(ren, it->second.t, nullptr, &d);
 	}
 
@@ -411,7 +465,6 @@ namespace ba
 		}
 		if (!best) return;
 		SDL_Rect d{offX + (int)std::lround(cx * scale) - bestPx / 2, offY + (int)std::lround(cy * scale) - bestPx / 2, bestPx, bestPx};
-		SDL_SetTextureScaleMode(best->t, SDL_ScaleModeNearest);
 		SDL_RenderCopy(ren, best->t, nullptr, &d);
 	}
 

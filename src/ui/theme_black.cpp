@@ -23,7 +23,7 @@ namespace ba
 			void cursor(Canvas& c, Rect r) const override
 			{
 				c.roundRect(r, Pick, radius);
-				c.roundRect({r.x + 8, r.y + r.h / 2 - 9, 3, 18}, Ink, 2);
+				if (r.w >= 80) c.roundRect({r.x + 8, r.y + r.h / 2 - 9, 3, 18}, Ink, 2);	// 자판에서는 글자 I로 보인다
 			}
 		};
 	}

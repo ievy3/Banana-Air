@@ -32,6 +32,12 @@ static double contrast(Color a, Color b)
 	return std::max(x, y) / std::min(x, y);
 }
 
+static Color over(Color c, int under)
+{
+	auto mix = [&](int v) { return (uint8_t)((v * c.a + under * (255 - c.a)) / 255); };
+	return {mix(c.r), mix(c.g), mix(c.b)};
+}
+
 // 화면에서 실제로 겹치는 글자와 바탕만 본다. 읽는 글은 4.5:1, 누를 수 없는 버튼의 글자는 3:1
 static int testContrast()
 {
@@ -53,15 +59,21 @@ static int testContrast()
 			ok("값과 단축키", t.Key, bg, 4.5);
 			ok("별", t.Yellow, bg, 4.5);
 		}
-		ok("시계", t.clock, t.Surface, 4.5);
+		// 4:3 방송 위에 겹치는 반투명한 머리글과 채널명. 영상이 새까맣거나 새하얄 때
+		for (int video : {0, 255})
+		{
+			Color bg = over(veil(t.Bg, true), video);
+			for (Color fg : {t.Cream, t.Gray, t.Mint, t.Orange, t.clock, t.Key}) ok("영상 위의 글", fg, bg, 4.5);
+		}
+		ok("시계", t.clock, t.Bg, 4.5);
 		ok("곡명", t.song, t.radioBg, 4.5);
 		ok("곡명이 없을 때의 그룹", t.Gray, t.radioBg, 4.5);
 		ok("고른 탭", t.tabText, t.tabBg, 4.5);
 		ok("버튼 표시", t.Ink, t.badge, 4.5);
 		ok("느낌표", t.Ink, t.Orange, 4.5);
 		ok("LIVE", t.Cream, t.Red, 4.5);
-		ok("알림", t.Cream, t.TealHot, 4.5);
-		ok("재생 중인 행", t.Mint, t.Teal, 4.5);
+		ok("누르고 있는 재생 중인 행", t.Mint, t.Teal, 4.5);
+		ok("누르고 있는 행의 설명", t.Gray, t.Teal, 4.5);
 		ok("커서 행의 이름", t.rowText(true, false), t.Pick, 4.5);
 		ok("커서 행의 재생 중", t.rowText(true, true), t.Pick, 4.5);
 		ok("커서 행의 설명", t.rowNote(true), t.Pick, 4.5);
@@ -69,7 +81,7 @@ static int testContrast()
 		for (Face f : {Face::Main, Face::Normal, Face::Sub, Face::Foot}) for (bool down : {false, true})
 		{
 			ok(down ? "누른 버튼" : "버튼", t.ink(f, down), t.fillOf(f, down), 4.5);
-			if (f == Face::Main) continue;	// 단축키는 테마가 따로 칠한 칸에 있고, 누를 수 없을 때는 주 버튼으로 그리지 않는다
+			if (f == Face::Main) continue;	// 단축키는 이름과 같은 색으로 적고, 누를 수 없을 때는 주 버튼으로 그리지 않는다
 			ok("버튼의 단축키", t.Key, t.fillOf(f, down), 4.5);
 			ok("누를 수 없는 버튼", t.ink(f, down, true), t.fillOf(f, down), 3);
 		}
@@ -117,6 +129,31 @@ static int testCredits(const std::string& root)
 	size_t dot = os.find(" · ");
 	if (dot == std::string::npos || os.replace(dot, 4, " and ") != fromOs) fail("BananaOS의 것이 " + os + " / NOTICE.txt에는 " + fromOs);
 	printf("크레딧 %d개 확인, %d개 실패\n", CreditCount, fails);
+	return fails;
+}
+
+// 부드러운 글꼴: 빠진 글자를 다른 글꼴에서 빌리는지, 중국어일 때만 한자를 간체 자형으로 바꾸는지
+static int testSmooth(Fonts& fonts)
+{
+	int checks = 0, fails = 0;
+	auto ok = [&](const char* what, bool good) { checks++; if (!good) { fails++; printf("실패 부드러운 글꼴: %s\n", what); } };
+	setLang(Lang::Ko);
+	auto box = fonts.glyph(Font::Body, 0x25A1, 34).bits;
+	std::string names = "ČT24ŁódźKanalıőşğПершийїєЉΕλλάδα";
+	for (size_t i = 0; i < names.size();)
+	{
+		uint32_t cp = nextCodepoint(names, i);
+		auto& g = fonts.glyph(Font::Body, cp, 34);
+		ok("채널 이름의 글자", fonts.has(Font::Body, cp, true) && g.w > 0 && g.advance > 0 && g.bits != box);
+	}
+	auto bits = [&](Lang l, uint32_t cp) { setLang(l); return fonts.glyph(Font::Body, cp, 34).bits; };
+	for (uint32_t cp : {0x76F4u, 0x8FD4u, 0x5168u})		// 直 返 全
+	{
+		auto ko = bits(Lang::Ko, cp);
+		ok("간체 자형", bits(Lang::Zh, cp) != ko && bits(Lang::En, cp) == ko);
+	}
+	for (uint32_t cp : {0xAC00u, 0x41u, 0x4E00u}) ok("자형이 하나인 글자", bits(Lang::Zh, cp) == bits(Lang::Ko, cp));	// 가 A 一
+	printf("부드러운 글꼴 %d개 확인, %d개 실패\n", checks, fails);
 	return fails;
 }
 
@@ -193,5 +230,5 @@ int main(int argc, char** argv)
 		}
 	}
 	printf("문구 %d개 확인, %d개 실패\n", checks, fails);
-	return testContrast() + testCredits(std::string(argv[1]) + "/../..") + fails ? 1 : 0;
+	return testContrast() + testSmooth(fonts) + testCredits(std::string(argv[1]) + "/../..") + fails ? 1 : 0;
 }

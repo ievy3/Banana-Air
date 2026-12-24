@@ -12,6 +12,8 @@ namespace ba
 	{
 		constexpr Color Black = rgb(0);
 		constexpr int NameShown = 3000;		// 채널을 바꾼 뒤 채널명을 보여 주는 시간
+		constexpr int TitleX = 26, OrderX = 614;	// 재생 화면의 머리에서 글의 양 끝
+		constexpr int RowX = 24;			// 창의 행에서 글이 시작하는 자리(행의 왼쪽 끝에서)
 
 		const char* kindName(Kind k) { return tr(k == Kind::TV ? S::TabTv : S::TabRadio); }
 
@@ -37,7 +39,8 @@ namespace ba
 				int w = 24 * s.battery / 100;
 				c.fill({x - 32, 20, std::max(2, w), 8}, col);
 				if (s.charging) c.pixels(art::bolt, x - 48, 24, t.Key);
-				x -= s.charging ? 64 : 46;
+				else if (low) c.text("!", x - 48, 24, Font::Body, col, Align::Center);
+				x -= s.charging || low ? 64 : 46;
 			}
 			char b[8];
 			snprintf(b, sizeof b, "%02d:%02d", s.hour, s.minute);
@@ -160,7 +163,7 @@ namespace ba
 		}
 		if (p.state() == PlayState::Playing && p.channel().kind == Kind::Radio)
 		{
-			c.image(std::string("radio-") + themeKey(a.state().theme), {0, 48, 640, 320}, t.modern);
+			c.image(std::string("radio-") + themeKey(a.state().theme), {0, 48, 640, 320});
 			c.fill({0, 368, 640, 112}, t.radioBg);
 			bool song = !p.title().empty();
 			c.text(p.channel().label(), 320, 404, Font::Title, t.Cream, Align::Center, 420);
@@ -192,11 +195,13 @@ namespace ba
 		topScreen(c, a, player, fresh, sys, now);
 		const App::VolumeCard& v = a.volumeCard();
 		if ((v.percent < 0 && !a.sleepSoon()) || a.panelsOff() == PanelsOff::Both) return;
-		// 머리글과 LIVE 표시, 채널명을 가리지 않는 자리. 바탕은 음량 막대가 원래 놓이는 색이라야 빈 칸도 보인다
+		// 머리글과 LIVE 표시, 채널명을 가리지 않는 자리. 바탕은 음량 막대가 원래 놓이는 색이라야 빈 칸도 보인다.
+		// 바탕색이 그림과 비슷한 테마가 있어 테두리를 두른다
 		const Theme& t = theme(a.state().theme);
 		constexpr Rect r{136, 63, 368, 52};
 		constexpr int cy = r.y + r.h / 2;
-		t.toast(c, r, t.Bg);
+		t.toast(c, r, t.Track);
+		t.toast(c, inset(r, 2), t.Bg);
 		if (v.percent < 0)
 		{
 			std::string s = tr(S::SleepSoon);
@@ -231,7 +236,7 @@ namespace ba
 			{
 				Rect k = lay::tabKey(i);
 				t.button(c, k, Face::Sub, a.pressed() == App::HTab + 10 + i);
-				c.text(i ? "R" : "L", k.x + k.w / 2, k.y + k.h / 2 - t.lift, Font::Body, t.Key, Align::Center);
+				c.text(i ? "R" : "L", k.x + k.w / 2, k.y + k.h / 2, Font::Body, t.Key, Align::Center);
 			}
 			for (int i = 0; i < TabCount; i++)
 			{
@@ -300,7 +305,7 @@ namespace ba
 				bool down = a.pressed() == App::HControl + i, dead = i == 1 ? !has : i != 3 && !step;
 				t.button(c, r, Face::Normal, down);
 				// 그림과 글을 함께 가운데에 둔다. 다음만 그림이 오른쪽이다
-				int x = r.x + r.w / 2 + (i == 2 ? -12 : 12), y = r.y + r.h / 2 - t.lift;
+				int x = r.x + r.w / 2 + (i == 2 ? -12 : 12), y = r.y + r.h / 2;
 				Color col = t.ink(Face::Normal, down, dead);
 				std::string label = i == 1 && has ? a.primaryLabel() : tr(i == 0 ? S::Prev : i == 1 ? S::Stop : i == 2 ? S::Next : S::Menu);
 				c.text(label, x, y, Font::Small, col, Align::Center);
@@ -328,18 +333,18 @@ namespace ba
 			const Channel& ch = p.channel();
 			PlayState st = p.state();
 			bool failed = st == PlayState::Failed || st == PlayState::Waiting, star = a.favorite(ch.id);
-			c.text(ch.label(), t.titleX, 38, Font::Title, t.Cream, Align::Left, t.titleW);
-			if (star) c.pixels(art::starOn, t.starX, 38, t.Yellow);
+			c.text(ch.label(), TitleX, 38, Font::Title, t.Cream, Align::Left, 500);
+			if (star) c.pixels(art::starOn, 598, 38, t.Yellow);
 			Color col = failed ? t.Orange : st == PlayState::Playing ? t.Mint : st == PlayState::Stopped ? t.Gray : t.Key;
-			int mark = t.titleX + 10;
-			if (failed) alertMark(c, t, {t.titleX, 64, 24, 26});
+			int mark = TitleX + 10;
+			if (failed) alertMark(c, t, {TitleX, 64, 24, 26});
 			else if (st == PlayState::Playing) c.pixels(art::play, mark, 78, col);
 			else if (st == PlayState::Stopped) c.pixels(art::stop, mark, 78, col);
 			else c.pixels(art::dot, mark, 78, (now / 400) % 2 ? t.Line : col);
 			// 채널이 많으면 번호가 길어지므로 상태는 그 앞에서 끝낸다
-			int at = a.orderIndex(), n = a.orderCount(), room = t.orderX - t.titleX - 32;
-			if (n) room -= 16 + c.text((at < 0 ? std::string("--") : twoDigits(at + 1)) + " / " + twoDigits(n), t.orderX, 78, Font::Small, t.Gray, Align::Right);
-			c.text(a.status(), t.titleX + 32, 78, Font::Body, col, Align::Left, std::min(440, room));
+			int at = a.orderIndex(), n = a.orderCount(), room = OrderX - TitleX - 32;
+			if (n) room -= 16 + c.text((at < 0 ? std::string("--") : twoDigits(at + 1)) + " / " + twoDigits(n), OrderX, 78, Font::Small, t.Gray, Align::Right);
+			c.text(a.status(), TitleX + 32, 78, Font::Body, col, Align::Left, std::min(440, room));
 
 			int v = a.state().volume;
 			c.text(tr(S::Volume), 26, 124, Font::Small, t.Gray);
@@ -371,7 +376,7 @@ namespace ba
 			{
 				Rect r = lay::foot(i);
 				t.button(c, r, Face::Foot, a.pressed() == App::HFoot + i);
-				c.text(tr(foot[i]), r.x + r.w / 2, r.y + r.h / 2 - t.lift, Font::Small, t.Gray, Align::Center);
+				c.text(tr(foot[i]), r.x + r.w / 2, r.y + r.h / 2, Font::Small, t.Gray, Align::Center);
 			}
 		}
 
@@ -400,7 +405,7 @@ namespace ba
 				bool down = a.pressed() == App::HEmpty + i;
 				t.button(c, r, i ? Face::Normal : Face::Main, down);
 				Color col = t.ink(i ? Face::Normal : Face::Main, down);
-				keyed(c, act[i].key, std::string("  ") + tr(act[i].what), r.x + r.w / 2, r.y + r.h / 2 - t.lift, Font::Body, i ? t.Key : col, col);
+				keyed(c, act[i].key, std::string("  ") + tr(act[i].what), r.x + r.w / 2, r.y + r.h / 2, Font::Body, i ? t.Key : col, col);
 			}
 			if (!a.toast().empty()) toastLine(c, t, a, {40, 447, 560, 31});
 		}
@@ -460,8 +465,9 @@ namespace ba
 			{
 				const Credit& k = credits[i];
 				Rect r = lay::creditRow(i);
+				if (i % 2 == 0) c.box(r, t.Surface);	// 이름과 만든 이가 어느 짝인지 보이게 한 항목씩 걸러 칠한다
 				c.text(k.name, r.x + 12, r.y + 11, Font::Small, t.Cream);
-				c.text(k.by ? k.by : tr(S::CreditsFromOs), r.x + 12, r.y + 32, Font::Small, t.Gray);
+				c.text(k.by ? k.by : tr(S::CreditsFromOs), r.x + 12, r.y + 31, Font::Small, t.Gray);
 				c.text(k.license, r.x + r.w - 12, r.y + r.h / 2, Font::Small, t.Key, Align::Right);
 			}
 			if (!a.toast().empty()) toastLine(c, t, a, {24, 440, 592, 34});
@@ -504,10 +510,10 @@ namespace ba
 				bool on = !onKeys && k == a.modalCursor(), playing = a.isCurrent(ch) && a.playback().state() == PlayState::Playing;
 				t.row(c, {{r.x, r.y + 2, r.w, 44}, on, a.pressed() == App::HModal + k});
 				int y = r.y + r.h / 2;
-				c.text(ch.label(), r.x + t.rowX, y, Font::Body, t.rowText(on, playing), Align::Left, 380);
-				int x = r.x + r.w - t.rowX;
+				int name = c.text(ch.label(), r.x + RowX, y, Font::Body, t.rowText(on, playing), Align::Left, 380);
+				int x = r.x + r.w - RowX;
 				if (playing) { c.pixels(art::play, x - 7, y, t.rowText(on, true)); x -= 26; }
-				c.text(std::string(kindName(ch.kind)) + " · " + ch.groupLabel(), x, y, Font::Small, t.rowNote(on), Align::Right, x - r.x - t.rowX - 396);
+				c.text(std::string(kindName(ch.kind)) + " · " + ch.groupLabel(), x, y, Font::Small, t.rowNote(on), Align::Right, x - r.x - RowX - name - 16);
 			}
 			if (n > rows) scrollBar(c, t, {0, lay::FindY, 0, rows * lay::ModalRowH}, (float)a.modalTop() * lay::ModalRowH, n * lay::ModalRowH);
 
@@ -520,7 +526,7 @@ namespace ba
 				bool on = i == a.letter(), down = a.pressed() == App::HLetter + i, dead = !s.leads(k);
 				if (on) t.cursor(c, r);
 				else t.button(c, r, Face::Foot, down);
-				c.text(utf8(k), r.x + r.w / 2, r.y + r.h / 2 - (on ? 0 : t.lift), Font::Body, on ? t.rowText(true, false) : t.ink(Face::Foot, down, dead), Align::Center);
+				c.text(utf8(k), r.x + r.w / 2, r.y + r.h / 2, Font::Body, on ? t.rowText(true, false) : t.ink(Face::Foot, down, dead), Align::Center);
 			}
 			if (!a.toast().empty()) { toastLine(c, t, a, {16, 447, 608, 31}); return; }
 			int x = 16;
@@ -551,7 +557,7 @@ namespace ba
 					bool on = a.modalCursor() == i;
 					if (on) t.cursor(c, r);
 					else t.button(c, r, Face::Normal, a.pressed() == App::HConfirm + i);
-					c.text(tr(b[i]), r.x + r.w / 2, r.y + r.h / 2 - (on ? 0 : t.lift), Font::Body, t.rowText(on, false), Align::Center);
+					c.text(tr(b[i]), r.x + r.w / 2, r.y + r.h / 2, Font::Body, t.rowText(on, false), Align::Center);
 				}
 				return;
 			}
@@ -561,7 +567,7 @@ namespace ba
 			else c.text(tr(titles[(int)m]), 28, 37, Font::Title, t.Cream);
 			Rect x = lay::modalClose();
 			t.button(c, x, Face::Normal, a.pressed() == App::HModalClose);
-			keyed(c, "B", std::string(" ") + tr(S::Close), x.x + x.w / 2, x.y + x.h / 2 - t.lift, Font::Small, t.Key, t.Cream);
+			keyed(c, "B", std::string(" ") + tr(S::Close), x.x + x.w / 2, x.y + x.h / 2, Font::Small, t.Key, t.Cream);
 			if (m == Modal::Search) return;
 
 			if (m == Modal::Detail)
@@ -585,9 +591,7 @@ namespace ba
 				if (!added) return;
 				Rect r = lay::deleteRow;
 				t.button(c, r, Face::Normal, a.pressed() == App::HDelete);
-				int w = 38 + c.width(tr(S::DeleteThis), Font::Body), x0 = r.x + (r.w - w) / 2, cy = r.y + r.h / 2 - t.lift;
-				keyBadge(c, t, "X", x0, cy);
-				c.text(tr(S::DeleteThis), x0 + 38, cy, Font::Body, t.Cream);
+				keyed(c, "X", std::string("  ") + tr(S::DeleteThis), r.x + r.w / 2, r.y + r.h / 2, Font::Body, t.Key, t.Cream);
 				return;
 			}
 			if (m == Modal::Phone) { drawPhone(c, t, a); return; }
@@ -611,7 +615,7 @@ namespace ba
 					continue;
 				}
 				bool chosen = m == Modal::Groups && (k ? !a.group().empty() && items[k] == a.groupName() : a.group().empty());
-				c.text(left, r.x + t.rowX, cy, Font::Body, t.rowText(on, chosen), Align::Left, 440);
+				c.text(left, r.x + RowX, cy, Font::Body, t.rowText(on, chosen), Align::Left, 440);
 				if (m == Modal::Groups)
 				{
 					if (chosen) c.pixels(art::check, right - 22, cy, t.rowText(on, true));

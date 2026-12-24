@@ -2,6 +2,7 @@
 #include "core/phone.h"
 #include "platform/phone_server.h"
 #include "platform/platform.h"
+#include "ui/theme.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -97,8 +98,8 @@ int main(int argc, char** argv)
 		Canvas top(plat.top, fonts, plat.device()), bottom(plat.bottom, fonts, false);
 		if (!top.ok() || !bottom.ok()) return 1;
 		for (const char* s : {"16", "32", "64", "128", "256"}) for (Canvas* c : {&top, &bottom}) c->loadImage(std::string("icon") + s, assets + "/images/icon" + s + ".img");
-		for (Canvas* c : {&top, &bottom}) if (!c->loadImage("modern", assets + "/images/modern.img")) return 1;
-		for (int i = 0; i < ThemeCount; i++) { std::string n = std::string("radio-") + themeKey((ThemeId)i); top.loadImage(n, assets + "/images/" + n + ".img"); }
+		for (Canvas* c : {&top, &bottom}) if (!c->loadImage("modern", assets + "/images/modern.img", true)) return 1;
+		for (int i = 0; i < ThemeCount; i++) { std::string n = std::string("radio-") + themeKey((ThemeId)i); top.loadImage(n, assets + "/images/" + n + ".img", theme((ThemeId)i).modern); }
 
 		Storage storage(Platform::dataFolder());
 		auto speaker = std::make_shared<Speaker>();

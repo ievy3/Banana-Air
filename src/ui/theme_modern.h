@@ -63,6 +63,7 @@ namespace ba
 
 		void button(Canvas& c, Rect r, Face f, bool pressed) const override
 		{
+			if (pressed && f == Face::Main) { c.roundRect(r, Gray, radius); r = inset(r, 2); }
 			if (pressed || f == Face::Main || f == Face::Normal)
 				c.roundRect(r, fillOf(f, pressed), radius);
 		}

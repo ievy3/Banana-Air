@@ -1,4 +1,5 @@
 // 패널 하나에 그리는 도구. 좌표는 640x480 논리 단위이고, 글꼴과 픽셀 그림은 패널 해상도의 정수배로 그린다.
+// setModern을 켜면(검정과 흰색 테마) 윤곽선 글꼴과 부드러운 기호를 패널 해상도로 그린다.
 #pragma once
 #include "core/layout.h"
 #include "player/player.h"
@@ -16,7 +17,7 @@ namespace ba
 	struct Color { uint8_t r, g, b, a = 255; };
 	constexpr Color rgb(uint32_t v, uint8_t a = 255) { return {(uint8_t)(v >> 16), (uint8_t)(v >> 8), (uint8_t)v, a}; }
 
-	// 글자 크기 셋은 갈무리로 그린다. 갈무리에 없는 한자가 든 글과 중국어 문구는 글 전체를 Han으로 바꿔 그린다
+	// 픽셀 테마는 글자 크기 셋을 갈무리로 그린다. 갈무리에 없는 한자가 든 글과 중국어 문구는 글 전체를 Han으로 바꿔 그린다
 	enum class Font { Small, Body, Title, Han, HanTitle };
 	enum class Align { Left, Center, Right };
 
@@ -32,10 +33,13 @@ namespace ba
 		int height(Font f) const { return mid[file(f)][1]; }
 		Font pick(const std::string& s, Font f);	// 이 글에 맞는 글꼴
 		bool has(Font f, uint32_t cp, bool smooth = false) const;
+		unsigned simplified(unsigned glyph);		// 윤곽선 글꼴에서 간체 자형의 글리프. 따로 없으면 그대로
 	private:
 		FT_Library lib = nullptr;
 		FT_Face sans = nullptr;
-		std::unordered_map<int, std::unordered_map<uint32_t, Glyph>> scaled;
+		std::vector<std::unordered_map<uint16_t, uint16_t>> forms;	// 간체 자형으로 바꾸는 표. 차례로 거친다
+		bool formsRead = false;
+		std::unordered_map<int, std::unordered_map<uint32_t, Glyph>> scaled;	// 픽셀 크기마다. 간체 자형은 음수 크기에 둔다
 		static constexpr int Files = 4;
 		static int file(Font f) { return f < Font::Han ? (int)f : 3; }
 		FT_Face face[Files] = {};
@@ -49,7 +53,7 @@ namespace ba
 		Canvas(SDL_Window* win, Fonts& fonts, bool vsync);
 		~Canvas();
 		bool ok() const { return ren != nullptr; }
-		bool loadImage(const std::string& name, const std::string& path);
+		bool loadImage(const std::string& name, const std::string& path, bool smooth = false);
 
 		void setModern(bool on) { modern = on; }
 		void begin(Color bg);
@@ -59,9 +63,7 @@ namespace ba
 
 		void fill(Rect r, Color c);
 		void roundRect(Rect r, Color c, int radius);
-		void box(Rect r, Color c);					// 모서리를 한 칸 비운 면
-		void steps(Rect r, Color c);				// 모서리를 4씩 두 단으로 깎은 면. 높이 16 이상
-		void dashes(Rect r, Color c);				// 가로 점선
+		void box(Rect r, Color c);					// 모서리를 한 칸 비운 면. setModern이면 둥근 면
 		int width(const std::string& s, Font f);	// 논리 단위
 		// cy는 글자의 가운데 높이. maxW를 넘으면 글자 경계에서 줄이고 …을 붙인다. 그린 너비를 돌려준다
 		int text(const std::string& s, int x, int cy, Font f, Color c, Align a = Align::Left, int maxW = 0);
@@ -71,7 +73,7 @@ namespace ba
 		std::vector<std::string> wrap(const std::string& s, Font f, int maxW, int maxLines);
 		// '#'이 칠하는 칸인 픽셀 그림. 가운데 좌표를 받는다
 		void pixels(const char* const* rows, int cx, int cy, Color c, int scale = 1);
-		void image(const std::string& name, Rect r, bool smooth);
+		void image(const std::string& name, Rect r);
 		void icon(int cx, int cy, int size);		// 크기에 맞는 원본을 골라 정수배로
 		void video(const Picture& p, bool fresh, Rect area);
 		void bars(int x, int base, int n, float level, Color on, Color off, bool mirror);

@@ -1,6 +1,6 @@
 // 테마의 색과 모양. 어떤 정보를 어디에 보여 주는지는 views.cpp가 모든 테마에 똑같이 정하고, 여기서는 어떻게 생겼는지만 정한다.
 // 좌표는 640x480 논리 단위다. 누르는 곳은 layout.h만 따르므로 테마가 옮기지 못한다.
-// 테마를 더하려면: state.h의 ThemeId와 themeKey, strings.inc의 이름, theme_이름.cpp, theme.cpp의 theme(), assets/radio/이름.png, CMakeLists.txt
+// 테마를 더하는 순서는 docs/UI-REDESIGN.md의 "테마 더하기"에 있다.
 #pragma once
 #include "art.h"
 #include "canvas.h"
@@ -11,7 +11,7 @@ namespace ba
 	// 이름은 design/의 색 표와 같다
 	struct Palette
 	{
-		Color Bg, Line, Dim, Teal, TealHot, Track, Gold, Key, Yellow, Cream, Mint, Gray, Orange, Pick, Red, Ink, Muted, Surface, Accent, Edge, Main;
+		Color Bg, Line, Dim, Teal, TealHot, Track, Key, Yellow, Cream, Mint, Gray, Orange, Pick, Red, Ink, Muted, Surface, Main;
 	};
 
 	// 버튼의 쓰임새: 가장 자주 누르는 하나, 보통, 재생 화면의 둘째 줄과 L·R, 재생 화면의 맨 아래 줄
@@ -41,9 +41,6 @@ namespace ba
 		Color sub;					// 재생 화면 둘째 줄 버튼의 바탕
 		Color song, barOff, radioBg;	// 라디오 화면의 곡명, 꺼진 막대, 글자 뒤의 바탕
 		bool modern = false;			// 패널 해상도로 그리는 글꼴과 부드러운 기호
-		int lift = 0;				// 버튼 글자를 가운데에서 올리는 만큼. 아래에 턱이 있는 버튼은 2
-		int titleX = 28, titleW = 500, orderX = 612, starX = 598;	// 재생 화면의 머리
-		int rowX = 20;				// 창의 행에서 글이 시작하는 자리(행의 왼쪽 끝에서)
 		int markShift = 0;			// 커서가 놓인 행에서 ▶를 옮기는 만큼
 
 		void bareDefaults();
@@ -90,5 +87,5 @@ namespace ba
 	const Theme& whiteTheme();
 
 	inline Rect inset(Rect r, int n) { return {r.x + n, r.y + n, r.w - 2 * n, r.h - 2 * n}; }
-	inline Color veil(Color c, bool overlay) { if (overlay) c.a = 200; return c; }
+	inline Color veil(Color c, bool overlay) { if (overlay) c.a = 206; return c; }
 }

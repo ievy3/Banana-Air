@@ -126,14 +126,17 @@ def theme(size, k):
         # shot은 두 화면을 억지로 다시 그리므로, 스스로 다시 그리는지는 그림을 찍지 않고 센다
         st, out, _ = run(size, settings + "wait:300,state,Right,wait:300,state")
         assert all(int(st[1][n]) > int(st[0][n]) for n in ("top", "bottom")), "바꿔도 다시 그리지 않음\n" + out
-        st, out, _ = run(size, settings + "shot:night,Right,state,shot:dial,tap:200:252,state,shot:wave,wait:1500,state", home=d)
-        assert [x["theme"] for x in st] == ["dial", "wave", "wave"] and all(x["modal"] == "4" for x in st), out
-        live = {n: shot(n) for n in ("night", "dial", "wave")}
+        names = ["night", "dial", "wave", "black", "white"]
+        steps = "".join(f"shot:{n},{'tap:200:252' if n == 'dial' else 'Right'},state," for n in names)
+        st, out, _ = run(size, settings + steps + "shot:round,Left,wait:1500,state", home=d)
+        assert [x["theme"] for x in st] == names[1:] + ["night", "white"] and all(x["modal"] == "4" for x in st), out
+        live = {n: shot(n) for n in names}
         for side in (0, 1):
-            assert len({live[n][side] for n in live}) == 3, "바꿔도 화면이 그대로\n" + out
+            assert len({live[n][side] for n in live}) == len(names), "바꿔도 화면이 그대로\n" + out
+        assert shot("round") == live["night"], "한 바퀴 돌아온 화면이 처음과 다름\n" + out
         st, out, _ = run(size, "state," + settings + "shot:again", home=d)
-        assert st[0]["theme"] == "wave", "다시 켜면 테마가 돌아옴\n" + out
-        assert shot("again") == live["wave"], "바로 바꾼 화면과 다시 켠 화면이 다름\n" + out
+        assert st[0]["theme"] == "white", "다시 켜면 테마가 돌아옴\n" + out
+        assert shot("again") == live["white"], "바로 바꾼 화면과 다시 켠 화면이 다름\n" + out
     finally:
         shutil.rmtree(d)
 
