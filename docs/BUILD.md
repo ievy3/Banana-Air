@@ -27,7 +27,7 @@ arm64 패키지는 `dpkg --add-architecture arm64`와 ports.ubuntu.com 저장소
 ```bash
 scripts/build-deps.sh aarch64
 scripts/build.sh aarch64
-scripts/package.sh            # dist/Banana-Air-v0.12.0-rgds.zip
+scripts/package.sh            # dist/Banana-Air-v0.1.0-rgds.zip
 ```
 
 중간 파일은 `/tmp/banana-air-build`에 놓습니다. Windows 드라이브(`/mnt/...`)에서는 압축을 푸는 데만 몇 분이 걸리기 때문입니다. 다른 곳을 쓰려면 `BA_BUILD`를 정합니다.

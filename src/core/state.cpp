@@ -60,7 +60,7 @@ namespace ba
 		}
 		const Json& set = j["settings"];
 		s.lang = langFromKey(set["language"].str());
-		// 0.1.0은 언어 설정이 없었고, 그룹이 없는 채널을 '기타'라는 이름으로 저장했다
+		// 0.0.1은 언어 설정이 없었고, 그룹이 없는 채널을 '기타'라는 이름으로 저장했다
 		if (set["language"].str().empty())
 			for (auto& t : s.tabs) if (t.group == "기타") t.group = NoGroup;
 		s.startTab = tabFromKey(set["startTab"].str(), -1);

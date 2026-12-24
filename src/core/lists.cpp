@@ -77,7 +77,7 @@ namespace ba
 			LinkedList l;
 			l.id = x["id"].num(0);
 			l.url = x["url"].str();
-			l.kind = x["kind"].str() == "radio" || isRadioBrowser(l.url) ? Kind::Radio : Kind::TV;		// 0.10.0은 Radio Browser의 목록을 TV로 넣기도 했다
+			l.kind = x["kind"].str() == "radio" || isRadioBrowser(l.url) ? Kind::Radio : Kind::TV;		// 0.0.15는 Radio Browser의 목록을 TV로 넣기도 했다
 			l.name = x["name"].str();
 			bool twice = false;
 			for (auto& o : out) twice |= o.id == l.id;

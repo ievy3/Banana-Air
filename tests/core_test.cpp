@@ -719,7 +719,7 @@ static void testLanguage()
 	CHECK(lang() == Lang::Ko && f.st() == PlayState::Stopped);
 	EQ(f.app->rows().size(), (size_t)1);
 
-	// 0.1.0의 상태 파일(언어 없음)과 모르는 언어는 영어
+	// 0.0.1의 상태 파일(언어 없음)과 모르는 언어는 영어
 	std::string js = read(f.storage.path("state.json"));
 	size_t at = js.find("\"ko\"");
 	write(f.storage.path("state.json"), js.substr(0, at) + "\"xx\"" + js.substr(at + 4));
@@ -1596,7 +1596,7 @@ static void testRadioBrowser()
 	f.run(100);
 	CHECK(!f.app->importing() && f.app->lists().size() == 2 && f.app->channels().size() == 2 && f.app->toast() == tr(S::ListNone));
 
-	// 휴대폰에서 TV를 고른 채 넣어도 라디오가 된다. 0.10.0이 TV로 적어 둔 목록도 마찬가지다
+	// 휴대폰에서 TV를 고른 채 넣어도 라디오가 된다. 0.0.15가 TV로 적어 둔 목록도 마찬가지다
 	typed.url = "https://de1.api.radio-browser.info/m3u/stations/bytag/jazz";
 	CHECK(f.app->importList(Kind::TV, typed.url, "", f.now, &typed));
 	f.net.answer("#EXTM3U\r\n" + station(9, "Jazz", "https://a.invalid/9"));
@@ -1605,7 +1605,7 @@ static void testRadioBrowser()
 	std::vector<LinkedList> old;
 	CHECK(readLists("{\"lists\":[{\"id\":1,\"kind\":\"tv\",\"url\":\"" + typed.url + "\"}]}", old) && old.size() == 1 && old[0].kind == Kind::Radio);
 
-	// 0.10.0이 주소로 만든 ID로 저장한 즐겨찾기, 최근, 마지막 방송과 자리를 잇는다
+	// 0.0.15가 주소로 만든 ID로 저장한 즐겨찾기, 최근, 마지막 방송과 자리를 잇는다
 	{
 		Fixture e(0, 0);
 		const std::string was = channelId(Kind::Radio, "", "https://a.invalid/2"), now = "radio:c038a859-7be1-11e9-aa30-000000000002", gone = channelId(Kind::Radio, "", "https://a.invalid/none");
@@ -2335,7 +2335,7 @@ static void testMenuSounds()
 	EQ(f.app->state().menuSounds, 40);
 
 	State s;
-	CHECK(State::fromJson("{\"version\":1,\"settings\":{\"volume\":35}}", s) && s.menuSounds == 60);	// 0.4.1까지의 파일
+	CHECK(State::fromJson("{\"version\":1,\"settings\":{\"volume\":35}}", s) && s.menuSounds == 60);	// 0.0.6까지의 파일
 	CHECK(State::fromJson("{\"version\":1,\"settings\":{\"menuSounds\":-5}}", s) && s.menuSounds == 0);
 	CHECK(State::fromJson("{\"version\":1,\"settings\":{\"menuSounds\":500}}", s) && s.menuSounds == 100);
 }

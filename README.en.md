@@ -12,13 +12,11 @@ Banana Air plays internet TV and radio on BananaOS handhelds (RG DS and RG DS Pl
 
 ## Installation
 
-1. Unzip `Banana-Air-v0.12.0-rgds.zip` into the top folder of the SD card that holds BananaOS (the folder with `roms` and `banana` in it). You should now see `Banana Air.sh` inside `store/tiles` and a `bananaair` folder inside `store/apps`.
+1. Unzip `Banana-Air-v0.1.0-rgds.zip` into the top folder of the SD card that holds BananaOS (the folder with `roms` and `banana` in it). You should now see `Banana Air.sh` inside `store/tiles` and a `bananaair` folder inside `store/apps`.
 2. Start **Banana Air** from **Apps** in BananaOS.
 3. On the first screen, press A to add channels. You can send an address from your phone, or pick a country to load its TV or radio list. You can also copy channel files to the card yourself.
 
 To update, unzip the new version over the old one. Your channel files, favorites and settings are kept separately in `banana/air`, so they stay as they are.
-
-Versions up to 0.9.1 were installed in Ports. If you have one of those, unzip the new version and then delete `Banana Air.sh`, the `BananaAir` folder and `media/box/Banana Air.png` from `roms/ports`. Otherwise the old version stays in Ports as well.
 
 ## Changing the language
 

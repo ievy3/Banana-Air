@@ -213,7 +213,7 @@ namespace ba
 		rev++;
 	}
 
-	// 0.10.0까지는 Radio Browser의 번호를 읽지 않고 주소로 ID를 만들었다. 그렇게 저장해 둔 것을 같은 주소의 채널로 잇는다
+	// 0.0.15까지는 Radio Browser의 번호를 읽지 않고 주소로 ID를 만들었다. 그렇게 저장해 둔 것을 같은 주소의 채널로 잇는다
 	void App::renameSaved()
 	{
 		std::vector<std::string*> old;

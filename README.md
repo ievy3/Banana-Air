@@ -12,13 +12,11 @@ BananaOS(RG DS, RG DS Plus)에서 인터넷 TV와 라디오를 듣고 보는 앱
 
 ## 설치
 
-1. `Banana-Air-v0.12.0-rgds.zip`을 BananaOS가 든 SD 카드의 맨 위 폴더(`roms`와 `banana` 폴더가 있는 곳)에 풉니다. `store/tiles` 안에 `Banana Air.sh`가, `store/apps` 안에 `bananaair` 폴더가 생기면 됩니다.
+1. `Banana-Air-v0.1.0-rgds.zip`을 BananaOS가 든 SD 카드의 맨 위 폴더(`roms`와 `banana` 폴더가 있는 곳)에 풉니다. `store/tiles` 안에 `Banana Air.sh`가, `store/apps` 안에 `bananaair` 폴더가 생기면 됩니다.
 2. BananaOS의 **Apps**에서 **Banana Air**를 실행합니다.
 3. 첫 화면에서 A를 눌러 채널을 추가합니다. 휴대폰으로 주소를 보내거나, 나라를 골라 TV나 라디오 목록을 받을 수 있습니다. 채널 파일을 카드에 직접 넣어도 됩니다.
 
 새 버전도 같은 자리에 덮어쓰면 됩니다. 채널 파일, 즐겨찾기, 설정은 `banana/air`에 따로 있어서 바뀌지 않습니다.
-
-0.9.1까지는 Ports에 설치했습니다. 그 버전을 쓰고 있었다면 새 버전을 푼 뒤 `roms/ports`에서 `Banana Air.sh`, `BananaAir` 폴더, `media/box/Banana Air.png`를 지웁니다. 그대로 두면 Ports에도 예전 버전이 남습니다.
 
 ## 언어 바꾸기
 
