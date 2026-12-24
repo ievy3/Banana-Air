@@ -69,10 +69,10 @@ namespace ba
 			// 스무 칸으로 나누고, 손잡이는 실제 음량에 둔다
 			void volume(Canvas& c, Rect b, int percent) const override
 			{
-				c.steps({b.x, 144, b.w, 32}, Track);
+				c.steps({b.x, b.y - 2, b.w, 32}, Track);
 				int step = (b.w - 12) / 20;
-				for (int i = 0; i < 20; i++) c.box({b.x + 6 + step * i, 150, step - 4, 20}, i * 5 >= percent ? Dim : i < 10 ? Mint : Gold);
-				c.fill({b.x + std::min(b.w - 8, std::max(0, b.w * percent / 100 - 4)), 141, 8, 38}, Cream);
+				for (int i = 0; i < 20; i++) c.box({b.x + 6 + step * i, b.y + 4, step - 4, 20}, i * 5 >= percent ? Dim : i < 10 ? Mint : Gold);
+				c.fill({b.x + std::min(b.w - 8, std::max(0, b.w * percent / 100 - 4)), b.y - 5, 8, 38}, Cream);
 			}
 			void key(Canvas& c, Rect r, Face f, const Cap& k) const override
 			{
@@ -106,10 +106,10 @@ namespace ba
 				c.steps(r, Edge);
 				c.steps(inset(r, 4), Surface);
 			}
-			void toast(Canvas& c, Rect r) const override
+			void toast(Canvas& c, Rect r, Color fill) const override
 			{
 				c.steps(r, Edge);
-				c.steps(inset(r, 2), TealHot);
+				c.steps(inset(r, 2), fill);
 			}
 			void rule(Canvas& c, Rect r) const override { c.fill(r, Track); }
 			void emblem(Canvas& c, int x, int y) const override

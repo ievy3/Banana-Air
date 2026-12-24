@@ -66,13 +66,14 @@ namespace ba
 			// 눈금판 위의 바늘
 			void volume(Canvas& c, Rect b, int percent) const override
 			{
-				c.box({b.x, 143, b.w, 36}, Ink);
-				c.box({b.x + 2, 145, b.w - 4, 32}, Track);
-				for (int i = 0; i <= 50; i++) c.fill({b.x + 4 + (i * (b.w - 10) + 25) / 50, 145, 2, i % 5 ? 9 : 17}, Ink);
-				c.fill({b.x + 4, 168, b.w - 8, 2}, Ink);
+				int marks = b.w < 300 ? 20 : 50;		// 위 화면의 짧은 막대에서는 눈금이 붙어 보인다
+				c.box({b.x, b.y - 3, b.w, 36}, Ink);
+				c.box({b.x + 2, b.y - 1, b.w - 4, 32}, Track);
+				for (int i = 0; i <= marks; i++) c.fill({b.x + 4 + (i * (b.w - 10) + marks / 2) / marks, b.y - 1, 2, i % 5 ? 9 : 17}, Ink);
+				c.fill({b.x + 4, b.y + 22, b.w - 8, 2}, Ink);
 				int x = b.x + std::min(b.w - 8, std::max(0, b.w * percent / 100 - 4));
-				c.fill({x, 140, 8, 42}, Ink);
-				c.fill({x + 2, 140, 4, 42}, Orange);
+				c.fill({x, b.y - 6, 8, 42}, Ink);
+				c.fill({x + 2, b.y - 6, 4, 42}, Orange);
 			}
 			// 실물 라디오처럼 단축키를 위에, 하는 일을 아래에 새긴다
 			void key(Canvas& c, Rect r, Face f, const Cap& k) const override

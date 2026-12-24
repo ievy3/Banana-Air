@@ -177,6 +177,8 @@ int main(int argc, char** argv)
 			touches.clear();
 			plat.pollTouch(touches);
 			for (auto& t : touches) app.touch(t.type, t.x, t.y, now);
+			int deviceVolume = plat.volumeKey();
+			if (deviceVolume >= 0) app.showVolume(true, deviceVolume, now);
 			if (plat.woke())
 			{
 				app.suspend(now);
@@ -204,8 +206,12 @@ int main(int argc, char** argv)
 				else if (s.rfind("shot:", 0) == 0) script.shot = s.substr(5);
 				else if (s == "suspend") app.suspend(now);
 				else if (s == "state")
-					printf("state %s ch=%s title=\"%s\" err=%s screen=%s cursor=%d tab=%d modal=%d fav=%d vol=%d menu=%d lang=%s theme=%s phone=%s frames=%lld slow=%lld top=%lld bottom=%lld\n", stateName(app.playback().state()), app.playback().channel().id.c_str(),
-						app.playback().title().c_str(), errKey(app.playback().error()), app.screen() == Screen::List ? "list" : "player", app.cursor(), (int)app.tab(), (int)app.modal(), (int)app.state().favorites.size(), app.state().volume, app.state().menuSounds, langKey(app.state().lang), themeKey(app.state().theme), app.phone().c_str(), (long long)frames, (long long)slow, (long long)drewTop, (long long)drewBottom);
+				{
+					auto& v = app.volumeCard();
+					std::string card = v.percent < 0 ? "-" : (v.device ? "device:" : "app:") + std::to_string(v.percent);
+					printf("state %s ch=%s title=\"%s\" err=%s screen=%s cursor=%d tab=%d modal=%d fav=%d vol=%d menu=%d card=%s lang=%s theme=%s phone=%s frames=%lld slow=%lld top=%lld bottom=%lld\n", stateName(app.playback().state()), app.playback().channel().id.c_str(),
+						app.playback().title().c_str(), errKey(app.playback().error()), app.screen() == Screen::List ? "list" : "player", app.cursor(), (int)app.tab(), (int)app.modal(), (int)app.state().favorites.size(), app.state().volume, app.state().menuSounds, card.c_str(), langKey(app.state().lang), themeKey(app.state().theme), app.phone().c_str(), (long long)frames, (long long)slow, (long long)drewTop, (long long)drewBottom);
+				}
 				else if (pushButton(s, true)) pushButton(s, false);
 				else { printf("unknown step: %s\n", s.c_str()); rc = 2; break; }
 			}

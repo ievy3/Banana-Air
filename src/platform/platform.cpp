@@ -256,9 +256,30 @@ namespace ba
 
 	// ---- 상태 표시
 
+	static const std::string& sysRoot()
+	{
+		static const std::string root = getenv("BANANA_AIR_SYS") ? getenv("BANANA_AIR_SYS") : "";	// 시험할 때 가짜 /sys, /proc, /run
+		return root;
+	}
+
+	// 볼륨 버튼을 누를 때마다 bananad가 "volume 45"를 적은 새 파일로 바꾼다. 켤 때 이미 있던 것은 지난 일이라 건너뛴다
+	int Platform::volumeKey()
+	{
+		static const std::string path = sysRoot() + "/run/banana/osd";
+		struct stat s{};
+		bool there = stat(path.c_str(), &s) == 0, first = !osdSeen;
+		osdSeen = true;
+		if (!there || ((int64_t)s.st_ino == osdFile && s.st_mtim.tv_sec == osdSec && s.st_mtim.tv_nsec == osdNsec)) return -1;
+		osdFile = s.st_ino;
+		osdSec = s.st_mtim.tv_sec;
+		osdNsec = s.st_mtim.tv_nsec;
+		int percent;
+		return !first && sscanf(line(path).c_str(), "volume %d", &percent) == 1 ? std::max(0, std::min(100, percent)) : -1;
+	}
+
 	SysInfo Platform::info()
 	{
-		static const std::string root = getenv("BANANA_AIR_SYS") ? getenv("BANANA_AIR_SYS") : "";	// 시험할 때 가짜 /sys, /proc
+		const std::string& root = sysRoot();
 		int64_t now = SDL_GetTicks64();
 		time_t t = time(nullptr);
 		struct tm lt;

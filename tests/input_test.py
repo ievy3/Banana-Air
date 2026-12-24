@@ -9,13 +9,15 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 
 BIN, HERE = sys.argv[1], os.path.dirname(os.path.abspath(__file__))
 SIZES = (("640x480", 1.0), ("1024x768", 1.6))
 pace = 1  # 기다리는 시간의 배수
 
 
-def run(size, script, lists=True, home=None):
+def run(size, script, lists=True, home=None, env={}):
     """home을 주면 그 폴더로 켜고 지우지 않는다. shot으로 찍은 그림도 그곳에 남는다"""
     d = home or tempfile.mkdtemp(prefix="banana-air-input-")
     if lists:
@@ -23,7 +25,7 @@ def run(size, script, lists=True, home=None):
             shutil.copy(os.path.join(HERE, "lists", f), d)
     script = re.sub(r"(wait:|hold:\w+:)(\d+)", lambda m: m[1] + str(int(m[2]) * pace), script)
     p = subprocess.run([BIN, "--mock", "--dir", d, "--size", size, "--shots", d, "--script", script], capture_output=True, timeout=60 * pace,
-                       env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy"))
+                       env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", **env))
     out = p.stdout.decode("utf-8", "replace")
     if not home:
         shutil.rmtree(d)
@@ -136,7 +138,43 @@ def theme(size, k):
         shutil.rmtree(d)
 
 
-tests = [f for f in (rows_corners, star_and_scroll, touch_only, buttons_only, screen_off, empty, language, theme)]
+def volume_keys(size, k):
+    """기기의 볼륨 버튼: BananaOS가 바꾼 파일을 읽어 잠깐 보여 준다. 켜기 전의 값과 밝기는 보이지 않는다"""
+    d = tempfile.mkdtemp(prefix="banana-air-input-")
+    osd = os.path.join(d, "sys", "run", "banana", "osd")
+    os.makedirs(os.path.dirname(osd))
+
+    def put(text):
+        with open(osd + ".new", "w") as f:
+            f.write(text + "\n")
+        os.replace(osd + ".new", osd)
+
+    def keys():
+        for name, text in (("one", "volume 45"), ("two", "brightness 80"), ("three", "volume 0")):
+            end = time.time() + 60
+            while time.time() < end and not os.path.exists(os.path.join(d, name + "-bottom.bmp")):
+                time.sleep(0.02)
+            time.sleep(0.1)     # 그림을 다 쓴 뒤에 누른다
+            put(text)
+    try:
+        put("volume 30")
+        th = threading.Thread(target=keys, daemon=True)
+        th.start()
+        look = "wait:300,state," * 9
+        st, out, _ = run(size, "state," * 7 + "shot:one," + look + "shot:two," + look + "shot:three," + look, home=d, env={"BANANA_AIR_SYS": os.path.join(d, "sys")})
+        c = [x["card"] for x in st]
+        # state는 느리게 다시 할 때도 늦어지지 않는다. 잘못 보인 카드가 사라지기 전에 본다
+        assert c[:7] == ["-"] * 7, "켜기 전의 음량이 보임\n" + out
+        c = c[6:]
+        assert "device:45" in c[1:10] and c[9] == "-", "볼륨 버튼\n" + out
+        assert c[10:19] == ["-"] * 9, "밝기는 음량이 아님\n" + out
+        assert "device:0" in c[19:28] and c[27] == "-", "0%도 보인다\n" + out
+        assert all(x["vol"] == "60" for x in st), "앱 음량은 그대로\n" + out
+    finally:
+        shutil.rmtree(d)
+
+
+tests = [f for f in (rows_corners, star_and_scroll, touch_only, buttons_only, screen_off, empty, language, theme, volume_keys)]
 bad = 0
 with concurrent.futures.ThreadPoolExecutor(6) as pool:
     jobs = [(f, size, k, pool.submit(f, size, k)) for f in tests for size, k in SIZES]

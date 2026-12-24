@@ -12,7 +12,7 @@ Banana Air plays internet TV and radio on BananaOS handhelds (RG DS and RG DS Pl
 
 ## Installation
 
-1. Unzip `Banana-Air-v0.5.0-rgds.zip` into the top folder of your SD card. You should now see `Banana Air.sh` and a `BananaAir` folder inside `roms/ports`.
+1. Unzip `Banana-Air-v0.6.0-rgds.zip` into the top folder of your SD card. You should now see `Banana Air.sh` and a `BananaAir` folder inside `roms/ports`.
 2. Start **Banana Air** from **Ports** in BananaOS.
 3. On the first screen, press A to add channels from your phone. You can also copy channel files to the card yourself.
 
@@ -82,7 +82,7 @@ https://example.invalid/live/index.m3u8
 
 - Every button, tab, row and star on the bottom screen can also be tapped. Swipe up or down to scroll the list.
 - The highlighted row is your cursor, and ▶ marks the channel that is playing. Browsing the list does not change the channel.
-- The device's volume buttons and the app volume work separately. The app volume changes only the channel; the device volume changes both the channel and the menu sounds.
+- The device's volume buttons and the app volume work separately. The app volume changes only the channel; the device volume changes both the channel and the menu sounds. Whichever you change, the top screen shows the new level for a moment.
 - **Screen off** turns off only the bottom screen while TV is playing, and both screens otherwise. Press any button or touch the bottom screen to turn them back on; that press or touch does nothing else.
 - Closing the lid stops playback. Open it again and press A on the Player screen to reconnect to the same channel.
 

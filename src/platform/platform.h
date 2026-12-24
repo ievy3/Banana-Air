@@ -26,6 +26,7 @@ namespace ba
 		bool woke();		// 덮개를 닫았거나 절전에서 돌아왔으면 한 번 true
 		static bool terminated();
 		SysInfo info();
+		int volumeKey();	// 볼륨 버튼으로 바뀐 기기 음량(0~100). 그사이 바뀌지 않았으면 -1
 		void panels(PanelsOff off);
 		static std::string dataFolder();
 		static std::string assetFolder();
@@ -40,5 +41,7 @@ namespace ba
 		PanelsOff nowOff = PanelsOff::None;
 		SysInfo sys;
 		int64_t sysAt = -100000;
+		int64_t osdFile = 0, osdSec = 0, osdNsec = 0;
+		bool osdSeen = false;
 	};
 }

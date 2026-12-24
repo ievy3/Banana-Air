@@ -30,6 +30,10 @@ namespace ba
 		void shutdown();			// 상태를 저장하고 재생을 닫는다
 		bool quitting() const { return quit; }
 		std::function<void(Cue, int volume)> onCue;		// 메뉴 소리. 버튼이나 터치 한 번에 많아야 하나
+		// 음량을 바꾼 직후 위 화면에 잠깐 보인다. 기기의 볼륨 버튼은 BananaOS가 처리하고, 앱은 바뀐 값만 받아 보여 준다
+		struct VolumeCard { int percent = -1; bool device = false; };		// -1이면 보이지 않는다
+		void showVolume(bool device, int percent, int64_t now);
+		const VolumeCard& volumeCard() const { return card; }
 		static constexpr int SoundsRow = 4;		// 설정에서 메뉴 소리의 줄
 
 		// ---- 화면이 읽는 값
@@ -146,6 +150,8 @@ namespace ba
 		int modCur = 0, modTop = 0;
 		Channel detailCh;
 		bool detailSet = false;
+		VolumeCard card;
+		int64_t cardUntil = 0;
 		std::string toastText;
 		int64_t toastUntil = 0, saveAt = 0, playStart = 0;
 		PanelsOff off = PanelsOff::None;

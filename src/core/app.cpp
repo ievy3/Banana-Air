@@ -470,10 +470,19 @@ namespace ba
 	void App::setVolume(int v, int64_t now)
 	{
 		v = std::max(0, std::min(100, v));
+		showVolume(false, v, now);
 		if (v == st.volume) return;
 		st.volume = v;
 		player.setVolume(v);
 		dirty(now);
+	}
+
+	void App::showVolume(bool device, int percent, int64_t now)
+	{
+		card.device = device;
+		card.percent = std::max(0, std::min(100, percent));
+		cardUntil = now + 1500;
+		rev++;
 	}
 
 	const char* App::primaryLabel() const
@@ -532,6 +541,7 @@ namespace ba
 		pb.tick(now);
 		if (pb.state() != before || pb.title() != title) rev++;
 		if (!toastText.empty() && now >= toastUntil) { toastText.clear(); rev++; }
+		if (card.percent >= 0 && now >= cardUntil) { card.percent = -1; rev++; }
 		if (velocity != 0 && !touching)
 		{
 			float& s = scrollY[(int)st.tab];

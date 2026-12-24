@@ -114,7 +114,7 @@ namespace ba
 		return now - a.startedAt() < NameShown + 200;
 	}
 
-	void drawTop(Canvas& c, const App& a, const IScreenPlayer& player, bool fresh, const SysInfo& sys, int64_t now)
+	static void topScreen(Canvas& c, const App& a, const IScreenPlayer& player, bool fresh, const SysInfo& sys, int64_t now)
 	{
 		const Theme& t = theme(a.state().theme);
 		const Playback& p = a.playback();
@@ -185,11 +185,26 @@ namespace ba
 		}
 	}
 
+	void drawTop(Canvas& c, const App& a, const IScreenPlayer& player, bool fresh, const SysInfo& sys, int64_t now)
+	{
+		topScreen(c, a, player, fresh, sys, now);
+		const App::VolumeCard& v = a.volumeCard();
+		if (v.percent < 0 || a.panelsOff() == PanelsOff::Both) return;
+		// 머리글과 LIVE 표시, 채널명을 가리지 않는 자리. 바탕은 음량 막대가 원래 놓이는 색이라야 빈 칸도 보인다
+		const Theme& t = theme(a.state().theme);
+		constexpr Rect r{136, 63, 368, 52};
+		constexpr int cy = r.y + r.h / 2;
+		t.toast(c, r, t.Bg);
+		c.text(tr(v.device ? S::DeviceVolume : S::Volume), r.x + 16, cy, Font::Small, t.Cream);
+		t.volume(c, {r.x + 126, cy - 14, 172, 28}, v.percent);
+		c.text(std::to_string(v.percent) + "%", r.x + r.w - 14, cy, Font::Small, t.Key, Align::Right);
+	}
+
 	namespace
 	{
 		void toastLine(Canvas& c, const Theme& t, const App& a, Rect r)
 		{
-			t.toast(c, r);
+			t.toast(c, r, t.TealHot);
 			c.text(a.toast(), r.x + r.w / 2, r.y + r.h / 2, Font::Small, t.Cream, Align::Center, r.w - 20);
 		}
 

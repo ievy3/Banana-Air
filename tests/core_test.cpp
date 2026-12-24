@@ -1284,6 +1284,36 @@ static void testTheme()
 }
 
 // 조작 한 번에 메뉴 소리가 많아야 하나 나고, 아무것도 바뀌지 않으면 나지 않는다
+// 음량을 바꾸면 위 화면에 1.5초 보인다. 기기의 음량은 보여 주기만 하고 앱의 값은 건드리지 않는다
+static void testVolumeCard()
+{
+	Fixture f;
+	f.run(500);
+	auto card = [&] { return f.app->volumeCard(); };
+	CHECK(card().percent == -1);
+	f.press({Btn::A});
+	f.playing();
+	f.press({Btn::Right});
+	CHECK(card().percent == 65 && !card().device);
+	f.run(1000);
+	CHECK(card().percent == 65);
+	unsigned rev = f.app->revision();
+	f.run(700);
+	CHECK(card().percent == -1 && f.app->revision() != rev);
+	for (int i = 0; i < 10; i++) f.press({Btn::Right});
+	f.run(2000);
+	f.press({Btn::Right});
+	CHECK(card().percent == 100 && f.app->state().volume == 100);	// 끝에서 눌러도 보인다
+	f.app->showVolume(true, 45, f.now);
+	CHECK(card().percent == 45 && card().device && f.app->state().volume == 100);
+	f.app->showVolume(true, 140, f.now);
+	CHECK(card().percent == 100);
+	f.run(1600);
+	CHECK(card().percent == -1);
+	f.press({Btn::Select, Btn::Right});		// 목록에서 → 는 음량이 아니다
+	CHECK(card().percent == -1);
+}
+
 static void testMenuSounds()
 {
 	Fixture f(10, 3);
@@ -1455,6 +1485,7 @@ int main()
 	testMenusAndExit();
 	testLanguage();
 	testTheme();
+	testVolumeCard();
 	testMenuSounds();
 	testHttp();
 	testPhone();

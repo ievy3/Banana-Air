@@ -75,7 +75,7 @@ namespace ba
 		virtual void button(Canvas& c, Rect r, Face f, bool pressed) const = 0;
 		virtual void cursor(Canvas& c, Rect r) const = 0;			// 커서가 놓인 행이나 버튼
 		virtual void panel(Canvas& c, Rect r) const;
-		virtual void toast(Canvas& c, Rect r) const;
+		virtual void toast(Canvas& c, Rect r, Color fill) const;	// 알림과 음량 표시의 바탕
 		virtual void rule(Canvas& c, Rect r) const = 0;				// 구분선
 		virtual void emblem(Canvas& c, int x, int y) const = 0;		// 제목 옆의 작은 표시
 		virtual void modalHead(Canvas& c) const = 0;

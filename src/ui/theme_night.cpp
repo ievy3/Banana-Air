@@ -68,10 +68,10 @@ namespace ba
 			void volume(Canvas& c, Rect b, int percent) const override
 			{
 				int w = b.w * percent / 100;
-				c.fill({b.x, 156, b.w, 8}, Track);
-				c.fill({b.x, 156, w, 8}, Mint);
-				for (int i = 0; i <= 20; i++) c.fill({b.x + (i * (b.w - 2) + 10) / 20, 170, 2, i % 5 ? 4 : 8}, Line);
-				c.box({b.x + std::min(b.w - 12, std::max(0, w - 6)), 144, 12, 32}, Gold);
+				c.fill({b.x, b.y + 10, b.w, 8}, Track);
+				c.fill({b.x, b.y + 10, w, 8}, Mint);
+				for (int i = 0; i <= 20; i++) c.fill({b.x + (i * (b.w - 2) + 10) / 20, b.y + 24, 2, i % 5 ? 4 : 8}, Line);
+				c.box({b.x + std::min(b.w - 12, std::max(0, w - 6)), b.y - 2, 12, 32}, Gold);
 			}
 			void key(Canvas& c, Rect r, Face f, const Cap& k) const override
 			{

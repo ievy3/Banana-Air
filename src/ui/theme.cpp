@@ -24,9 +24,9 @@ namespace ba
 		c.box(inset(r, 2), Surface);
 	}
 
-	void Theme::toast(Canvas& c, Rect r) const
+	void Theme::toast(Canvas& c, Rect r, Color fill) const
 	{
 		c.box(r, Edge);
-		c.box(inset(r, 2), TealHot);
+		c.box(inset(r, 2), fill);
 	}
 }
