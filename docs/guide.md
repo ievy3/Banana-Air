@@ -4,7 +4,7 @@ English · [简体中文](guide.zh-CN.md) · [한국어](guide.ko.md)
 
 Banana Air plays internet TV and radio on BananaOS handhelds (RG DS and RG DS Plus). The broadcast appears on the top screen, and you pick channels on the bottom screen. The app's text is available in English, Simplified Chinese and Korean.
 
-> **On an RG DS and an RG DS Plus, the screens, buttons, touch and playback of a few real streams have been checked. Changing themes and the phone page for adding channels were checked on the RG DS Plus only. The runs were short and done remotely at volume 0, so the sound itself and long playback have not been checked.** Version 0.1.0 has not been started on the RG DS Plus yet, so Fill screen is unchecked there. Details are in the [test results](TEST-RESULTS.md) (in Korean).
+> **On an RG DS and an RG DS Plus, the screens, buttons, touch and playback of a few real streams have been checked. Changing themes and the phone page for adding channels were checked on the RG DS Plus only. The runs were short and done remotely at volume 0, so the sound itself and long playback have not been checked.** Details are in the [test results](TEST-RESULTS.md) (in Korean).
 
 ## Installation
 
