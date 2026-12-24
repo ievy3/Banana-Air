@@ -95,6 +95,17 @@ tests/ui-shots.sh            /tmp/banana-air-build/x86_64/app/bin/banana-air /tm
 
 심야 항로(`night`, 기본), 다방 주파수(`dial`), 파도 클럽(`wave`)이 있고, 고른 테마는 `state.json`의 `settings.theme`에 저장합니다. 고치거나 더하는 방법은 [UI-REDESIGN.md](UI-REDESIGN.md#테마의-구조)에 있습니다. 라디오 배경 그림은 `design/`의 SVG에서 만들며, 고친 뒤 `python3 tools/radio_art.py`로 다시 만듭니다.
 
+## 배너
+
+`docs/banner`의 그림은 [`tools/make_banner.py`](../tools/make_banner.py)가 그립니다. 모양이나 글을 고친 뒤 다시 실행합니다. 파이썬 기본 라이브러리만 씁니다.
+
+```text
+python3 tools/make_banner.py
+```
+
+- `banner.png`, `banner.svg`: 안내(README)의 머리. PNG는 줄여도 또렷하도록 2560×640으로 씁니다.
+- `social.png`: 저장소 링크를 공유할 때 보이는 그림(1280×640). GitHub에서는 저장소 설정의 Social preview에 직접 올려야 합니다.
+
 ## 문구와 언어
 
 화면의 글은 모두 [`src/core/strings.inc`](../src/core/strings.inc) 한 표에 있습니다. 한 줄에 영어, 중국어 간체, 한국어를 나란히 적고, 함께 적은 글꼴과 너비로 `text-test`가 넘치는 문구를 찾습니다. 기본은 영어이고 고른 언어는 `state.json`의 `settings.language`(`en`, `zh`, `ko`)에 저장합니다.

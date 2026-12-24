@@ -2,7 +2,7 @@
 
 [English](README.en.md) · 简体中文 · [한국어](README.md)
 
-![石墨色电视图标](assets/icons/graphite-64.png)
+![Banana Air 横幅：像素画，海边小山上的电视和收音机向夜空播送节目](docs/banner/banner.png)
 
 Banana Air 是一款在 BananaOS（RG DS、RG DS Plus）上看网络电视、听网络电台的应用。上屏播放节目，下屏选择频道。界面文字可以显示为英文、简体中文或韩文。
 

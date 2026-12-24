@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [简体中文](README.zh-CN.md) · 한국어
 
-![그래파이트 TV 아이콘](assets/icons/graphite-64.png)
+![Banana Air 배너: 바닷가 언덕의 TV와 라디오가 밤하늘로 방송을 보내는 픽셀 그림](docs/banner/banner.png)
 
 BananaOS(RG DS, RG DS Plus)에서 인터넷 TV와 라디오를 듣고 보는 앱입니다. 위 화면에 방송이 나오고 아래 화면에서 채널을 고릅니다. 화면의 글은 영어, 중국어(간체), 한국어로 볼 수 있습니다.
 

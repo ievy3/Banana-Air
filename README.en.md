@@ -2,7 +2,7 @@
 
 English · [简体中文](README.zh-CN.md) · [한국어](README.md)
 
-![Graphite TV icon](assets/icons/graphite-64.png)
+![Banana Air banner: pixel art of a TV and a radio on a seaside hill, broadcasting into the night sky](docs/banner/banner.png)
 
 Banana Air plays internet TV and radio on BananaOS handhelds (RG DS and RG DS Plus). The broadcast appears on the top screen, and you pick channels on the bottom screen. The app's text is available in English, Simplified Chinese and Korean.
 
