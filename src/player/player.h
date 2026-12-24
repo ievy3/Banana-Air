@@ -1,6 +1,7 @@
 // 화면이 쓰는 재생기 인터페이스: 재생 제어에 그림과 소리 크기를 더했다.
 #pragma once
 #include "core/fetcher.h"
+#include "core/update.h"
 #include "speaker.h"
 #include <memory>
 
@@ -28,5 +29,7 @@ namespace ba
 	std::unique_ptr<IScreenPlayer> makeMockPlayer();	// 네트워크 없이 화면과 조작을 시험한다
 	std::unique_ptr<IFetcher> makeFetcher(const std::string& caFile);
 	std::unique_ptr<IFetcher> makeMockFetcher();		// 네트워크 없이 정해 둔 목록을 돌려준다
+	std::unique_ptr<IUpdater> makeUpdater(const std::string& caFile);
+	std::unique_ptr<IUpdater> makeMockUpdater();
 	std::string findCaFile();
 }

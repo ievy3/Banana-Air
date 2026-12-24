@@ -67,17 +67,19 @@ python3 tests/stream_test.py $APP /tmp/banana-air-build/media
 python3 tests/soak.py        $APP /tmp/banana-air-build/media 30
 python3 tests/input_test.py  $APP
 python3 tests/phone_test.py  $APP
+python3 tests/update_test.py $APP
 tests/ui-shots.sh            $APP /tmp/banana-air-build/shots
 ```
 
 | Test | What it looks at |
 | --- | --- |
-| `core-test` | Reading lists, tabs and cursor, favorites, retry rules, saving, lists loaded by address, and how long one button takes with 10,000 channels |
+| `core-test` | Reading lists, tabs and cursor, favorites, retry rules, saving, lists loaded by address, updates, and how long one button takes with 10,000 channels |
 | `text-test` | Whether every text fits its place in three languages and two resolutions, missing glyphs, and the contrast of each theme |
 | `stream_test.py` | Real playback from a local HTTP and HTTPS server, fast switching, failures, rejected certificates, loading channel lists (names starting with `list_`) |
 | `soak.py` | Memory and dropouts over a long time of TV and radio |
 | `input_test.py` | Buttons only, touch only, and the corners of the rows, in both resolutions. A test that fails is repeated four times slower, to tell a busy PC from a real problem |
 | `phone_test.py` | Adding channels over HTTP while the QR code is open: wrong codes, broken requests, slow connections, lists, and refusal once it is closed. Uses ports from 8090 |
+| `update_test.py` | A made-up release server and a made-up card: checking, downloading, resuming after a dropped connection, damaged files, a full card, and power cuts while the new version is put in place |
 | `install_test.sh` | Unpacks the ZIP and starts it with its own scripts: installing over an old version, quitting, removing. Needs qemu |
 | `ui-shots.sh` | Pictures of the main screens in five themes, three languages and two resolutions. `BA_THEMES=wave BA_LANGS=zh` picks some of them |
 
@@ -87,12 +89,12 @@ A build made with `-DCMAKE_CXX_FLAGS="-fsanitize=address,undefined"` can be test
 
 | Folder | Contents |
 | --- | --- |
-| `src/core` | Lists, saved state, screens, playback rules and the phone page. Uses no SDL, FFmpeg or sockets |
+| `src/core` | Lists, saved state, screens, playback rules, the phone page and the update rules. Uses no SDL, FFmpeg or sockets |
 | `src/player` | The FFmpeg player, downloads, and stand-ins for tests |
 | `src/ui` | Fonts and the drawing of both screens. `views.cpp` decides what goes where; each theme's colors and shapes are in `theme_*.cpp` |
 | `src/platform` | Panels, buttons, touch, the lid, backlights, where files are kept, and the phone's connection. Differences between handhelds stay here |
 | `src/third_party` | QR Code generator 1.8.0 (Project Nayuki, MIT), unchanged |
-| `packaging/store` | The entry in BananaOS's Apps menu and the script that starts the app |
+| `packaging/store` | The entry in BananaOS's Apps menu and the scripts that start and update the app |
 
 ## Themes
 
@@ -137,6 +139,17 @@ Every text on the screen is in one table, [`src/core/strings.inc`](../src/core/s
 - Limits: 16 KB of headers, 4 MB of body, 8 connections. The page has no scripts, and the response headers forbid them too.
 - Its texts are in `strings.inc` with width 0.
 - Channels are only written to `phone-tv.m3u` and `phone-radio.m3u`, up to 5 MB each. If the same ID is also in the user's `tv.m3u` or `radio.m3u`, the user's file wins.
+
+## Updates
+
+The app asks GitHub for the latest release of this repository, a few seconds after it starts and when the user chooses to. Downloading and restarting only happen when the user chooses them.
+
+- `src/player/updater.cpp` downloads the ZIP into `.update` in the app's folder, over HTTPS only, and compares it with the size and SHA-256 that GitHub gives for it. Then it is unpacked there. Nothing of the installed app has changed so far.
+- At the next start, `launch.sh` runs the new version's own `put.sh`, which copies the files over the old ones and `VERSION` last. If the power goes in between, the download is still complete in `.update`, and the next start does it again.
+- `launch.sh` is replaced by renaming, so it is never half written. Keep it small.
+- `put.sh` never touches `banana/air`, where channels and settings are.
+- For this to work, a release needs a tag such as `v0.1.2` and the file `Banana-Air-v0.1.2-rgds.zip`.
+- `BANANA_AIR_UPDATE=http://127.0.0.1:8000/x` makes the app look for `latest` there instead of GitHub, for tests.
 
 ## Changes to FFmpeg
 

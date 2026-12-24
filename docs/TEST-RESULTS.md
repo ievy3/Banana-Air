@@ -1,10 +1,10 @@
-# Test results for Banana Air 0.1.0
+# Test results for Banana Air 0.1.1
 
 Checked between 23 and 25 December 2026. "Not checked" means exactly that: nobody has seen it work yet.
 
 **In short:** both screens, buttons, touch, a few real TV and radio streams, country lists, fill screen and quitting have been checked on an RG DS and an RG DS Plus with BananaOS 0.8.1. **How anything sounds has not been checked by ear**, because the handhelds were operated over the network at volume 0. Headphones, Bluetooth, a real phone, the lid, battery use and long playback on a handheld are also still open.
 
-Test builds were numbered 0.0.1 to 0.0.18. 0.1.0 was the first public release and the same program as 0.0.18.
+Test builds were numbered 0.0.1 to 0.0.18. 0.1.0 was the first public release and the same program as 0.0.18. 0.1.1 adds updating from inside the app.
 
 ## Where it was checked
 
@@ -13,7 +13,7 @@ Test builds were numbered 0.0.1 to 0.0.18. 0.1.0 was the first public release an
 | PC | WSL Ubuntu 24.04, x86_64, with SDL's drivers for tests without a screen or sound card | What is drawn, input, playback rules, network handling |
 | ARM64 | The program for the handhelds, run with qemu 8.2.2, glibc 2.41 from a BananaOS build | That the shipped files run and play. Says nothing about speed |
 | RG DS | BananaOS 0.8.1. Test versions 0.0.16 to 0.0.18 | Screens captured over SSH, buttons and touch sent as input events. During one run someone also pressed the real buttons, and those plays are included |
-| RG DS Plus | BananaOS 0.8.1. Test versions 0.0.3 to 0.0.16, 0.1.0 | The same. The screens were captured, not looked at, and the buttons were not pressed by hand |
+| RG DS Plus | BananaOS 0.8.1. Test versions 0.0.3 to 0.0.16, 0.1.0 and 0.1.1 | The same. The screens were captured, not looked at, and the buttons were not pressed by hand |
 
 All automatic tests use test signals from a local server. The streams on the handhelds were real ones.
 
@@ -33,6 +33,17 @@ All automatic tests use test signals from a local server. The streams on the han
 | 30 minutes of TV and 30 minutes of radio | Passed with 0.0.1. No dropouts, memory did not grow | Not checked |
 
 ## Features
+
+### Updates (0.1.1)
+
+| Item | PC | Handhelds |
+| --- | --- | --- |
+| Checking for a new version | Passed, also against GitHub itself | RG DS Plus: asked GitHub 7 seconds after the start and showed that 0.1.0 is the newest. RG DS: not checked |
+| Downloading | Passed. Resumes after dropped connections. Version 0.1.0 was downloaded from GitHub and its SHA-256 matched | RG DS Plus: a build that called itself 0.0.9 downloaded 0.1.0 from GitHub over Wi-Fi in a few seconds while a traffic camera went on playing. RG DS: not checked |
+| Restarting with the new version | Passed. Every file is the new one, files that are gone are removed, and channels and settings are unchanged | RG DS Plus: 0.1.1 replaced itself with a test version 0.1.2 served on the device and started again. All 55 files matched the new ZIP, leftover files were gone, and channels and settings were unchanged. RG DS: not checked |
+| Refusals | Passed: a damaged file, a full card, no release, only an older release, GitHub refusing. Nothing of the installed app changes | Not checked |
+| Power cut while files are put in place | Passed. Killed at random moments in 40 rounds; the next start always finished the job, and `launch.sh` was always whole | Not checked by pulling the power |
+| Another version copied to the card by hand in the meantime | Passed. That one stays | Not checked |
 
 ### Languages and themes
 
@@ -134,11 +145,12 @@ First picture or sound on the PC comes from a local server, so real streams take
 
 | Test | Result |
 | --- | --- |
-| `core-test` | 9,843 checks, 0 failed. The same on ARM64 |
-| `text-test` | 3,403 texts and glyphs, 285 contrasts, 38 checks of the smooth font, 8 credits, 0 failed. The same on ARM64 |
+| `core-test` | 10,070 checks, 0 failed. The same on ARM64 |
+| `text-test` | 3,691 texts and glyphs, 285 contrasts, 38 checks of the smooth font, 8 credits, 0 failed. The same on ARM64 |
 | `stream_test.py` | 65 tests, 0 failed. On ARM64, `list_play` and the seven gzip tests: 0 failed |
 | `input_test.py` | 24 tests, 0 failed |
 | `phone_test.py` | 8 tests, 0 failed |
+| `update_test.py` | 10 tests, 0 failed. Four deliberate mistakes in the scripts were all caught |
 | `install_test.sh` (ARM64) | 13 checks, 0 failed |
 | ASan and UBSan (0.0.3) | 0 errors in `core-test`, `text-test`, and selected input, phone and playback tests |
 | TSan, ASan and UBSan for the sound device (0.0.7) | 0 warnings while several threads called it at random for 12 seconds |

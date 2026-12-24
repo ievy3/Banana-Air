@@ -8,11 +8,18 @@ Banana Air 是一款在 BananaOS（RG DS、RG DS Plus）上看网络电视、听
 
 ## 安装
 
-1. 把 `Banana-Air-v0.1.0-rgds.zip` 解压到装有 BananaOS 的 SD 卡的根目录（有 `roms` 和 `banana` 文件夹的位置）。`store/tiles` 里出现 `Banana Air.sh`，`store/apps` 里出现 `bananaair` 文件夹就对了。
+1. 把下载的 ZIP（`Banana-Air-v…-rgds.zip`）解压到装有 BananaOS 的 SD 卡的根目录（有 `roms` 和 `banana` 文件夹的位置）。`store/tiles` 里出现 `Banana Air.sh`，`store/apps` 里出现 `bananaair` 文件夹就对了。
 2. 在 BananaOS 的 **Apps** 中运行 **Banana Air**。
 3. 在首个画面按 A 添加频道。可以用手机发送地址，也可以选择国家或地区来获取电视或电台列表。还可以自己把频道文件放到卡上。
 
-新版本发布在 [github.com/ievy3/Banana-Air](https://github.com/ievy3/Banana-Air/releases/latest)。更新时，解压到同一位置并覆盖即可。频道文件、收藏和设置单独保存在 `banana/air` 中，不受影响。
+## 更新
+
+打开 **START → 设置 → 更新与鸣谢**，选择 **检查更新**。如果有新版本，选择 **下载**，完成后选择 **立即重启应用**。下载时可以继续观看。如果没有重启就退出，下次启动应用时会安装新版本。频道文件、收藏和设置单独保存在 `banana/air` 中，不受影响。
+
+- 应用启动几秒后也会向 GitHub 查询是否有新版本，如果有，会在频道列表中提示，但不会自动下载。不想查询时，请在同一窗口关闭 **启动时检查更新**。
+- 下载大小约 20 MB，存储卡需要约 100 MB 可用空间。文件经过校验后才会替换，因此文件损坏或连接中断时，当前版本保持不变。
+- 安装过程中即使断电，下次启动时也会继续完成。
+- 0.1.0 还没有这个功能。请从 [github.com/ievy3/Banana-Air](https://github.com/ievy3/Banana-Air/releases/latest) 下载一次最新的 ZIP，解压到同一位置并覆盖。这种方法随时都可以使用。
 
 ## 切换语言
 
@@ -148,6 +155,6 @@ https://example.invalid/live/index.m3u8
 
 ## 鸣谢与许可证
 
-Banana Air 由 [Noctil Patchworks (@ievy3)](https://github.com/ievy3) 制作。应用版本以及内含的库和字体可在 **START → 设置 → 鸣谢** 中查看。
+Banana Air 由 [Noctil Patchworks (@ievy3)](https://github.com/ievy3) 制作。应用版本以及内含的库和字体可在 **START → 设置 → 更新与鸣谢 → 鸣谢** 中查看。
 
 Banana Air 采用 MIT 许可证。只要保留版权声明和许可声明，任何人都可以使用、修改和分发。内含的库和字体各自遵循自己的许可证。许可证全文和清单在安装文件夹的 `licenses` 中。

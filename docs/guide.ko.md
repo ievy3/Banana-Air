@@ -8,11 +8,18 @@ BananaOS(RG DS, RG DS Plus)에서 인터넷 TV와 라디오를 듣고 보는 앱
 
 ## 설치
 
-1. `Banana-Air-v0.1.0-rgds.zip`을 BananaOS가 든 SD 카드의 맨 위 폴더(`roms`와 `banana` 폴더가 있는 곳)에 풉니다. `store/tiles` 안에 `Banana Air.sh`가, `store/apps` 안에 `bananaair` 폴더가 생기면 됩니다.
+1. 내려받은 ZIP(`Banana-Air-v…-rgds.zip`)을 BananaOS가 든 SD 카드의 맨 위 폴더(`roms`와 `banana` 폴더가 있는 곳)에 풉니다. `store/tiles` 안에 `Banana Air.sh`가, `store/apps` 안에 `bananaair` 폴더가 생기면 됩니다.
 2. BananaOS의 **Apps**에서 **Banana Air**를 실행합니다.
 3. 첫 화면에서 A를 눌러 채널을 추가합니다. 휴대폰으로 주소를 보내거나, 나라를 골라 TV나 라디오 목록을 받을 수 있습니다. 채널 파일을 카드에 직접 넣어도 됩니다.
 
-새 버전은 [github.com/ievy3/Banana-Air](https://github.com/ievy3/Banana-Air/releases/latest)에 올라옵니다. 같은 자리에 덮어쓰면 됩니다. 채널 파일, 즐겨찾기, 설정은 `banana/air`에 따로 있어서 바뀌지 않습니다.
+## 업데이트
+
+**START → 설정 → 업데이트와 크레딧**에서 **새 버전 확인**을 고릅니다. 새 버전이 있으면 **받기**를 고르고, 다 받으면 **지금 다시 시작**을 고릅니다. 받는 동안 방송을 계속 볼 수 있습니다. 다시 시작하지 않고 앱을 끄면 다음에 켤 때 새 버전으로 바뀝니다. 채널 파일, 즐겨찾기, 설정은 `banana/air`에 따로 있어서 바뀌지 않습니다.
+
+- 앱을 켜고 몇 초 뒤에도 깃허브에 새 버전이 있는지 물어보고, 있으면 채널 목록에서 알려 줍니다. 저절로 내려받지는 않습니다. 묻지 않게 하려면 같은 창에서 **켤 때 새 버전 확인**을 끕니다.
+- 받는 크기는 20MB쯤이고, 카드에 100MB쯤 비어 있어야 합니다. 받은 파일을 확인한 뒤에 바꾸므로, 파일이 깨졌거나 연결이 끊기면 지금 버전이 그대로 남습니다.
+- 새 버전을 넣는 도중에 전원이 꺼져도 다음에 켤 때 마저 넣습니다.
+- 0.1.0에는 이 기능이 없습니다. [github.com/ievy3/Banana-Air](https://github.com/ievy3/Banana-Air/releases/latest)에서 새 ZIP을 한 번 받아 같은 자리에 덮어써 주세요. 이 방법은 언제든 쓸 수 있습니다.
 
 ## 언어 바꾸기
 
@@ -148,6 +155,6 @@ https://example.invalid/live/index.m3u8
 
 ## 크레딧과 라이선스
 
-[Noctil Patchworks (@ievy3)](https://github.com/ievy3)가 만들었습니다. 앱의 버전과 함께 넣은 라이브러리, 글꼴은 **START → 설정 → 크레딧**에서 볼 수 있습니다.
+[Noctil Patchworks (@ievy3)](https://github.com/ievy3)가 만들었습니다. 앱의 버전과 함께 넣은 라이브러리, 글꼴은 **START → 설정 → 업데이트와 크레딧 → 크레딧**에서 볼 수 있습니다.
 
 Banana Air는 MIT 라이선스입니다. 저작권과 라이선스 표시만 남기면 누구나 쓰고, 고치고, 나눠 줄 수 있습니다. 함께 넣은 라이브러리와 글꼴은 각각의 라이선스를 따릅니다. 전문과 목록은 설치 폴더의 `licenses`에 있습니다.

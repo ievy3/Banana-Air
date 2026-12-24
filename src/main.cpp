@@ -105,11 +105,14 @@ int main(int argc, char** argv)
 		auto speaker = std::make_shared<Speaker>();
 		std::unique_ptr<IScreenPlayer> player = opt.mock ? makeMockPlayer() : makeFfPlayer(findCaFile(), 720, speaker);
 		std::unique_ptr<IFetcher> fetcher = opt.mock ? makeMockFetcher() : makeFetcher(findCaFile());
-		App app(*player, storage, fetcher.get());
+		std::unique_ptr<IUpdater> updater = opt.mock ? makeMockUpdater() : makeUpdater(findCaFile());
+		App app(*player, storage, fetcher.get(), updater.get());
+		app.lookAtStart = opt.script.empty() || getenv("BANANA_AIR_UPDATE");	// 시험할 때마다 깃허브에 묻지 않게
 		app.onCue = [&](Cue c, int volume) { speaker->play(c, volume); };
 		auto ticks = [] { return (int64_t)SDL_GetTicks64(); };
 		// 목록의 주소와 이름은 적지 않는다. 0번은 새로 넣으려다 받지 못한 목록이다
 		app.onList = [&](int id, Err e, int n) { int64_t t = ticks(); printf("%lld.%03lld list %d %s\n", (long long)(t / 1000), (long long)(t % 1000), id, n >= 0 ? ("channels=" + std::to_string(n)).c_str() : e == Err::None ? "nothing usable" : errKey(e)); };
+		app.onUpdate = [&](const std::string& what) { int64_t t = ticks(); printf("%lld.%03lld update: %s\n", (long long)(t / 1000), (long long)(t % 1000), what.c_str()); };
 		app.start(ticks());
 		PhoneServer phone;
 		PhonePage phonePage;
@@ -214,8 +217,8 @@ int main(int argc, char** argv)
 				{
 					auto& v = app.volumeCard();
 					std::string card = v.percent < 0 ? "-" : (v.device ? "device:" : "app:") + std::to_string(v.percent);
-					printf("state %s ch=%s title=\"%s\" err=%s screen=%s cursor=%d tab=%d modal=%d fav=%d vol=%d menu=%d card=%s lang=%s theme=%s find=\"%s\" found=%d letter=%d sleep=%d off=%d fill=%d phone=%s frames=%lld slow=%lld top=%lld bottom=%lld\n", stateName(app.playback().state()), app.playback().channel().id.c_str(),
-						app.playback().title().c_str(), errKey(app.playback().error()), app.screen() == Screen::List ? "list" : "player", app.cursor(), (int)app.tab(), (int)app.modal(), (int)app.state().favorites.size(), app.state().volume, app.state().menuSounds, card.c_str(), langKey(app.state().lang), themeKey(app.state().theme), app.finder().text().c_str(), (int)app.finder().found().size(), app.letter(), app.sleepLeft(), (int)app.panelsOff(), (int)app.state().fill, app.phone().c_str(), (long long)frames, (long long)slow, (long long)drewTop, (long long)drewBottom);
+					printf("state %s ch=%s title=\"%s\" err=%s screen=%s cursor=%d tab=%d modal=%d fav=%d vol=%d menu=%d card=%s lang=%s theme=%s find=\"%s\" found=%d letter=%d sleep=%d off=%d fill=%d upd=%d phone=%s frames=%lld slow=%lld top=%lld bottom=%lld\n", stateName(app.playback().state()), app.playback().channel().id.c_str(),
+						app.playback().title().c_str(), errKey(app.playback().error()), app.screen() == Screen::List ? "list" : "player", app.cursor(), (int)app.tab(), (int)app.modal(), (int)app.state().favorites.size(), app.state().volume, app.state().menuSounds, card.c_str(), langKey(app.state().lang), themeKey(app.state().theme), app.finder().text().c_str(), (int)app.finder().found().size(), app.letter(), app.sleepLeft(), (int)app.panelsOff(), (int)app.state().fill, (int)app.update(), app.phone().c_str(), (long long)frames, (long long)slow, (long long)drewTop, (long long)drewBottom);
 				}
 				else if (pushButton(s, true)) pushButton(s, false);
 				else { printf("unknown step: %s\n", s.c_str()); rc = 2; break; }
@@ -298,6 +301,7 @@ int main(int argc, char** argv)
 			waitMs = std::min(waitMs, plat.device() ? 12 : 16);
 		}
 		app.shutdown();
+		if (app.restarting()) rc = 75;		// run.sh가 새 버전을 넣고 다시 켠다
 		player->close();
 		player.reset();
 		speaker->close();		// 끊을 수 없는 연결이 아직 쥐고 있을 수 있어 지우지 않고 닫는다

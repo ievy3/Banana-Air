@@ -55,17 +55,18 @@ Pick a channel on the bottom screen and it plays on the top one. You can keep lo
 
 - **In English, Korean and Simplified Chinese.**
 - **Five themes:** three in pixel art, and a plain black and a plain white one.
+- **Updates from inside the app.** It tells you when there is a new version, and installs it when you say so.
 - **Its own volume**, separate from the device's, and menu sounds with their own volume that stay silent while a channel is on.
 
 ## Install
 
-You need an RG DS or RG DS Plus with BananaOS, Wi-Fi, and about 40 MB free on the card.
+You need an RG DS or RG DS Plus with BananaOS, Wi-Fi, and about 40 MB free on the card (100 MB to update from inside the app).
 
-1. Download `Banana-Air-v0.1.0-rgds.zip` from the [latest release](https://github.com/ievy3/Banana-Air/releases/latest).
+1. Download the ZIP from the [latest release](https://github.com/ievy3/Banana-Air/releases/latest).
 2. Unzip it into the top folder of the SD card that holds BananaOS, the one with the `roms` and `banana` folders in it.
 3. Open **Banana Air** from **Apps**, and press A on the first screen to add channels.
 
-To update, unzip the new version over the old one. Your channels, favorites and settings are in `banana/air` and stay as they are. How to uninstall is in the [user guide](docs/guide.md#uninstalling).
+To update, open **START → Settings → Updates and credits** in the app. Version 0.1.0 can't do this yet: unzip the new version over it once. Your channels, favorites and settings are in `banana/air` and stay as they are. How to uninstall is in the [user guide](docs/guide.md#uninstalling).
 
 ## Buttons
 
@@ -87,8 +88,8 @@ Search, the sleep timer, the phone page and what the error messages mean are exp
 
 | Handheld | BananaOS | Banana Air | What was checked |
 | --- | --- | --- | --- |
-| RG DS | 0.8.1 | up to test version 0.0.18, the same program as 0.1.0 | Both screens, buttons, touch, a few real TV and radio streams, a country's radio list, fill screen, screen off, quitting |
-| RG DS Plus | 0.8.1 | 0.1.0 | Both screens, buttons, touch, a few real TV and radio streams, country lists, fill screen, the five themes, the phone page, menu sounds, quitting |
+| RG DS | 0.8.1 | up to test version 0.0.18, the same program as 0.1.0. Updating from inside the app is not checked | Both screens, buttons, touch, a few real TV and radio streams, a country's radio list, fill screen, screen off, quitting |
+| RG DS Plus | 0.8.1 | 0.1.0, and updating in 0.1.1 | Both screens, buttons, touch, a few real TV and radio streams, country lists, fill screen, the five themes, the phone page, menu sounds, updating from inside the app, quitting |
 
 This was done over the network by a script, at volume 0 and for a few minutes at a time. Some of it was checked in earlier test versions. **Still to be checked by a person:** the sound itself, headphones and Bluetooth, the phone page on a real phone, longer playback, battery use, and closing the lid. The full record is in the [test results](docs/TEST-RESULTS.md).
 
@@ -98,6 +99,7 @@ Something doesn't work? Please [open an issue](https://github.com/ievy3/Banana-A
 
 - **The public lists are not from broadcasters.** iptv-org and Radio Browser collect addresses that their users found. Some channels don't play, some only open in their own country, and for some it isn't clear whether the broadcaster allows the address. Watch and listen only to what you are allowed to use.
 - **What you play is not reported** to either of them. The app only downloads the list you choose.
+- **When it starts, the app asks GitHub whether there is a new version.** You can turn that off in Settings. Nothing is downloaded until you choose it.
 - **No DRM and no accounts.** Channels that need either won't play.
 - **Up to 720p.** If a channel offers several qualities, the app picks the best one up to 720p. A channel that comes only in 1080p may stutter. If a server takes longer than 12 seconds to send a first picture, the channel doesn't open.
 - **There is no TV guide and no recording**, and closing the lid or leaving the app stops the channel.

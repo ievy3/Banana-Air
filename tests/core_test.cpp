@@ -61,6 +61,23 @@ struct FakeFetcher : IFetcher
 	void fail(Err e) { Result r; r.err = e; q.push_back({r, ""}); }
 };
 
+struct FakeUpdater : IUpdater
+{
+	std::string kept;
+	bool can = true, on = false;
+	int looks = 0, fetches = 0, stops = 0, pct = 0;
+	std::deque<Result> q;
+	std::string installed() const override { return "0.1.1"; }
+	bool usable() const override { return can; }
+	std::string waiting() const override { return kept; }
+	void look() override { looks++; on = true; q.clear(); }
+	void fetch(const Release&) override { fetches++; on = true; q.clear(); pct = 0; }
+	bool poll(Result& r) override { if (!on || q.empty()) return false; r = q.front(); q.clear(); on = false; return true; }
+	int percent() const override { return pct; }
+	void cancel() override { stops++; on = false; }
+	void answer(UpErr why, const std::string& version = "", Err net = Err::None) { Result r; r.why = why; r.net = net; r.release.version = version; r.release.size = 20294412; q.push_back(r); }
+};
+
 static std::string tempDir()
 {
 	char t[] = "/tmp/banana-air-test-XXXXXX";
@@ -83,8 +100,10 @@ struct Fixture
 	Storage storage{dir + "/banana/air"};
 	FakePlayer player;
 	FakeFetcher net;
+	FakeUpdater upd;
 	std::unique_ptr<App> app;
 	int64_t now = 1000;
+	bool looking = false;
 	Fixture(int tv = 10, int radio = 8)
 	{
 		storage.prepare();
@@ -93,7 +112,7 @@ struct Fixture
 		launch();
 	}
 	~Fixture() { std::string c = "rm -rf '" + dir + "'"; if (dir.find("/tmp/banana-air-test-") == 0 && system(c.c_str())) {} }
-	void launch() { app.reset(new App(player, storage, &net)); app->start(now); }
+	void launch() { app.reset(new App(player, storage, &net, &upd)); app->lookAtStart = looking; app->start(now); }
 	void press(std::initializer_list<Btn> bs) { for (Btn b : bs) { now += 50; app->button(b, now); } }
 	void run(int ms) { for (int t = 0; t < ms; t += 50) { now += 50; app->tick(now); } }
 	void playing() { player.push(PlayerEvent::FirstOutput, player.last()); run(50); }
@@ -600,12 +619,18 @@ static void testMenusAndExit()
 	for (Btn close : {Btn::A, Btn::B})
 	{
 		f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::Right, Btn::Left});
-		CHECK(f.app->modal() == Modal::Settings && f.app->modalCursor() == App::CreditsRow);
+		CHECK(f.app->modal() == Modal::Settings && f.app->modalCursor() == App::AboutRow);
+		f.press({Btn::A, Btn::Down, Btn::Down, Btn::Down});
+		CHECK(f.app->modal() == Modal::About && f.app->modalCursor() == App::CreditsItem);
 		f.press({Btn::A});
 		CHECK(f.app->modal() == Modal::Credits);
 		f.press({Btn::Up, Btn::Down, Btn::Left, Btn::Right, Btn::X, Btn::Y, Btn::L, Btn::R, Btn::Select, Btn::Start});
 		CHECK(f.app->modal() == Modal::Credits);
-		f.press({close});
+		f.press({close});		// 연 창으로 하나씩 돌아간다
+		CHECK(f.app->modal() == Modal::About && f.app->modalCursor() == App::CreditsItem);
+		f.press({Btn::B});
+		CHECK(f.app->modal() == Modal::Settings && f.app->modalCursor() == App::AboutRow);
+		f.press({Btn::B});
 		CHECK(f.app->modal() == Modal::None && f.app->screen() == Screen::List);
 	}
 	f.press({Btn::B, Btn::Right, Btn::A});
@@ -641,12 +666,17 @@ static void testMenusAndExit()
 	EQ((int)g.app->modalItems().size(), lay::ModalRows);		// 메뉴와 설정은 밀지 않고 한눈에 보인다
 	g.tapRect(lay::modalRow(4));
 	EQ((int)g.app->modalItems().size(), lay::ModalRows);
-	g.tapRect(lay::modalRow(App::CreditsRow));
+	g.tapRect(lay::modalRow(App::AboutRow));
+	CHECK(g.app->modal() == Modal::About);
+	g.tapRect(lay::modalRow(App::CreditsItem));
 	CHECK(g.app->modal() == Modal::Credits);
 	g.tapRect(lay::modalRow(3));		// 읽기만 하는 화면이라 눌러도 그대로
 	CHECK(g.app->modal() == Modal::Credits);
-	g.tapRect(lay::modalClose());
-	CHECK(g.app->modal() == Modal::None);
+	for (Modal m : {Modal::About, Modal::Settings, Modal::None})
+	{
+		g.tapRect(lay::modalClose());
+		CHECK(g.app->modal() == m);
+	}
 	g.tapRect(lay::control(3));
 	g.tapRect(lay::modalRow(6));
 	CHECK(g.app->modal() == Modal::Exit);
@@ -656,6 +686,124 @@ static void testMenusAndExit()
 	g.tapRect(lay::foot(2));
 	g.tapRect(lay::confirm(1));
 	CHECK(g.app->quitting());
+}
+
+static void testUpdate()
+{
+	// 릴리스 안내: 이 앱의 설치 ZIP이 제대로 적힌 것만 받는다
+	const std::string files = "https://github.com/ievy3/Banana-Air/releases/download/", sum(64, 'a');
+	auto json = [&](const std::string& tag, const std::string& name, const std::string& url, const std::string& size, const std::string& digest, const std::string& more = "") {
+		return "{\"tag_name\":\"" + tag + "\",\"body\":\"\\uc0c8 \\\"x\\\"\"" + more + ",\"assets\":[{\"name\":\"ffmpeg-7.1.3.tar.xz\",\"size\":5},{\"name\":\"" + name + "\",\"size\":" + size +
+			",\"digest\":" + digest + ",\"browser_download_url\":\"" + url + "\"}]}";
+	};
+	const std::string zip = "Banana-Air-v0.1.2-rgds.zip", url = files + "v0.1.2/" + zip, good = "\"sha256:" + sum + "\"";
+	Release r;
+	CHECK(parseRelease(json("v0.1.2", zip, url, "20294412", good), files, r));
+	CHECK(r.version == "0.1.2" && r.url == url && r.size == 20294412 && r.sha256 == sum);
+	Release none;
+	for (auto& bad : {json("v0.1.2", zip, "https://example.invalid/" + zip, "5", good), json("v0.1.2", zip, "http" + url.substr(5), "5", good), json("v0.1.2", zip, url, "0", good), json("v0.1.2", zip, url, "999999999", good),
+		json("v0.1.2", zip, url, "5", "null"), json("v0.1.2", zip, url, "5", "\"sha256:abc\""), json("v0.1.2", zip, url, "5", "\"md5:" + sum + "\""), json("v0.1.3", zip, url, "5", good), json("../1", zip, url, "5", good),
+		json("v0.1.2-beta", zip, url, "5", good), json("v", zip, url, "5", good), json("v0.1.2", zip, url, "5", good, ",\"draft\":true"), json("v0.1.2", zip, url, "5", good, ",\"prerelease\":true"), std::string("{}"), std::string("<html>"), std::string()})
+		CHECK(!parseRelease(bad, files, none) && none.version.empty());
+	CHECK(compareVersions("0.1.10", "0.1.9") > 0 && compareVersions("0.1.0", "0.1.0") == 0 && compareVersions("0.0.18", "0.1.0") < 0 && compareVersions("0.1", "0.1.0") == 0 && compareVersions("1.0", "0.9.9") > 0);
+
+	// 켜고 6초 뒤에 한 번 묻는다. 새것이면 목록에서 한 번 알리고, 받기는 고를 때만 한다
+	Fixture f(10, 3);
+	f.looking = true;
+	f.launch();
+	f.run(5900);
+	EQ(f.upd.looks, 0);
+	f.run(200);
+	EQ(f.upd.looks, 1);
+	f.press({Btn::A});		// 재생 화면에 있는 동안에는 알리지 않는다
+	f.playing();
+	f.upd.answer(UpErr::None, "0.1.2");
+	f.run(1000);
+	CHECK(f.app->update() == Upd::Found && f.app->toast().empty());
+	f.press({Btn::Select});
+	f.run(100);
+	EQ(f.app->toast(), tr(S::UpdNews, "0.1.2"));
+	f.run(7000);
+	CHECK(f.app->toast().empty() && f.upd.fetches == 0 && f.st() != PlayState::Stopped);
+	auto about = [&] { f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Right, Btn::Left, Btn::B}); f.press({Btn::Start}); f.tapRect(lay::modalRow(4)); f.tapRect(lay::modalRow(App::AboutRow)); CHECK(f.app->modal() == Modal::About); };
+	auto item = [&] { return f.app->modalItems()[App::UpdateItem]; };
+	about();
+	EQ(item(), std::string("Download 0.1.2"));
+	EQ(f.app->updateNote(), tr(S::UpdFoundNote, "20"));
+
+	// 받기: 비율이 바뀔 때만 다시 그리고, 그만둘 수 있고, 다 받아도 저절로 다시 켜지 않는다
+	f.press({Btn::A});
+	CHECK(f.app->update() == Upd::Loading && f.upd.fetches == 1);
+	unsigned rev = f.app->revision();
+	f.upd.pct = 45;
+	f.app->tick(f.now += 50);
+	CHECK(f.app->revision() != rev && item() == "Stop downloading\t45%");
+	f.press({Btn::A});
+	CHECK(f.app->update() == Upd::Found && f.upd.stops == 1);
+	f.press({Btn::A});
+	f.upd.answer(UpErr::Net, "", Err::Network);
+	f.run(50);
+	CHECK(f.app->update() == Upd::Failed && item() == "Retry" && f.app->updateNote() == tr(S::UpdNet));
+	f.press({Btn::A});		// 끊긴 것은 바로 다시 받고, 깨진 것은 새로 확인한다
+	CHECK(f.app->update() == Upd::Loading && f.upd.fetches == 3);
+	f.upd.answer(UpErr::Damaged);
+	f.run(50);
+	CHECK(f.app->update() == Upd::Failed && f.app->updateNote() == tr(S::UpdDamaged));
+	f.press({Btn::A});
+	CHECK(f.app->update() == Upd::Looking && f.upd.looks == 2);
+	f.press({Btn::A, Btn::A});
+	EQ(f.upd.looks, 2);
+	f.upd.answer(UpErr::None, "0.1.2");
+	f.run(50);
+	f.press({Btn::A, Btn::B, Btn::B});
+	f.upd.answer(UpErr::None);
+	f.run(100);
+	CHECK(f.app->update() == Upd::Ready && !f.app->quitting() && f.app->toast() == tr(S::UpdReadySay));
+	about();
+	EQ(item(), std::string("Restart now"));
+	f.press({Btn::A});
+	CHECK(f.app->quitting() && f.app->restarting());
+
+	// 켤 때 확인하기를 끄면 묻지 않고, 저장된다. 저절로 본 것이 실패하면 조용히 넘어간다
+	f.launch();
+	f.run(6100);
+	f.upd.answer(UpErr::Net, "", Err::Network);
+	f.run(100);
+	CHECK(f.app->update() == Upd::Idle && f.app->toast().empty());
+	about();
+	f.press({Btn::A});
+	f.upd.answer(UpErr::None, "0.1.0");		// 깃허브의 것이 더 옛것
+	f.run(50);
+	CHECK(f.app->update() == Upd::Latest && f.app->updateNote() == tr(S::UpdLatest));
+	for (auto& c : {std::make_pair(UpErr::Nothing, S::UpdNothing), std::make_pair(UpErr::Space, S::UpdSpace)})
+	{
+		f.press({Btn::A});
+		f.upd.answer(c.first);
+		f.run(50);
+		EQ(f.app->updateNote(), std::string(tr(c.second)));
+	}
+	f.press({Btn::A});
+	f.upd.answer(UpErr::Net, "", Err::Denied);
+	f.run(50);
+	EQ(f.app->updateNote(), std::string(tr(S::UpdBusy)));
+	f.press({Btn::Down, Btn::Right});
+	CHECK(!f.app->state().updates);
+	f.app->shutdown();
+	int looks = f.upd.looks;
+	f.launch();
+	f.run(10000);
+	CHECK(f.upd.looks == looks && !f.app->state().updates && !f.app->restarting());
+
+	// 이미 받아 둔 것이 있거나, 스스로 바꿀 수 없는 곳에 있는 앱
+	f.upd.kept = "0.1.2";
+	f.launch();
+	CHECK(f.app->update() == Upd::Ready && f.app->release().version == "0.1.2");
+	f.upd.kept.clear();
+	f.upd.can = false;
+	f.launch();
+	about();
+	f.press({Btn::A});
+	CHECK(f.app->update() == Upd::Off && f.upd.looks == looks && f.app->updateNote() == tr(S::UpdOff));
 }
 
 static void testLanguage()
@@ -2637,6 +2785,7 @@ int main()
 	testReload();
 	testFavoritesRecent();
 	testMenusAndExit();
+	testUpdate();
 	testLanguage();
 	testTheme();
 	testFill();

@@ -578,7 +578,7 @@ namespace ba
 				}
 				return;
 			}
-			static const S titles[] = {S::None, S::Menu, S::TitleGroups, S::TitleDetail, S::TitleSettings, S::TitleReport, S::None, S::TitlePhone, S::None, S::TitleCredits, S::None, S::TitlePhone, S::TitleCountries, S::None, S::None};
+			static const S titles[] = {S::None, S::Menu, S::TitleGroups, S::TitleDetail, S::TitleSettings, S::TitleReport, S::None, S::TitlePhone, S::None, S::TitleCredits, S::None, S::TitlePhone, S::TitleCountries, S::None, S::None, S::TitleAbout};
 			c.fill({0, 0, 640, 480}, t.Bg);
 			if (m == Modal::Search) drawSearch(c, t, a);
 			else c.text(m == Modal::List ? a.picked() ? a.picked()->label() : "" : tr(titles[(int)m]) + std::string(m == Modal::Countries ? std::string(" · ") + kindName(a.countriesOf()) : ""), 28, 37, Font::Title, t.Cream, Align::Left, 470);
@@ -646,8 +646,13 @@ namespace ba
 					if (chosen) c.pixels(art::check, right - 22, cy, t.rowText(on, true));
 					c.text(std::to_string(groups[k].count), right - 42, cy, Font::Small, t.rowNote(on), Align::Right);
 				}
-				if (m == Modal::Settings && value.empty()) c.pixels(art::play, right - 23, cy, on ? t.rowValue(true) : t.Muted);	// 다른 창을 여는 줄
-				else if (m == Modal::Settings)
+				bool opens = (m == Modal::Settings && k == App::AboutRow) || (m == Modal::About && k != App::AutoItem);
+				if (opens)		// 다른 창을 열거나 바로 하는 줄
+				{
+					if (a.update() != Upd::Looking || k != App::UpdateItem || m != Modal::About) c.pixels(art::play, right - 23, cy, on ? t.rowValue(true) : t.Muted);
+					c.text(value, right - 44, cy, Font::Body, t.rowValue(on), Align::Right);
+				}
+				else if (m == Modal::Settings || m == Modal::About)
 				{
 					int w = c.text(value, right - 44, cy, Font::Body, t.rowValue(on), Align::Right);
 					c.pixels(art::play, right - 23, cy, on ? t.rowValue(true) : t.Muted);
@@ -656,14 +661,24 @@ namespace ba
 			}
 			if (a.modalTop() > 0) c.pixels(art::up, 320, 80, t.Key);
 			if (a.modalTop() + lay::ModalRows < (int)items.size()) c.pixels(art::down, 320, 427, t.Key);
+			if (m == Modal::About)
+			{
+				const Release& n = a.release();
+				int y = lay::modalRow((int)items.size()).y + 28;
+				auto line = [&](S name, const std::string& v) { c.text(tr(name), 28, y, Font::Small, t.Gray); c.text(v, 160, y, Font::Body, t.Cream); y += 38; };
+				line(S::UpdInstalled, BA_VERSION);
+				if (!n.version.empty()) line(S::UpdNew, n.version);
+				c.text(a.updateNote(), 28, y + 6, Font::Body, a.update() == Upd::Failed ? t.Orange : a.update() == Upd::Ready ? t.Mint : t.Cream, Align::Left, 584);
+			}
 			std::string note;
 			if (!a.toast().empty()) { toastLine(c, t, a, {24, 440, 592, 34}); return; }
 			if (m == Modal::Report) note = tr(S::ReportNote, (int)a.issues().size());
 			else if (m == Modal::Settings)
 			{
 				int k = a.modalCursor(), left = a.sleepLeft();
-				note = k == App::SleepRow ? left ? tr(S::SleepNoteOn, left) : tr(S::SleepNote) : k == App::CreditsRow ? "" : tr(k == App::SoundsRow ? S::SoundsNote : S::SetNote);
+				note = k == App::SleepRow ? left ? tr(S::SleepNoteOn, left) : tr(S::SleepNote) : k == App::AboutRow ? "" : tr(k == App::SoundsRow ? S::SoundsNote : S::SetNote);
 			}
+			else if (m == Modal::About) note = a.modalCursor() == App::AutoItem ? tr(S::UpdAutoNote) : a.modalCursor() == App::UpdateItem ? tr(S::UpdFrom) : "";
 			else if (m == Modal::Menu && !a.writable()) note = tr(S::NotWritable);
 			else if (m == Modal::Add) note = tr(a.modalCursor() == 0 ? S::AddPhoneNote : a.modalCursor() == 1 ? S::AddTvNote : a.modalCursor() == 2 ? S::AddRadioNote : a.modalCursor() - App::AddRows < (int)a.lists().size() ? S::AddListNote : S::AddStopNote);
 			else if (m == Modal::List && a.importing() && a.picked() && a.picked()->id == a.incoming().id) note = tr(S::ListGetting, a.progress());

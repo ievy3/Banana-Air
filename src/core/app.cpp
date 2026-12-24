@@ -10,7 +10,7 @@
 
 namespace ba
 {
-	App::App(IPlayer& p, Storage& s, IFetcher* f) : storage(s), player(p), fetcher(f), pb(p)
+	App::App(IPlayer& p, Storage& s, IFetcher* f, IUpdater* u) : storage(s), player(p), fetcher(f), updater(u), pb(p)
 	{
 		pb.onStarted = [this](const Channel& c) {
 			auto& r = st.recent;
@@ -72,6 +72,12 @@ namespace ba
 			pb.restore(*c, order);
 			orderAll = true;
 			orderN = -1;
+		}
+		if (updater && updater->usable())
+		{
+			news.version = updater->waiting();
+			upd = news.version.empty() ? Upd::Idle : Upd::Ready;
+			if (upd == Upd::Idle && st.updates && lookAtStart) lookAt = now + 6000;	// 화면이 뜨고 Wi-Fi가 붙은 뒤에
 		}
 		if (damaged) say(tr(S::DamagedState), now, 4000);
 		else if (!canWrite) say(tr(S::NotWritable), now, 4000);
@@ -883,6 +889,7 @@ namespace ba
 		while (player.poll(e)) pb.event(e, now);
 		pb.tick(now);
 		pollImport(now);
+		pollUpdate(now);
 		if (pb.state() != before || pb.title() != title) rev++;
 		if (!toastText.empty() && now >= toastUntil) { toastText.clear(); rev++; }
 		if (card.percent >= 0 && now >= cardUntil) { card.percent = -1; rev++; }
@@ -950,6 +957,110 @@ namespace ba
 		rev++;
 	}
 
+	// ---- 새 버전
+
+	void App::lookForUpdate(bool asked)
+	{
+		lookAt = 0;
+		updAsked = asked;
+		upd = Upd::Looking;
+		news = Release();
+		updater->look();
+		rev++;
+	}
+
+	void App::pressUpdate()
+	{
+		heard = Cue::Ok;
+		switch (upd)
+		{
+		case Upd::Off: case Upd::Looking: heard = Cue::No; return;
+		case Upd::Ready: quit = again = true; return;
+		case Upd::Loading:
+			updater->cancel();
+			upd = Upd::Found;
+			heard = Cue::Off;
+			if (onUpdate) onUpdate("download stopped");
+			break;
+		default:
+			if (upd == Upd::Found || !news.version.empty())
+			{
+				upd = Upd::Loading;
+				updShown = 0;
+				updater->fetch(news);
+			}
+			else lookForUpdate(true);
+		}
+		rev++;
+	}
+
+	void App::pollUpdate(int64_t now)
+	{
+		if (!updater) return;
+		if (lookAt && now >= lookAt) lookForUpdate(false);
+		if (upd == Upd::Loading && updShown != updater->percent())
+		{
+			updShown = updater->percent();
+			if (mod == Modal::About) rev++;
+		}
+		IUpdater::Result r;
+		if (updater->poll(r))
+		{
+			updWhy = r.why;
+			updNet = r.net;
+			bool ok = r.why == UpErr::None;
+			std::string said;
+			if (upd == Upd::Looking)
+			{
+				bool newer = ok && compareVersions(r.release.version, updater->installed()) > 0;
+				if (newer) news = r.release;
+				// 켤 때 저절로 본 것은 실패해도 알리지 않는다
+				upd = newer ? Upd::Found : ok ? Upd::Latest : updAsked ? Upd::Failed : Upd::Idle;
+				if (newer && !updAsked) updSay = S::UpdNews;
+				if (ok) said = r.release.version + (newer ? " is out" : " is the newest");
+			}
+			else if (upd == Upd::Loading)
+			{
+				upd = ok ? Upd::Ready : Upd::Failed;
+				updSay = ok ? S::UpdReadySay : S::UpdFailedSay;
+				if (ok) said = news.version + " is ready for the next start";
+				// 릴리스의 파일이 바뀌었을 수 있다. 다시 시도하면 새로 확인한다
+				if (r.why == UpErr::Damaged || r.why == UpErr::Unpack) news = Release();
+			}
+			if (!ok) said = std::string(upErrKey(r.why)) + (r.why == UpErr::Net ? std::string(" ") + errKey(r.net) : "");
+			if (onUpdate) onUpdate(said);
+			rev++;
+		}
+		if (updSay == S::None) return;
+		if (mod == Modal::About) updSay = S::None;		// 창에서 이미 보고 있다
+		else if (mod == Modal::None && scr == Screen::List && off == PanelsOff::None && toastText.empty())
+		{
+			say(tr(updSay, news.version), now, 6000);
+			updSay = S::None;
+		}
+	}
+
+	std::string App::updateNote() const
+	{
+		switch (upd)
+		{
+		case Upd::Off: return tr(S::UpdOff);
+		case Upd::Latest: return tr(S::UpdLatest);
+		case Upd::Found: return tr(S::UpdFoundNote, std::to_string((news.size + 500000) / 1000000));
+		case Upd::Loading: return tr(S::UpdLoadingNote);
+		case Upd::Ready: return tr(S::UpdReadyNote);
+		case Upd::Failed:
+			switch (updWhy)
+			{
+			case UpErr::Nothing: return tr(S::UpdNothing);
+			case UpErr::Space: return tr(S::UpdSpace);
+			case UpErr::Net: return tr(updNet == Err::Tls ? S::ErrTls : updNet == Err::Denied ? S::UpdBusy : S::UpdNet);
+			default: return tr(S::UpdDamaged);
+			}
+		default: return "";
+		}
+	}
+
 	// ---- 창
 
 	std::vector<std::string> App::modalItems() const
@@ -970,7 +1081,20 @@ namespace ba
 				std::string(tr(S::SetTheme)) + "\t" + tr(themeName(st.theme)),
 				std::string(tr(S::SetSounds)) + "\t" + (st.menuSounds ? std::to_string(st.menuSounds) + "%" : tr(S::Off)),
 				std::string(tr(S::SetSleep)) + "\t" + (sleepStep ? tr(S::Minutes, SleepMinutes[sleepStep]) : tr(S::Off)),
-				tr(S::TitleCredits)};
+				tr(S::TitleAbout) + (news.version.empty() ? "" : "\t" + news.version)};
+			break;
+		case Modal::About:
+			switch (upd)
+			{
+			case Upd::Looking: v.push_back(tr(S::UpdLooking)); break;
+			case Upd::Found: v.push_back(tr(S::UpdGet, news.version)); break;
+			case Upd::Loading: v.push_back(tr(S::UpdStop) + std::string("\t") + std::to_string(updShown) + "%"); break;
+			case Upd::Ready: v.push_back(tr(S::UpdRestart)); break;
+			case Upd::Failed: v.push_back(tr(S::Retry)); break;
+			default: v.push_back(tr(S::UpdLook));
+			}
+			v.push_back(std::string(tr(S::SetUpdates)) + "\t" + tr(st.updates ? S::On : S::Off));
+			v.push_back(tr(S::TitleCredits));
 			break;
 		case Modal::Add:
 			v = {tr(S::AddPhone), tr(S::AddTv), tr(S::AddRadio)};
@@ -1054,9 +1178,17 @@ namespace ba
 		rev++;
 	}
 
-	// 채널 추가에서 연 창은 그 창으로 돌아가고, 나머지는 닫는다
+	// 채널 추가와 설정에서 연 창은 그 창으로 돌아가고, 나머지는 닫는다
 	void App::leave(int64_t now)
 	{
+		if (mod == Modal::Credits || mod == Modal::About)
+		{
+			bool credits = mod == Modal::Credits;
+			openModal(credits ? Modal::About : Modal::Settings, now);
+			moveModal(credits ? CreditsItem : AboutRow);
+			heard = Cue::Back;
+			return;
+		}
 		if (mod != Modal::Countries && mod != Modal::List && mod != Modal::DropList) { closeModal(); return; }
 		int row = landRow();
 		if (mod != Modal::Countries)
@@ -1185,8 +1317,13 @@ namespace ba
 			break;
 		}
 		case Modal::Settings:
-			if (i == CreditsRow) openModal(Modal::Credits, now);
+			if (i == AboutRow) openModal(Modal::About, now);
 			else changeSetting(i, 1, true, now);
+			break;
+		case Modal::About:
+			if (i == UpdateItem) pressUpdate();
+			else if (i == AutoItem) { st.updates = !st.updates; heard = Cue::Ok; dirty(now); }
+			else openModal(Modal::Credits, now);
 			break;
 		case Modal::Search:
 		{
@@ -1268,12 +1405,13 @@ namespace ba
 			else if (b == Btn::X && isAdded(detailCh)) openModal(Modal::Delete, now);
 			return;
 		}
-		if (mod == Modal::Credits) { if (b == Btn::A) closeModal(); return; }
+		if (mod == Modal::Credits) { if (b == Btn::A) leave(now); return; }
 		if (mod == Modal::Phone) return;
 		if (mod == Modal::Search) { searchButton(b, now); return; }
 		int n = (int)modalItems().size();
 		int d = b == Btn::Up ? -1 : b == Btn::Down ? 1 : 0;
 		if (mod == Modal::Settings && (b == Btn::Left || b == Btn::Right)) { changeSetting(modCur, b == Btn::Left ? -1 : 1, false, now); return; }
+		if (mod == Modal::About && (b == Btn::Left || b == Btn::Right)) { if (modCur == AutoItem) modalPick(modCur, now); return; }
 		if ((mod == Modal::Groups || mod == Modal::Countries) && (b == Btn::L || b == Btn::R)) { jump(b == Btn::L ? -1 : 1); return; }
 		if (b == Btn::Left) d = -lay::ModalRows;
 		if (b == Btn::Right) d = lay::ModalRows;

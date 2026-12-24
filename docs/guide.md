@@ -8,11 +8,18 @@ Banana Air plays internet TV and radio on BananaOS handhelds (RG DS and RG DS Pl
 
 ## Installation
 
-1. Unzip `Banana-Air-v0.1.0-rgds.zip` into the top folder of the SD card that holds BananaOS (the folder with `roms` and `banana` in it). You should now see `Banana Air.sh` inside `store/tiles` and a `bananaair` folder inside `store/apps`.
+1. Unzip the ZIP you downloaded (`Banana-Air-v…-rgds.zip`) into the top folder of the SD card that holds BananaOS (the folder with `roms` and `banana` in it). You should now see `Banana Air.sh` inside `store/tiles` and a `bananaair` folder inside `store/apps`.
 2. Start **Banana Air** from **Apps** in BananaOS.
 3. On the first screen, press A to add channels. You can send an address from your phone, or pick a country to load its TV or radio list. You can also copy channel files to the card yourself.
 
-The newest version is at [github.com/ievy3/Banana-Air](https://github.com/ievy3/Banana-Air/releases/latest). To update, unzip it over the old one. Your channel files, favorites and settings are kept separately in `banana/air`, so they stay as they are.
+## Updating
+
+Open **START → Settings → Updates and credits** and choose **Check for updates**. If there is a new version, choose **Download**, then **Restart now**. You can keep watching while it downloads. If you quit without restarting, the new version is installed the next time you start the app. Your channel files, favorites and settings are kept separately in `banana/air`, so they stay as they are.
+
+- A few seconds after it starts, the app also asks GitHub whether there is a new version, and tells you in the channel list if there is. It never downloads one by itself. To stop asking, set **Check at startup** to Off in the same window.
+- The download is about 20 MB, and the card needs about 100 MB free for it. It is checked before anything changes. If it is damaged or the connection fails, the version you have stays.
+- If the power goes off while the new version is being installed, the next start finishes it.
+- Version 0.1.0 can't update itself yet. Download the newest ZIP from [github.com/ievy3/Banana-Air](https://github.com/ievy3/Banana-Air/releases/latest) once and unzip it over the old version. This way of updating always works.
 
 ## Changing the language
 
@@ -148,6 +155,6 @@ To remove your channel files and favorites as well, delete `banana/air` too.
 
 ## Credits and license
 
-Banana Air is made by [Noctil Patchworks (@ievy3)](https://github.com/ievy3). To see the app version and the libraries and fonts it includes, choose **START → Settings → Credits**.
+Banana Air is made by [Noctil Patchworks (@ievy3)](https://github.com/ievy3). To see the app version and the libraries and fonts it includes, choose **START → Settings → Updates and credits → Credits**.
 
 Banana Air is under the MIT License: anyone may use, change and share it, as long as the copyright and license notice stays with it. The libraries and fonts it includes keep their own licenses. The full texts and the list are in the `licenses` folder of the installed app.

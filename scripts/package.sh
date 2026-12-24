@@ -13,7 +13,7 @@ G=$STAGE/store/apps/bananaair
 mkdir -p "$G"/{bin,lib,samples,licenses} "$P/media/box"
 
 cp "$ROOT/packaging/store/Banana Air.sh" "$P/"
-cp "$ROOT/packaging/store/launch.sh" "$G/"
+cp "$ROOT/packaging/store/"{launch,run,put}.sh "$G/"
 cp "$APP/bin/banana-air" "$G/bin/"
 for l in libavformat.so.61 libavcodec.so.61 libavutil.so.59 libswresample.so.5 libswscale.so.8; do cp "$ROOT/.deps/aarch64/lib/$l" "$G/lib/"; done
 aarch64-linux-gnu-strip --strip-unneeded "$G/bin/banana-air" "$G"/lib/*

@@ -7,6 +7,7 @@
 #include "playback.h"
 #include "search.h"
 #include "state.h"
+#include "update.h"
 #include <functional>
 #include <memory>
 #include <unordered_map>
@@ -15,16 +16,17 @@ namespace ba
 {
 	enum class Btn { None, A, B, X, Y, L, R, Up, Down, Left, Right, Start, Select };
 	enum class Screen { List, Player };
-	enum class Modal { None, Menu, Groups, Detail, Settings, Report, Exit, Phone, Delete, Credits, Search, Add, Countries, List, DropList };
+	enum class Modal { None, Menu, Groups, Detail, Settings, Report, Exit, Phone, Delete, Credits, Search, Add, Countries, List, DropList, About };
 	enum class Touch { Down, Move, Up };
 	enum class PanelsOff { None, Bottom, Both };
+	enum class Upd { Off, Idle, Looking, Latest, Found, Loading, Ready, Failed };	// 새 버전. Off는 스스로 바꿀 수 없는 앱
 
 	struct Group { std::string key, name; int count; };	// key는 저장하는 값, name은 화면에 보이는 이름
 
 	class App
 	{
 	public:
-		App(IPlayer& player, Storage& storage, IFetcher* fetcher = nullptr);	// fetcher가 없으면 목록을 받지 않는다
+		App(IPlayer& player, Storage& storage, IFetcher* fetcher = nullptr, IUpdater* updater = nullptr);	// 없는 것은 쓰지 않는다
 
 		void start(int64_t now);
 		void button(Btn b, int64_t now, bool again = false);		// again: 누르고 있어서 되풀이된 것
@@ -38,7 +40,8 @@ namespace ba
 		struct VolumeCard { int percent = -1; bool device = false; };		// -1이면 보이지 않는다
 		void showVolume(bool device, int percent, int64_t now);
 		const VolumeCard& volumeCard() const { return card; }
-		static constexpr int SoundsRow = 4, SleepRow = 5, CreditsRow = 6;	// 설정의 줄
+		static constexpr int SoundsRow = 4, SleepRow = 5, AboutRow = 6;	// 설정의 줄
+		static constexpr int UpdateItem = 0, AutoItem = 1, CreditsItem = 2;	// 업데이트와 크레딧 창의 줄
 		int sleepLeft() const { return sleepShown; }	// 취침 타이머가 끝날 때까지 남은 분. 0이면 꺼져 있다
 		bool sleepSoon() const { return soonUntil > 0; }	// 끝나기 1분 전의 알림. 아래 화면이 꺼져 있을 수 있어 위 화면에도 보인다
 
@@ -120,6 +123,14 @@ namespace ba
 		struct Imported { bool ok = true; std::string text; };
 		const Imported& imported() const { return arrived; }	// 마지막으로 받은 결과
 		std::function<void(int id, Err e, int channels)> onList;	// 기록용
+
+		// ---- 새 버전. 켤 때 한 번과 사용자가 고를 때만 깃허브에 묻고, 받기와 다시 시작은 사용자가 고를 때만 한다
+		bool lookAtStart = true;							// start를 부르기 전에 정한다. 시험할 때는 끈다
+		Upd update() const { return upd; }
+		const Release& release() const { return news; }		// Found부터 Ready까지
+		std::string updateNote() const;						// 지금 상태의 설명
+		bool restarting() const { return quit && again; }	// 새 버전을 넣으려고 끄는 것
+		std::function<void(const std::string& what)> onUpdate;	// 기록용
 		Kind countriesOf() const { return landKind; }		// 나라 창이 TV의 것인지 라디오의 것인지
 		static constexpr int AddRows = 3;		// 채널 추가 창에서 목록보다 앞에 있는 줄
 		// 휴대폰으로 열 주소. 기기가 Wi-Fi에 연결되어 있지 않으면 빈 값
@@ -143,6 +154,9 @@ namespace ba
 			int64_t sayAt = 0;
 			std::shared_ptr<Got> got;
 		};
+		void pollUpdate(int64_t now);
+		void lookForUpdate(bool asked);
+		void pressUpdate();
 		void adopt(bool first);				// 파일마다 읽은 결과를 한 목록으로 합친다
 		void renameSaved();					// 옛 버전이 저장한 ID를 지금의 ID로 바꾼다
 		void loadLists();
@@ -195,6 +209,7 @@ namespace ba
 		Storage& storage;
 		IPlayer& player;
 		IFetcher* fetcher;
+		IUpdater* updater;
 		Playback pb;
 		State st;
 		ParseResult parts[Files];
@@ -214,6 +229,14 @@ namespace ba
 		// 채널이 만 개를 넘기도 해서, 그릴 때마다 세지 않고 목록이나 순서가 바뀔 때만 다시 센다
 		mutable std::vector<Group> groupList;
 		mutable int groupTab = -1, orderN = -1, orderAt = -1;
+		Upd upd = Upd::Off;
+		Release news;
+		UpErr updWhy = UpErr::None;
+		Err updNet = Err::None;
+		bool updAsked = false, again = false;
+		S updSay = S::None;					// 목록 화면이 비면 알릴 것
+		int updShown = 0;					// 창에 보이는 받은 비율
+		int64_t lookAt = 0;
 		std::string phoneUrl;
 		std::vector<std::string> phoneNew;	// 창을 연 뒤에 넣은 채널. 목록을 넣었으면 그 첫 채널만
 		bool orderAll = false;				// 그룹으로 거르지 않은 목록에서 시작한 방송인지

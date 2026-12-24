@@ -32,7 +32,7 @@ namespace ba
 		Json j = Json::object();
 		j.set("version", 1).set("favorites", list(favorites)).set("recent", list(recent)).set("last", last);
 		j.set("tab", tabKeys[(int)tab]).set("tabs", t);
-		j.set("settings", Json::object().set("language", langKey(lang)).set("startTab", startTab < 0 ? "last" : tabKeys[startTab]).set("waves", waves).set("fill", fill).set("volume", volume).set("menuSounds", menuSounds).set("theme", themeKey(theme)));
+		j.set("settings", Json::object().set("language", langKey(lang)).set("startTab", startTab < 0 ? "last" : tabKeys[startTab]).set("waves", waves).set("fill", fill).set("updates", updates).set("volume", volume).set("menuSounds", menuSounds).set("theme", themeKey(theme)));
 		return j.dump() + "\n";
 	}
 
@@ -66,6 +66,7 @@ namespace ba
 		s.startTab = tabFromKey(set["startTab"].str(), -1);
 		s.waves = set["waves"].boolean(true);
 		s.fill = set["fill"].boolean(false);
+		s.updates = set["updates"].boolean(true);
 		s.volume = std::min(100, std::max(0, set["volume"].num(60)));
 		s.menuSounds = std::min(100, std::max(0, set["menuSounds"].num(60)));
 		for (int i = 0; i < ThemeCount; i++) if (set["theme"].str() == themeKey((ThemeId)i)) s.theme = (ThemeId)i;	// 모르는 값은 기본 테마
