@@ -1,4 +1,4 @@
-// 다방 주파수: 짙은 갈색에 양옆 막대를 둔 살구색 커서. design/clean/b-bare
+// 다방 주파수: 짙은 갈색에 양옆 막대를 둔 살구색 커서
 #include "theme.h"
 
 namespace ba

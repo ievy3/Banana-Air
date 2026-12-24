@@ -29,15 +29,14 @@ cp "$ROOT/packaging/samples/"*.m3u "$G/samples/"
 cp "$ROOT/assets/launcher/Banana Air.png" "$P/media/box/Banana Air.png"
 # 안내문: 영어가 README.md다. 링크를 ZIP 안의 이름으로 바꾼다. 깃허브 첫 화면의 README는 넣지 않는다
 guide() {
-	sed -E -e 's#\(TEST-RESULTS\.md\)#(시험결과.md)#' -e 's#\(guide\.md\)#(README.md)#' \
-		-e 's#\(guide\.ko\.md\)#(사용안내.md)#' -e 's#\(guide\.zh-CN\.md\)#(README.zh-CN.md)#' "$ROOT/docs/$1" > "$G/$2"
-	! grep -qE '^!\[|\]\((guide|\.\./|docs/|img/|TEST)' "$G/$2"
+	sed -E -e 's#\(guide\.md\)#(README.md)#' -e 's#\(guide\.(ko|zh-CN)\.md\)#(README.\1.md)#g' "$ROOT/docs/$1" > "$G/$2"
+	! grep -qE '^!\[|\]\((guide|\.\./|docs/|img/)' "$G/$2"
 }
-guide guide.ko.md 사용안내.md
+guide guide.ko.md README.ko.md
 guide guide.md README.md
 guide guide.zh-CN.md README.zh-CN.md
-cp "$ROOT/docs/TEST-RESULTS.md" "$G/시험결과.md"
-if grep -nE '@[0-9A-Za-z]+' "$G/시험결과.md"; then echo "시험 결과에 채우지 않은 칸이 있음" >&2; exit 1; fi
+cp "$ROOT/docs/TEST-RESULTS.md" "$G/"
+if grep -nE '@[0-9A-Za-z]+' "$G/TEST-RESULTS.md"; then echo "시험 결과에 채우지 않은 칸이 있음" >&2; exit 1; fi
 echo "$VERSION" > "$G/VERSION"
 
 # 라이선스와, FFmpeg에서 바꾼 부분

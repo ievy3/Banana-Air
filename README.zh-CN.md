@@ -12,7 +12,7 @@
 
 <p align="center"><strong>在 RG DS 和 RG DS Plus 上看网络电视、听网络电台。</strong><br>一款 BananaOS 应用：上屏播放节目，下屏选择频道。</p>
 
-<p align="center"><a href="https://github.com/ievy3/Banana-Air/releases/latest"><strong>下载</strong></a> · <a href="#安装">安装</a> · <a href="docs/guide.zh-CN.md">使用指南</a> · <a href="docs/BUILD.md">构建</a>（韩文）</p>
+<p align="center"><a href="https://github.com/ievy3/Banana-Air/releases/latest"><strong>下载</strong></a> · <a href="#安装">安装</a> · <a href="docs/guide.zh-CN.md">使用指南</a> · <a href="docs/BUILD.md">构建</a>（英文）</p>
 
 <p align="center">
   <a href="docs/img/watch.zh-CN.png"><img src="docs/img/watch.zh-CN.png" width="48%" alt="看电视：上屏是画面，下屏是音量和按键"></a>
@@ -92,7 +92,7 @@
 | RG DS | 0.8.1 | 截至测试版 0.0.18（与 0.1.0 程序相同） | 两块屏幕、按键、触摸、几个真实的电视和电台频道、按国家/地区获取的电台列表、铺满屏幕、关闭屏幕、退出 |
 | RG DS Plus | 0.8.1 | 0.1.0 | 两块屏幕、按键、触摸、几个真实的电视和电台频道、按国家/地区获取的列表、铺满屏幕、五个主题、手机页面、菜单音效、退出 |
 
-以上通过网络用脚本完成，音量为 0，每次几分钟。其中一部分是在之前的测试版中确认的。**还没有人工确认的内容：** 声音本身、耳机和蓝牙、用真实手机打开手机页面、长时间播放、耗电，以及合上机盖。完整记录请看[测试结果](docs/TEST-RESULTS.md)（韩文）。
+以上通过网络用脚本完成，音量为 0，每次几分钟。其中一部分是在之前的测试版中确认的。**还没有人工确认的内容：** 声音本身、耳机和蓝牙、用真实手机打开手机页面、长时间播放、耗电，以及合上机盖。完整记录请看[测试结果](docs/TEST-RESULTS.md)（英文）。
 
 遇到问题时，请写明掌机型号和 BananaOS 版本，[提交 issue](https://github.com/ievy3/Banana-Air/issues)。卡上的 `banana/air/log.txt` 也有帮助：其中只记录频道 ID，不含直播地址。
 

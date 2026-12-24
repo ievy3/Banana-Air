@@ -1,4 +1,4 @@
-// 화면과 네트워크 없이 도는 시험. 시각은 직접 넘긴다. 괄호의 번호는 지시서 08장 검수표다.
+// 화면과 네트워크 없이 도는 시험. 시각은 직접 넘긴다. 괄호의 번호는 처음에 정한 검수표의 것이다.
 #include "core/app.h"
 #include "core/countries.h"
 #include "core/json.h"

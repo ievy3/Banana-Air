@@ -12,7 +12,7 @@
 
 <p align="center"><strong>RG DS와 RG DS Plus로 인터넷 TV와 라디오를 보고 듣습니다.</strong><br>BananaOS용 앱입니다. 위 화면에 방송이 나오고 아래 화면에서 채널을 고릅니다.</p>
 
-<p align="center"><a href="https://github.com/ievy3/Banana-Air/releases/latest"><strong>내려받기</strong></a> · <a href="#설치">설치</a> · <a href="docs/guide.ko.md">사용 안내</a> · <a href="docs/BUILD.md">빌드</a></p>
+<p align="center"><a href="https://github.com/ievy3/Banana-Air/releases/latest"><strong>내려받기</strong></a> · <a href="#설치">설치</a> · <a href="docs/guide.ko.md">사용 안내</a> · <a href="docs/BUILD.md">빌드</a>(영어)</p>
 
 <p align="center">
   <a href="docs/img/watch.ko.png"><img src="docs/img/watch.ko.png" width="48%" alt="TV 보기: 위 화면에 영상, 아래 화면에 음량과 버튼"></a>
@@ -92,7 +92,7 @@ BananaOS가 설치된 RG DS나 RG DS Plus와 Wi-Fi, 카드의 빈 공간 40MB쯤
 | RG DS | 0.8.1 | 시험판 0.0.18까지(0.1.0과 같은 프로그램) | 두 화면, 버튼, 터치, 실제 TV와 라디오 몇 개, 나라별 라디오 목록, 꽉 채우기, 화면 끄기, 종료 |
 | RG DS Plus | 0.8.1 | 0.1.0 | 두 화면, 버튼, 터치, 실제 TV와 라디오 몇 개, 나라별 목록, 꽉 채우기, 다섯 테마, 휴대폰 페이지, 메뉴 소리, 종료 |
 
-원격으로 스크립트를 돌려, 음량을 0에 두고 한 번에 몇 분씩 확인했습니다. 일부는 앞선 시험판에서 확인한 것입니다. **아직 사람이 확인하지 못한 것:** 소리 자체, 이어폰과 블루투스, 실제 휴대폰으로 여는 휴대폰 페이지, 오래 재생하기, 배터리, 덮개 닫기. 전체 기록은 [시험 결과](docs/TEST-RESULTS.md)에 있습니다.
+원격으로 스크립트를 돌려, 음량을 0에 두고 한 번에 몇 분씩 확인했습니다. 일부는 앞선 시험판에서 확인한 것입니다. **아직 사람이 확인하지 못한 것:** 소리 자체, 이어폰과 블루투스, 실제 휴대폰으로 여는 휴대폰 페이지, 오래 재생하기, 배터리, 덮개 닫기. 전체 기록은 [시험 결과](docs/TEST-RESULTS.md)(영어)에 있습니다.
 
 안 되는 것이 있으면 기기 이름과 BananaOS 버전을 적어 [이슈](https://github.com/ievy3/Banana-Air/issues)로 알려 주세요. 카드의 `banana/air/log.txt`도 도움이 됩니다. 채널은 ID로만 적히고 방송 주소는 들어 있지 않습니다.
 

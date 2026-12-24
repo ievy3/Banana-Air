@@ -411,7 +411,7 @@ namespace ba
 	{
 		if (modern)
 		{
-			// design/modern/art.py의 그림 순서. 원래 픽셀 그림과 같은 중심에 둔다.
+			// tools/modern_art.py의 그림 순서. 원래 픽셀 그림과 같은 중심에 둔다.
 			static const char* const* const shapes[] = {
 				art::play, art::back, art::stop, art::menu, art::down, art::up, art::starOn, art::starOff,
 				art::arrowL, art::arrowR, art::check, art::erase, art::moon, art::dot, art::wifi3, art::wifi2,

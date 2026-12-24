@@ -1,320 +1,164 @@
-# Banana Air 0.1.0 시험 결과
+# Test results for Banana Air 0.1.0
 
-0.1.0은 처음 공개하는 버전입니다. 그전의 시험판은 0.0.1부터 0.0.18까지이고, 0.1.0은 0.0.18에서 번호와 안내서만 바꾼 것입니다.
+Checked between 23 and 25 December 2026. "Not checked" means exactly that: nobody has seen it work yet.
 
-2026년 12월 23일부터 25일까지 확인한 내용입니다. **RG DS에서는 0.0.16부터 0.0.18까지 켜서 화면, 버튼, 터치, 실제 방송의 재생, 화면 끄기, 꽉 채우기, 종료를 확인했습니다. RG DS Plus에서는 화면과 다섯 테마, 버튼, 터치, 메뉴 소리의 장치, 종료까지 확인했고, 0.1.0에서 꽉 채우기와 실제 방송 세 개의 재생, 종료를 보았습니다. 0.0.15에서는 iptv-org의 목록을 기기로 직접 받았고, 실제 방송 세 개(TV 둘, 라디오 하나)를 음량 0으로 짧게 재생해 그림과 곡 정보가 나오는 것을 보았습니다. 0.0.16에서는 Radio Browser의 나라별 라디오 목록을 기기로 직접 받아 한 방송국을 음량 0으로 재생했습니다. 소리는 원격으로 확인할 수 없어 들어 보지 않았습니다.** 확인하지 않은 항목은 모두 미검증으로 적었습니다.
+**In short:** both screens, buttons, touch, a few real TV and radio streams, country lists, fill screen and quitting have been checked on an RG DS and an RG DS Plus with BananaOS 0.8.1. **How anything sounds has not been checked by ear**, because the handhelds were operated over the network at volume 0. Headphones, Bluetooth, a real phone, the lid, battery use and long playback on a handheld are also still open.
 
-## 어디에서 확인했나
+Test builds were numbered 0.0.1 to 0.0.18. 0.1.0 was the first public release and the same program as 0.0.18.
 
-| 이름 | 환경 | 무엇을 믿을 수 있나 |
+## Where it was checked
+
+| Name | Setup | What it can tell |
 | --- | --- | --- |
-| PC | WSL Ubuntu 24.04 x86_64, 화면과 소리는 SDL의 시험용 드라이버 | 화면 내용, 입력, 재생 규칙, 네트워크 처리 |
-| ARM64 | 기기용 실행 파일을 qemu 8.2.2로 실행. glibc는 BananaOS 빌드 폴더의 2.41, SDL2와 FreeType은 따로 준비한 것 | 기기용 파일이 실행되고 재생까지 되는지. 속도는 알 수 없음 |
-| RG DS | BananaOS 0.8.1. 0.0.16, 0.0.17, 0.0.18을 SSH로 넣음 | 파일 53개가 ZIP과 같음. RG DS Plus와 같은 방법으로 확인. 0.0.16에서는 시험 도중에 기기의 버튼을 직접 눌러 방송 몇 개를 튼 기록도 있어 함께 적음 |
-| RG DS Plus | BananaOS 0.8.1. 0.0.3부터 0.0.16까지 열네 버전과 0.1.0을 차례로 SSH로 넣음 | 파일 53개(0.0.16, 0.1.0)가 ZIP과 같음. 메뉴로 켜서 두 화면을 원격으로 찍고, 버튼과 터치는 SSH로 입력 신호를 넣어 확인. 손으로 누르거나 눈과 귀로 본 것은 아님 |
+| PC | WSL Ubuntu 24.04, x86_64, with SDL's drivers for tests without a screen or sound card | What is drawn, input, playback rules, network handling |
+| ARM64 | The program for the handhelds, run with qemu 8.2.2, glibc 2.41 from a BananaOS build | That the shipped files run and play. Says nothing about speed |
+| RG DS | BananaOS 0.8.1. Test versions 0.0.16 to 0.0.18 | Screens captured over SSH, buttons and touch sent as input events. During one run someone also pressed the real buttons, and those plays are included |
+| RG DS Plus | BananaOS 0.8.1. Test versions 0.0.3 to 0.0.16, 0.1.0 | The same. The screens were captured, not looked at, and the buttons were not pressed by hand |
 
-0.0.3은 휴대폰으로 채널을 추가하는 기능을, 0.0.4는 휴대폰에서 `https://`가 빠진 주소를 넣는 경우의 고침을, 0.0.5는 세 가지 테마를, 0.0.6은 지우기 버튼을 눌러도 반응이 없어 보이던 문제(휴대폰 페이지, 기기의 터치)의 고침을, 0.0.7은 메뉴 소리와 그 음량 설정을, 0.0.8은 음량을 바꿀 때 위 화면에 보이는 표시를, 0.0.9는 크레딧 화면을, 0.0.10은 채널 검색과 취침 타이머를 더한 버전입니다. 0.0.11은 MIT 라이선스를 넣고 크레딧 화면에 표시한 것 말고는 0.0.10과 같습니다. 0.0.12는 세 테마의 장식을 덜어 내고 검정과 흰색 테마를 더한 버전입니다. 0.0.13은 심야 항로, 다방 주파수, 파도 클럽의 라디오 그림을 새로 그린 것 말고는 0.0.12와 같습니다. 0.0.14는 설치하는 곳을 Ports에서 앱 메뉴(Apps)로 옮긴 것 말고는 0.0.13과 같습니다. 0.0.15는 채널 목록의 주소를 받아 저장하는 기능과 iptv-org의 나라별 목록을 더하고, 받다가 끊긴 목록을 가려내도록 FFmpeg의 `http.c`를 고친 버전입니다. 0.0.16은 Radio Browser의 나라별 라디오 목록을 더한 버전입니다. 0.0.17은 gzip으로 압축해 보내는 재생목록과 채널 목록을 읽도록 FFmpeg를 고친 것 말고는 0.0.16과 같습니다. 0.0.18은 16:9 방송을 위 화면에 꽉 채우는 기능을 더한 버전입니다. 버전을 따로 적지 않은 자동 시험은 0.1.0에서, 화면 그림은 0.0.18에서 마지막으로 다시 했습니다. 0.0.7에서는 방송과 메뉴 소리가 소리 장치 하나를 함께 쓰도록 재생기의 소리 부분을 고쳐, 재생 시험도 모두 다시 했습니다. 30분 재생, 스트림 형식 표의 수치와 ARM64 재생 칸은 그전의 재생기로 0.0.1에서 얻은 결과입니다. ARM64의 라디오(MP3) 재생은 0.0.3 설치 ZIP으로도 확인했습니다.
+All automatic tests use test signals from a local server. The streams on the handhelds were real ones.
 
-표와 자동 시험의 방송은 모두 로컬 서버가 보내는 시험 신호입니다. 실제 방송은 0.0.2 때 PC에서 앱의 이름만 바꾼 사본으로 1분 안쪽씩만 재생해 보았습니다. 라디오 주소 5개(MP3, AAC)는 3~10초, 교통 CCTV 하나는 2초 만에 나왔습니다. 해외 TV 한 곳은 첫 화면까지 20초쯤 걸려 12초 제한에 걸렸고, 시험용 HLS 주소 하나는 재생하지 못했습니다.
+## Checklist
 
-## 완료 검수표
+| Item | PC | Handhelds |
+| --- | --- | --- |
+| Empty card, only TV, only radio | Passed | RG DS Plus: the empty card's screen, and reloading after adding a list |
+| Korean names, commas, duplicate IDs and broken addresses in a list | Passed. Line numbers, reasons and counts are shown | RG DS Plus: names, duplicates and the number of errors |
+| Tabs, groups, stars and scrolling while something plays | Passed. The channel only changes with A or a tap on a name | Both: TV goes on while browsing the radio tab. Groups, stars and scrolling: not checked |
+| Switching between TV and radio ten times quickly | Passed. The recorded sound never has two channels at once | Not checked |
+| A dropped connection, another channel or cancel during a retry | Passed, by stopping the server. Wi-Fi itself was not switched off | Not checked |
+| Restart after the list's order changed | Passed. Restored by ID, and nothing plays by itself | RG DS: the list and last channel are restored and nothing plays by itself. A changed order: not checked |
+| Long names, 16:9 video, taps on the corners of rows | Passed in 640×480 and 1024×768 | RG DS: tabs, stars, names and player buttons react where they are touched. Long names and a real finger: not checked |
+| Start to quit with buttons only, and with touch only | Passed in both resolutions | Buttons: both. Touch: menus, settings, player and quitting on the RG DS Plus, starting a channel on the RG DS |
+| Lid, stop, and BananaOS's menu after quitting | Partly: nothing plays by itself after the sleep signal | Both: quitting returns to the menu within 0.4 seconds with exit code 0. The lid: not checked |
+| 30 minutes of TV and 30 minutes of radio | Passed with 0.0.1. No dropouts, memory did not grow | Not checked |
 
-| 번호 | 항목 | PC | 기기 |
+## Features
+
+### Languages and themes
+
+| Item | PC | Handhelds |
+| --- | --- | --- |
+| Three languages | Passed. Every text fits its place in both resolutions and no glyph is missing. Switching does not interrupt playback and is kept after a restart | RG DS Plus: English. Both: the list of countries in Korean. Switching: not checked |
+| Five themes | Passed. The main screens were captured in all themes, languages and resolutions (1,800 pictures with 0.0.18) and samples of each looked at | RG DS Plus: all five, switched with the buttons |
+| Contrast | Passed. At least 4.5:1 for text and 3:1 for buttons that can't be pressed, also over black and white video | - |
+
+An AI translated the English and Chinese texts and a different AI reviewed them. No native speaker has checked them. The Chinese pixel font has all 3,755 common characters of GB2312 level 1 and 6,635 of all 6,763; missing ones appear as □. Black and White borrow letters such as `ł`, `ї` and `ğ` from the pixel font, so those look different.
+
+### Sound and volume
+
+| Item | PC | Handhelds |
+| --- | --- | --- |
+| Menu sounds | Passed. One sound per press, none while a channel is on, none when set to Off | RG DS Plus: the sound device opens 0.01 seconds after a press and closes 20 seconds after the last sound. Not heard |
+| Switching to headphones or Bluetooth | Partly: imitated by changing BananaOS's sound settings file | Not checked |
+| Volume on the top screen | Passed, for the app's volume and the handheld's buttons | RG DS Plus: both, with input events |
+
+### Fill screen
+
+| Item | PC | Handhelds |
+| --- | --- | --- |
+| Shape of the picture | Passed. Measured in pixels: the shape stays and an eighth is cut on each side of 16:9 | Both: a 16:9 stream fills the top screen in its own shape |
+| ↑ and touch, kept after changing channels and restarting | Passed | Both. After a restart: RG DS only |
+| 4:3 and radio | Passed. Nothing changes for 4:3, and radio has no button | Both |
+| Load | - | RG DS: 101 % of one CPU core normally, 105 % filled. RG DS Plus: 97 % and 95 %, 52 °C. Both show 30 pictures a second and use 90 MB |
+
+### Search, sleep timer and credits
+
+| Item | PC | Handhelds |
+| --- | --- | --- |
+| Search | Passed: Korean first consonants, Latin letters, digits and pinyin initials, with buttons and touch, while something plays | RG DS Plus: typing and choosing with buttons and touch. While something plays: not checked |
+| Sleep timer | Passed, including three real 15-minute waits | RG DS Plus: choosing a time and the display of the time left. Running out: not checked |
+| Credits | Passed. The names, versions and licenses are compared with `licenses/NOTICE.txt` by a test | RG DS Plus |
+
+### Adding channels from a phone
+
+No real phone has been used yet. The page was opened in a PC browser at phone widths (320 and 375 px).
+
+| Item | PC | Handhelds |
+| --- | --- | --- |
+| QR code | Passed. A decoder reads the right address in both resolutions | RG DS Plus: read from a captured screen by a decoder, and the page opened on a PC in the same Wi-Fi. A phone's camera: not checked |
+| Adding a channel, a file or pasted text | Passed, also with 9,000 channels | RG DS Plus: one address without `https://`, from a PC |
+| The user's own `tv.m3u` and `radio.m3u` | Passed. Never changed | Not checked |
+| Channels that are already there | Passed. Named, and not added twice | Not checked |
+| Deleting | Passed | RG DS Plus: one by one, on the device and from a PC. Delete all: not checked |
+| Closing the window | Passed. Connections are refused, and the code is new the next time | RG DS Plus |
+| Wrong codes, broken requests, files over 4 MB, 30 silent connections | Passed. Refused, and the app stays usable | Not checked |
+
+### Channel lists by address
+
+| Item | PC | Handhelds |
+| --- | --- | --- |
+| iptv-org, all countries (2.6 MB) | Passed. 11,437 of 11,451 channels; the other 14 have `rtmp` or `srt` addresses. 31 MB of memory | RG DS Plus: loaded in 1.3 seconds, 47 MB |
+| iptv-org, one country | Passed | Both: South Korea, 70 channels |
+| Radio Browser, one country | Passed. 102 stations for South Korea, 12,551 for the United States in 9 to 10 seconds | RG DS Plus: South Korea and Japan. RG DS: South Korea |
+| Refreshing and deleting lists | Passed. Favorites and the position in the list are kept | Not checked |
+| Refusals | Passed: 403, a wrong certificate, a redirect to `file://`, more than 12 MB, and responses that break off. The old list stays | Not checked |
+
+Of the 102 South Korean stations listed by Radio Browser on 24 December 2026, 84 started playing on the PC. Twelve refused access (the addresses of six KBS stations had expired), two did not exist, two could not be reached, one took too long and one had a certificate problem. Of the TV channels listed by iptv-org, only BBS TV and BTN TV were played, on the RG DS.
+
+With 11,508 channels on the PC, opening the group window takes 4 to 17 ms, search 6 to 38 ms and a restart 60 to 70 ms.
+
+## Stream formats
+
+First picture or sound on the PC comes from a local server, so real streams take longer. On the handhelds each stream was real and ran for about 20 seconds at volume 0.
+
+| Format | PC | ARM64 | Handhelds |
 | --- | --- | --- | --- |
-| 01 | 빈 카드, TV만, 라디오만 | 통과. 빈 카드로 켠 뒤 라디오만 넣은 경우도 포함 | RG DS Plus: 빈 카드의 안내 화면과, 목록을 넣고 다시 읽은 화면만 확인 |
-| 02 | 한글, 쉼표, 중복 ID, 깨진 주소 | 통과. 행 번호와 이유, 개수를 표시 | RG DS Plus: 시험 목록의 한글 이름과 중복, 오류 개수가 나옴 |
-| 03 | 재생 중 탭, 그룹, 별, 스크롤 | 통과. A나 채널명을 누르기 전까지 방송 유지 | RG DS Plus: 실제 TV가 나오는 동안 라디오 탭으로 가서 내려가도 TV가 이어짐. 그룹, 별, 스크롤은 미검증. RG DS: TV가 나오는 동안 라디오 탭으로 가도 이어짐 |
-| 04 | TV와 라디오를 빠르게 10회 전환 | 통과. 나온 소리를 녹음해 높이로 확인했고 두 방송이 겹치지 않음 | 미검증 |
-| 05 | 끊김, 재시도 중 다른 방송과 취소 | 통과. 서버를 멈추거나 끊는 방식으로 시험. Wi-Fi를 실제로 끄지는 않음 | 미검증 |
-| 06 | 순서를 바꾼 뒤 재실행 | 통과. ID로 복원하고 자동으로 소리를 내지 않음 | RG DS: 저장된 목록과 마지막 방송을 복원하고 자동으로 재생하지 않음. 순서를 바꾸는 것은 미검증 |
-| 07 | 긴 한글명, 16:9, 행 모서리 터치 | 통과. 640×480과 1024×768 화면 그림과 마우스 입력으로 확인 | RG DS: 탭, 별, 채널 이름, 재생 화면의 버튼이 터치 신호를 보낸 자리와 맞음. 긴 이름과 손으로 누른 자리는 미검증 |
-| 08 | 버튼만으로, 터치만으로 실행부터 종료 | 통과. 두 해상도 모두 | RG DS Plus: START, B, A, →와 터치 신호로 메뉴, 설정, 채널 추가, 재생 화면, 종료까지. 0.0.15에서는 버튼으로 실제 방송을 틀고 다음 채널과 라디오로 바꿈. 터치로 방송을 트는 것은 미검증. RG DS: 버튼으로 메뉴, 목록 받기, 재생, 종료까지. 터치로 채널을 누르면 연결을 시작함 |
-| 09 | 덮개, 정지, 종료 뒤 OS 메뉴 | 일부. 절전 신호를 받은 뒤 자동 재생하지 않는 것과 종료만 확인 | RG DS Plus: 종료하면 메뉴의 두 화면이 돌아옴. 덮개와 소리는 미검증. RG DS: 앱의 종료를 고르면 종료 코드 0으로 끝나고 0.4초 안에 메뉴가 돌아옴 |
-| 10 | TV와 라디오 각각 30분 | 통과(0.0.1). 동시에 30분씩 재생하는 동안 끊김과 종료 없음. 메모리는 TV 41→39MB, 라디오 16→12MB | 미검증 |
+| TV: HLS, H.264, 320×240 (a traffic camera) | Passed, 2 s | - | RG DS Plus: 1.4 s, 35 % of one CPU core. RG DS: 1.1 s, 32 %, 47 MB |
+| TV: HLS, H.264/AAC, 640×360, 30 fps | Passed, 0.3 to 0.9 s | - | Not checked |
+| TV: HLS, H.264/AAC, 1280×720, 30 fps | Passed, 0.2 s | - | RG DS Plus: 1.5 to 3.8 s, 95 to 105 %. RG DS: 1.8 to 1.9 s, 102 to 111 %, 93 to 117 MB |
+| TV: HLS with AES-128 | Passed | - | Not checked |
+| TV: HLS, H.265/AAC, 640×360 | Passed | - | Not checked |
+| TV: MPEG-TS over HTTP | Passed | Passed | Not checked |
+| Radio: MP3, 128 kbps, with song titles | Passed, 0.1 to 0.5 s | Passed | RG DS Plus: 3.0 to 3.8 s, 25 %. RG DS: 2.7 to 3.1 s, 18 to 19 % |
+| Radio: AAC (ADTS), 96 kbps | Passed | Passed | Not checked |
+| Radio: HLS with sound only, PLS playlists | Passed | - | Not checked |
 
-## 화면 언어
+- With several qualities, the best one up to 720p is chosen and 1080p is not loaded.
+- Sound and picture were 6 to 7 ms apart on the PC. This was not measured on the handhelds.
+- The RG DS showed 30 pictures a second in three measurements of 8 seconds, with at most 41 ms between two pictures. The RG DS Plus showed the same with at most 39 ms.
 
-| 항목 | PC | 기기 |
-| --- | --- | --- |
-| 처음에는 영어 | 통과. 0.0.1의 상태 파일로 켜도 영어 | RG DS Plus: 영어로 나옴 |
-| 설정에서 바꾸기 | 통과. 버튼과 터치 모두, 채널이 없는 첫 화면에서도 가능. 재생 중에 바꿔도 방송이 끊기지 않음 | 미검증 |
-| 다시 켠 뒤 유지 | 통과 | 미검증 |
-| 문구 폭과 글자 | 통과. 세 언어의 모든 문구가 두 해상도에서 제자리에 들어가고 글꼴에 없는 글자가 없음 | 미검증 |
-| 채널 이름 | 통과. 영어 화면의 중국어 이름, 중국어 화면의 한글 이름, 한국어 화면의 한자와 일본어 이름, 번체를 그림으로 확인 | 미검증 |
+## Failures and security
 
-영어와 중국어 문구는 AI가 번역하고 서로 다른 AI가 따로 검토했습니다. 그 언어를 모국어로 쓰는 사람의 확인은 받지 않았습니다. 중국어 글꼴에는 간체 GB2312 한자 6,763자 가운데 6,635자(자주 쓰는 1급 3,755자는 모두)가 있고, 번체 Big5 상용 영역은 5,495자가 모두 있습니다. 없는 글자는 □로 나옵니다.
-
-검정과 흰색 테마는 Noto Sans CJK KR로 그립니다. 이 글꼴에 없는 `ł`, `ї`, `ğ` 같은 글자는 픽셀 글꼴에서 빌려 와서, 폴란드어, 터키어, 우크라이나어 이름에는 픽셀 모양의 글자가 섞여 보입니다. 앱의 언어가 중국어일 때는 한자를 이 글꼴의 간체 자형으로 그립니다.
-
-## 테마
-
-0.0.18에서 다섯 테마의 주요 화면 60개를 세 언어와 두 해상도로 찍고(1,800장), 버튼이 하나 늘어난 TV의 재생 화면을 언어와 테마를 섞어 여덟 장 골라 눈으로 보았습니다. 0.0.16에서는 다섯 테마의 주요 화면 59개를 세 언어와 두 해상도로 찍어 모두 1,770장을 만들고, 새로 생기거나 바뀐 화면을 중심으로 언어와 테마를 섞어 골라 눈으로 보았습니다. 0.0.15에서는 주요 화면 54개(1,620장)를 같은 방법으로 보았고, 이때 크레딧 화면에서 위아래 줄이 겹치는 것을 찾아 고치고 30장을 다시 찍었습니다. 앞서 0.0.12와 0.0.13에서도 그때의 화면을 골라 보았습니다. 배터리 부족, Wi-Fi, 여러 나라 글자의 채널 이름, TV와 라디오 위의 음량 표시도 따로 찍어 보았습니다. 채널 1,500개 목록, 7개가 넘는 그룹, 누르고 있는 버튼, 채널이 하나뿐인 목록은 0.0.10의 세 테마로만 보았습니다.
-
-| 항목 | PC | 기기 |
-| --- | --- | --- |
-| 시안과 같은지 | 통과. 심야 항로, 다방 주파수, 파도 클럽을 고른 시안(`design/clean/b-bare`)의 한국어 네 장과 나란히 놓고 눈으로 견줌. 검정과 흰색은 따로 그린 시안 없이 앱 화면으로 확인 | RG DS Plus: 모의 재생기로 다섯 테마의 라디오 화면과 설정을, 심야 항로는 재생 화면도, 검정은 목록과 4:3 TV도, 흰색은 4:3 TV와 목록, 종료 확인도 봄(0.0.12). 새로 그린 라디오 그림 세 장은 0.0.13에서 같은 방법으로 봄. 1024×768 두 화면을 원격으로 찍은 그림이고 눈으로 본 것은 아님 |
-| 4:3 방송 중에 목록 밀기 | 고침. 그리는 중에 텍스처의 확대 방식을 바꾸면 다른 화면의 영상이 하얗게 나올 수 있어, 읽을 때 한 번만 정하게 함. PC의 시험용 드라이버로는 이 문제가 드러나지 않음 | RG DS Plus: 검정 테마로 12초 동안 목록을 계속 밀며 위 화면을 72번 읽음. 하얗게 된 장 없음 |
-| 바꾸면 바로 적용 | 통과. 버튼과 터치 모두, 두 해상도에서 두 화면을 스스로 다시 그리고 그림이 바뀌는 것을 확인. 재생 중에 바꿔도 방송이 끊기지 않음 | RG DS Plus: 버튼 신호로 다섯 테마를 차례로 바꾸자 두 화면이 모두 바뀜. 터치로 바꾸기는 0.0.10까지의 세 테마에서 확인 |
-| 다시 켠 뒤 유지 | 통과. 바꾼 직후의 화면과 다시 켠 화면이 시계를 빼고 픽셀까지 같음 | RG DS Plus: 메뉴에서 종료하고 다시 켜도 유지(0.0.11까지의 세 테마) |
-| 이전 버전의 상태 파일 | 통과. 테마가 없거나 모르는 이름이면 심야 항로로 열고 다른 설정은 유지 | RG DS Plus: 0.0.4의 상태 파일로 켜니 심야 항로로 열림 |
-| 글자와 바탕의 명암비 | 통과. 읽는 글은 4.5:1, 누를 수 없는 버튼의 글자는 3:1 이상. 영상 위 머리글은 뒤의 영상이 검정이든 흰색이든 4.5:1 이상 | - |
-| 메모리 | - | RG DS Plus: 모의 재생기로 켠 직후 28MB, 다섯 테마를 모두 쓰고 4:3 TV를 튼 뒤 33MB(0.0.12). 0.0.13에서는 켠 직후 32MB, 세 테마로 라디오를 튼 뒤 33MB |
-
-## 메뉴 소리
-
-소리는 코드로 만듭니다. 크기는 BananaOS의 메뉴 소리 파일과 수치로 견주어 맞췄습니다. **귀로 들어 본 것은 아닙니다.**
-
-| 항목 | PC | 기기 |
-| --- | --- | --- |
-| 언제 나는지 | 통과. 버튼과 터치마다 정한 소리가 한 번만 나고, 바뀐 것이 없으면 나지 않음 | RG DS Plus: 버튼을 누른 지 0.01초 만에 소리 장치가 열리고 소리 데이터가 흐름 |
-| 방송을 켜 둔 동안 | 통과. 연결 중, 재생 중, 다시 연결하기 전 모두 조용함. 나온 소리를 녹음해 라디오만 이어지는 것을 확인. 멈춘 뒤에는 다시 남 | 미검증 |
-| 음량 | 통과. 가장 큰 순간의 크기가 20%에서 0.024, 60%에서 0.216, 100%에서 0.600 | RG DS Plus: 설정에서 바뀌고, 다시 켜도 유지 |
-| 끔 | 통과. 소리 장치를 열지 않음 | RG DS Plus: 끈 뒤에는 버튼을 눌러도 장치가 열리지 않음 |
-| 장치를 닫는 때 | 통과. 20초 넘게 듣다가 멈춘 뒤에도 장치를 닫았다 다시 열지 않음 | RG DS Plus: 마지막 소리에서 20초 뒤 닫음. 장치가 열린 채로 종료하면 0.9초 걸림 |
-| 이어폰, 블루투스로 바꿀 때 | 일부. BananaOS가 바꾸는 소리 설정 파일을 시험에서 대신 바꾸어 확인. 다음 소리부터 새 출력으로 가고, 방송을 듣는 중에는 끊기지 않은 채 새 장치로 이어짐. 0.0.6까지는 앱을 다시 켜야 바뀌었음 | 미검증. 실제로 꽂거나 연결해 보지 않음 |
-| 설정 화면 | 통과. 다섯 테마, 세 언어, 두 해상도로 찍어 봄 | RG DS Plus: 심야 항로, 영어로 확인 |
-
-## 음량 표시
-
-음량을 바꾸면 위 화면에 1.5초 동안 나옵니다. 기기의 볼륨 버튼은 BananaOS가 처리하고, 앱은 BananaOS가 적어 주는 값을 읽기만 합니다.
-
-| 항목 | PC | 기기 |
-| --- | --- | --- |
-| 앱 음량 | 통과. 재생 화면의 ← →와 막대를 끄는 터치. 0%나 100%에서 더 눌러도 지금 값을 보여 줌 | RG DS Plus: ← →로 바꾸자 55%, 60%가 나왔다가 사라짐. 막대를 끄는 터치는 미검증 |
-| 기기의 볼륨 버튼 | 통과. BananaOS가 바꾸는 파일을 시험에서 대신 바꾸어 확인. 앱을 켜기 전의 값과 밝기는 나오지 않고, 앱 음량은 바뀌지 않음 | RG DS Plus: 볼륨 버튼의 입력 신호를 넣자 5%, 0%가 나왔다가 사라짐. 손으로 누른 것은 아님 |
-| 화면 | 통과. 다섯 테마, 두 해상도로 TV와 라디오 화면을 찍어 봄. 0.0.12에서 바탕과 구별되게 테두리를 두름. 정지 화면과 0%, 100%는 0.0.8의 세 테마로 봄. 머리글, LIVE 표시, 채널명을 가리지 않음. 정지했거나 연결 중일 때는 가운데 그림의 안테나가 잠깐 가려짐 | RG DS Plus: 빈 화면, 목록, 다시 연결하기 전 화면에서 봄. 방송이 나오는 화면은 미검증 |
-
-## 꽉 채우기
-
-| 항목 | PC | 기기 |
-| --- | --- | --- |
-| 비율과 잘리는 자리 | 통과. 줄무늬가 있는 16:9 모의 방송을 두 해상도로 찍어 픽셀로 잼. 채우면 줄무늬의 너비와 위 테두리의 두께가 같은 비율로 커지고, 위아래 끝은 그대로 있고, 양옆만 8분의 1씩 잘림 | RG DS: NASA+의 16:9 방송(4:3 옛 필름이 가운데에 든 영상)이 비율을 지킨 채 위 화면을 채움. 원격으로 찍은 그림으로 봄 |
-| 버튼과 터치 | 통과. 재생 화면의 ↑와 맨 아래 왼쪽 버튼으로 바꾸고 되돌림. 방송은 끊기지 않음. ↑를 누르고 있어도 한 번만 바뀜 | RG DS: ↑와 맨 아래 왼쪽 버튼의 터치 신호로 바꾸고 되돌림. 방송은 이어짐 |
-| 유지 | 통과. 채널을 바꾸거나 다시 켜도 고른 크기 그대로. 앞선 버전의 상태 파일로 켜면 원래 크기 | RG DS: 다른 채널에 다녀와도, 앱을 종료했다 다시 켜도 그대로 |
-| 4:3 방송과 라디오 | 통과. 라디오에서는 버튼이 나오지 않고 ↑도 아무 일을 하지 않음 | RG DS: 교통 CCTV(4:3)는 켜든 끄든 같은 모습. 라디오에는 버튼이 없고 ↑를 눌러도 그대로 |
-| 부담 | - | RG DS: 같은 방송이 원래 크기에서 CPU 한 코어의 101%, 꽉 채우면 105%. 어느 쪽이든 초당 30장. 메모리 90MB |
-
-RG DS Plus에서는 공개한 0.1.0 ZIP을 그대로 넣고 임시 폴더로 켜서 보았습니다(2026년 12월 25일, 음량 0).
-
-- NASA+의 16:9 방송이 1024×768 위 화면을 비율을 지킨 채 채웠고, ↑와 터치로 바꾸고 되돌렸습니다. 어느 쪽이든 초당 30장이고 가장 긴 간격은 39ms입니다. CPU는 한 코어의 97%(원래 크기)와 95%(꽉 채움), 메모리는 90MB, 온도는 52도입니다.
-- 교통 CCTV(4:3)에 다녀와도 꽉 채우기가 그대로였습니다. 라디오(Gensokyo Radio)에는 버튼이 없고 곡 정보가 나왔습니다. 첫 출력까지 TV는 1.5~2.2초, 라디오는 3.3초 걸렸습니다.
-- 앱의 종료를 고르자 종료 코드 0으로 끝났습니다. 다시 켠 뒤에도 유지되는지는 이 기기에서 보지 않았습니다. 상태 파일에는 저장됐습니다.
-
-## 크레딧
-
-| 항목 | PC | 기기 |
-| --- | --- | --- |
-| 열고 닫기 | 통과. 버튼과 터치로 열고, A와 B, 닫기 버튼으로 닫음. 0.0.9에서는 START 메뉴에 있었고 0.0.10부터 설정의 맨 아래 줄에 있음 | 통과. 설정에서 버튼으로 열어 B로 닫음(0.0.10), A로 닫음(0.0.11). 터치로 열어 닫기 버튼으로 닫기는 0.0.9의 자리에서 확인 |
-| 내용 | 통과. 맨 위에 앱 버전과 만든 사람, 앱의 라이선스(MIT). 이름과 버전이 설치 ZIP에 든 `licenses/NOTICE.txt`와 같고 빠진 것이 없는지, 만든 사람과 라이선스가 `LICENSE`와도 같은지 `text-test`가 확인. 프로그램에 함께 묶인 GCC 실행 라이브러리는 화면에 없고 `NOTICE.txt`에만 적음. 앱 버전은 `VERSION` 파일을 따름 | 통과. 버전, 만든 사람, 라이선스, 목록이 PC와 같게 보임(0.0.11) |
-| 화면 | 통과. 다섯 테마, 세 언어, 두 해상도로 찍어 봄 | 영어와 심야 항로 테마만 봄. 나머지는 미검증 |
-
-## 채널 검색
-
-| 항목 | PC | 기기 |
-| --- | --- | --- |
-| 찾기 | 통과. TV와 라디오를 함께 찾고, 친 글자로 시작하는 이름을 먼저 보여 줌. 한글 첫소리(된소리는 예사소리), 로마자(대소문자, `é`와 `ß` 같은 글자, 전각 문자), 숫자, 한자의 병음 첫 글자를 확인 | 통과. 없는 주소로 된 시험 목록에서 `ㅅ`, `ㅂㄴㄴ`, 맞는 것이 없는 `ㄴㄴㄴ`을 침 |
-| 재생 | 통과. 찾는 동안 나오던 방송이 그대로이고, 결과를 고르면 그 채널이 있는 탭과 행으로 옮겨 재생. 이미 나오고 있는 채널이면 다시 연결하지 않음 | 고른 채널로 연결을 시작하고 그 탭으로 옮겨 가는 것까지 통과. 방송이 나오는 동안은 미검증 |
-| 버튼과 터치 | 통과. 두 해상도에서 각각. 자판과 결과의 누르는 곳은 서로 겹치지 않고 가로 52, 세로 44 이상 | 통과. 버튼으로 쳐서 고르기와 터치로 쳐서 고르기를 한 번씩 |
-| 화면 | 통과. 다섯 테마, 세 언어, 두 해상도로 찍어 봄 | 심야 항로, 영어 화면이 PC와 같게 보임. 나머지는 미검증 |
-
-한자의 병음은 간체 1급 한자 3,755자와, 방송국 이름에 자주 나오는 2급·번체 한자를 손으로 더한 표를 씁니다. 손으로 적은 글자는 Windows의 중국어 정렬 순서와 견주어 모두 같았습니다. 여러 가지로 읽는 글자는 한 가지로만 찾으며, `调频`, `重庆`, `音乐`, `西藏`처럼 방송국 이름에 흔한 말 24개만 따로 맞췄습니다.
-
-## 취침 타이머
-
-| 항목 | PC | 기기 |
-| --- | --- | --- |
-| 고르기 | 통과. 끔, 15분, 30분, 60분, 90분, 120분. 버튼과 터치 | 통과. 버튼으로 30분, 터치로 60분을 고름 |
-| 시간이 되면 | 통과. 방송을 멈추고 두 화면을 끔. 다시 연결하려고 기다리던 방송도 그만둠. 시각을 넘겨 주는 시험으로 여러 번, 실제로 15분을 기다리는 시험으로 세 번 확인 | 미검증. 화면을 끄는 코드는 기기에서 확인한 "화면 끄기"와 같음 |
-| 다시 켤 때 | 통과. 첫 버튼이나 터치는 화면만 켜고, 타이머로 꺼졌다고 알림. 방송은 저절로 나오지 않음 | 미검증 |
-| 남은 시간 | 통과. 위 화면 머리글과 설정에 분으로 나오고, 1분 전에 두 화면에서 알림. TV를 보며 아래 화면을 꺼 두어도 위 화면에 나옴 | 머리글과 설정의 분은 통과. 배터리, Wi-Fi, 시계와 겹치지 않음. 1분 전 알림은 미검증 |
-| 저장하지 않음 | 통과. 앱을 다시 켜거나 절전 신호를 받으면 꺼짐 | 미검증 |
-
-## 휴대폰으로 채널 추가
-
-실제 휴대폰으로는 아직 해 보지 않았습니다. PC의 브라우저를 휴대폰 화면 크기(폭 320, 375px)로 맞추어 페이지를 열고 채널을 추가해 보았습니다.
-
-| 항목 | PC | 기기와 휴대폰 |
-| --- | --- | --- |
-| QR 코드 | 통과. 두 해상도와 세 언어의 화면 그림 6장을 별도 판독 스크립트로 읽은 주소가 화면의 주소와 같음. 카메라로 찍어 보지는 않음 | RG DS Plus: 기기에서 찍은 화면의 QR 코드를 판독 스크립트로 읽은 주소로 같은 Wi-Fi의 PC에서 페이지가 열림. 휴대폰 카메라는 미검증 |
-| 채널 하나, m3u 파일, 붙여넣은 목록 추가 | 통과. 채널 9,000개가 든 파일도 추가. 추가하는 동안 재생 상태 유지 | 미검증 |
-| 사용자의 `tv.m3u`, `radio.m3u` | 통과. 추가하고 지운 뒤에도 바뀌지 않음 | 미검증 |
-| 이미 있는 채널 | 통과. 카드에 있던 채널을 페이지에 보여 주고, 겹치면 이름을 알려 주며 두 번 넣지 않음. 휴대폰으로 넣은 채널은 같은 `tvg-id`로 다시 올리면 주소가 바뀌고 즐겨찾기는 유지. `tv.m3u`에 있는 채널은 바꾸지 않고 그렇다고 알림 | 미검증 |
-| 지우기 | 통과. 기기에서 버튼과 터치로, 페이지에서 하나씩 또는 모두 | RG DS Plus: 시험 채널로 확인. 기기에서 버튼과 터치 신호로, 페이지에서는 같은 Wi-Fi의 PC에서 하나씩. ‘모두 지우기’와 실제 휴대폰은 미검증 |
-| 지우기 버튼의 반응(0.0.6) | 통과. 0.0.5까지는 누르면 같은 이름의 버튼이 아래에 펼쳐져, 화면 아래쪽에서는 새 버튼이 보이지 않았음. 이제 누른 자리가 ‘취소 · 지우기’로 바뀜. 화면 맨 아래의 채널에서도 두 버튼이 다 보이고, 잇달아 두 번 눌러도 지워지지 않음. 마지막 버튼을 두 번 눌러도 ‘지웠습니다’ 안내가 남고, 이름 없는 채널은 서버 이름을 함께 적어 가림(이 둘은 브라우저 없이 `core-test`로 확인) | RG DS Plus: 지우기를 두 번 잇달아 보내도 안내가 남음. 실제 휴대폰에서 눌러 본 것은 아님 |
-| 기기에서 누른 손가락이 미끄러질 때(0.0.6) | 통과. 0.0.5까지는 창의 버튼을 누른 채 위아래로 12픽셀 넘게 움직이면 말없이 취소됐음. 이제 버튼 안에서 떼면 눌림 | RG DS Plus: 15픽셀, 19픽셀 미끄러지는 터치 신호로 지우기와 확인 버튼이 모두 눌림 |
-| 화면을 닫거나 절전에 들어감 | 통과. 접속을 거부하고, 다시 열면 번호가 바뀜 | RG DS Plus: 창을 닫으면 접속되지 않음. 절전은 미검증 |
-| 틀린 번호, 깨진 요청, 4MB가 넘는 파일 | 통과. 거부하고 채널은 그대로 | 미검증 |
-| 말이 없는 접속 30개 | 통과. 화면과 새 접속이 계속 동작 | 미검증 |
-| `https://`를 빼고 적은 주소(0.0.4) | 통과. 0.0.3까지는 브라우저가 말없이 막아 추가되지 않았음. 이제 고친 주소를 보여 주고 한 번 더 누르면 추가함 | RG DS Plus: 화면 없이 켠 앱에 같은 Wi-Fi의 PC에서 접속해 확인. 실제 휴대폰은 미검증 |
-| Wi-Fi가 없을 때의 안내 | 통과. 네트워크가 없는 환경에서 실행해 확인 | 미검증 |
-
-## 목록의 주소와 iptv-org
-
-PC에서는 2026년 12월 24일에 받아 둔 iptv-org의 목록을 로컬 서버로 앱에 주어 시험했고, 두 기기에서는 iptv-org에서 바로 받았습니다. 목록에 든 방송은 RG DS에서 BBS TV와 BTN TV만 재생했고, 나머지는 재생하지 않았습니다.
-
-| 항목 | PC | 기기 |
-| --- | --- | --- |
-| 전체 목록 `index.m3u`(2.6MB) | 통과. 11,451개 가운데 11,437개를 넣음. 빠진 14개는 `rtmp`와 `srt` 주소. 저장한 뒤 다시 켜는 데 CPU 0.1~0.2초, 메모리 31MB | RG DS Plus: 인터넷의 실제 목록에서 11,437개를 약 1.3초 만에 받음. 메모리 47MB |
-| 나라 고르기 | 통과. 나라 이름은 세 언어로 나오고 그 언어의 차례대로 놓임. L / R로 첫소리마다 건너뜀 | 두 기기 모두 대한민국을 골라 70개를 받음. 한국어로만 봄 |
-| 휴대폰에서 주소 넣기 | 통과. 채널 하나의 주소인지 목록의 주소인지 앱이 가려냄. 받는 동안 페이지가 받은 양을 보여 주고, 끝나면 넣은 개수와 뺀 까닭을 알림. 추가를 두 번 눌러도 한 번만 받음 | RG DS Plus: 같은 Wi-Fi의 PC에서 페이지로 전체 목록의 주소를 보내 받음. 받는 중의 안내와 결과가 페이지와 기기에 나옴. 실제 휴대폰은 미검증 |
-| 목록의 주소를 채널로 넣어 둔 경우 | 통과. 0.0.14까지는 재생하지 못한다는 말만 나왔음. 이제 A를 누르면 목록을 받고, 그 줄은 받은 채널로 바뀜 | 미검증 |
-| 받는 동안 | 통과. 방송과 화면이 멈추지 않음. 11,500개를 받는 중에 종료해도 바로 끝남(보통 0.2초, 바쁜 PC에서 1.3초). 검색이나 그룹 창을 열어 두었으면 창을 닫은 뒤에 목록이 바뀜 | 미검증 |
-| 새로 받기와 지우기 | 통과. 즐겨찾기와 보던 자리를 지킴. 직접 넣은 채널은 목록을 지워도 남음 | 미검증 |
-| 받지 못하는 경우 | 통과. 403, 틀린 인증서, `file://`로 가는 리디렉션, 12MB가 넘는 파일, 도중에 끊긴 응답(길이를 알려 준 것, 나누어 보낸 것, 압축한 것)을 모두 거부하고 전의 목록을 지킴 | 미검증 |
-| 채널마다 정해진 Referer와 User-Agent | 통과. 그 값이 없으면 거부하는 서버에서 재생함 | 미검증 |
-
-채널 11,508개로 잰 시간은 읽고 저장 0.06~0.25초, 그룹 창 4~17ms, 검색 열기 6~38ms, 다시 켜기 60~70ms입니다. 바쁜 PC에서 잰 값이라 폭이 넓습니다.
-
-## Radio Browser의 라디오 목록
-
-[Radio Browser](https://www.radio-browser.info)는 이용자들이 방송국의 주소를 모으는 곳입니다. 누구나 자유롭게 쓸 수 있고, 늘 된다는 보장은 없다고 안내합니다(2026년 12월 24일에 확인). 앱은 고른 나라의 목록만 받고, 재생할 때마다 알려 달라는 요청(클릭 수 세기)은 보내지 않습니다. 아래는 그날 실제 목록을 받아 본 결과입니다.
-
-| 항목 | PC | 기기 |
-| --- | --- | --- |
-| 나라별 목록 | 통과. 대한민국 102곳은 2.5초 안에, 독일 6,856곳과 미국 12,551곳은 9~10초 안에 받음(앱을 켜고 버튼을 누른 시간 포함). 메모리는 미국에서 37MB, 저장한 뒤 다시 켜면 33MB | RG DS Plus: 대한민국 102곳과 일본 142곳을 받음. 나라 고르기, 채널 추가, 그룹 창의 나라 줄과 개수를 봄. 메모리 35MB. RG DS: 대한민국 102곳을 받음. 메모리 32MB |
-| 대한민국 102곳이 실제로 나오는지 | 84곳에서 소리가 나오기 시작함(가운데 값 2.8초, 앱 켜기 포함). 12곳은 접근 거부(KBS 6곳은 목록에 적힌 주소의 기한이 12월 13일에 끝나 있었음. SBS 5곳과 다른 1곳의 까닭은 확인하지 않음), 2곳은 없는 주소, 2곳은 연결 실패, 1곳은 시간 초과, 1곳은 인증서 문제. 한 곳에 13초까지, 한 번씩만 확인했고 소리는 시험용 드라이버로 보냄 | RG DS: 버튼을 직접 눌러 튼 세 곳 가운데 KBS Classic FM과 SBS Power FM은 1초쯤 만에 나오고, MBC FM4U는 없는 주소로 끝남 |
-| 받은 방송국 재생 | 위와 같음 | RG DS Plus: 재생이 허용된 Gensokyo Radio(MP3)를 일본 목록에서 골라 음량 0으로 재생. 3.8초 만에 나오고 곡 이름이 보임. CPU 한 코어의 25%, 메모리 39MB |
-| 방송국의 고유 번호 | 통과. 주소가 바뀐 목록을 새로 받아도 즐겨찾기가 남음. 0.0.15가 주소로 만들어 저장한 즐겨찾기, 최근, 마지막 방송도 같은 방송국으로 이음 | 미검증 |
-| 같은 방송국이 여러 목록에 있을 때 | 통과. 앞의 것을 쓰되 나라 표시는 잃지 않음 | 미검증 |
-| 빈 목록, 받기 그만두기, 실패 | 통과. 목록의 주소를 방송으로 잘못 넣지 않고, 고르던 줄로 돌아감 | 미검증 |
-| 서버 두 곳(`de1`, `fi1`) | 통과. 앱이 쓰는 `all.api.radio-browser.info`로 두 서버 모두 인증서가 맞고 응답함 | - |
-
-## 스트림 형식
-
-첫 재생 시간은 로컬 서버 기준이라 실제 방송에서는 더 걸립니다. 기기 칸은 모두 실제 방송이고, 한 번에 20초 안팎씩 음량 0으로 재생했습니다. RG DS에서 화질이 여러 개인 방송(초당 29.97장)을 8초씩 세 번 재어 보니 초당 30장이 화면에 나왔고, 그림 사이가 가장 길 때 41ms였습니다. 소리의 어긋남은 재지 않았습니다.
-
-| 형식 | 첫 재생 | 끊김 | PC | ARM64(qemu) | 기기 |
-| --- | --- | --- | --- | --- | --- |
-| TV: HLS H.264 320×240, 교통 CCTV | 2초(PC) | - | 통과(0.0.2) | - | RG DS Plus: 1.4초, CPU 한 코어의 35%. RG DS: 1.1초, 32%, 메모리 47MB |
-| TV: HLS H.264/AAC 640×360, 30fps | 0.3~0.9초 | 없음 | 통과 | - | 미검증 |
-| TV: HLS H.264/AAC 1280×720, 30fps | 0.2초 | 4초 재생에서 없음 | 통과 | - | RG DS Plus: 화질이 여러 개인 방송에서 3.8초, CPU 한 코어의 105%, 메모리 119MB. 고른 화질은 기록하지 않아 규칙대로 720p로 봄. RG DS: 같은 방송이 1.8~1.9초, 102~111%, 93~117MB |
-| TV: HLS AES-128 | - | - | 통과 | - | 미검증 |
-| TV: HLS H.265/AAC 640×360 | - | - | 통과 | - | 미검증 |
-| TV: MPEG-TS over HTTP | - | - | 통과 | 통과 | 미검증 |
-| 라디오: MP3 128kbps, 곡 정보 | 0.1~0.5초 | 없음 | 통과 | 통과 | RG DS Plus: 3.0초(0.0.15), 0.0.16에서 다른 주소의 같은 방송으로 3.8초. 두 번 모두 CPU 한 코어의 25%. 곡 이름의 한자와 가나도 나옴. RG DS: 같은 방송이 2.7~3.1초, 18~19% |
-| 라디오: AAC(ADTS) 96kbps | - | - | 통과 | 통과 | 미검증 |
-| 라디오: 소리만 있는 HLS, PLS 재생목록 | - | - | 통과 | - | 미검증 |
-
-`-`는 재지 않았거나 돌리지 않은 칸입니다. 화질이 여러 개인 HLS는 720p 이하에서 가장 좋은 것을 고르고 1080p는 받지 않는 것을 확인했습니다. 소리와 그림의 차이는 PC에서 6~7ms였습니다.
-
-30분 재생에서 TV 그림은 실제 시간으로 초당 26장이었습니다. 그림은 소리에 맞춰 나오는데, 시험용 소리 드라이버가 부하가 큰 PC에서 실제 시간의 84~88% 속도로만 돌았기 때문입니다. 소리 시간으로 재면 초당 29장 이상이라 버려진 그림은 거의 없습니다. 기기에서는 다시 재야 합니다.
-
-## 장애와 보안
-
-| 상황 | 결과 |
+| Situation | Result |
 | --- | --- |
-| 응답이 없는 서버 | 12초에 포기하고 2초, 5초 뒤 다시 시도한 다음 실패로 끝냄 |
-| 재생 중 끊김, 말없이 멈춤 | 자동으로 다시 연결. 멈춤은 10초로 판단 |
-| 403, 404, 웹 페이지가 온 경우 | 재시도하지 않고 이유를 표시 |
-| 다른 이름, 모르는 발급자, 기한이 지난 인증서, IP 주소 | 모두 거부. 데이터를 요청하지 않음 |
-| 리디렉션한 곳이나 HLS 조각의 잘못된 인증서 | 거부 |
-| `file://`, `ftp://`로 가는 리디렉션, `file://` 조각과 키 | 거부 |
-| 부탁하지 않아도 gzip으로 압축해 보내는 서버(0.0.17) | 압축을 풀어 재생하고, 채널 목록도 받음. fMP4 방송은 영상의 머리와 조각까지 압축해 보내도 재생함. 깨진 압축은 바로 실패로 끝내고, 끊긴 것은 반쪽을 저장하지 않음. 압축된 403 응답을 6,000번 받아도 메모리가 늘지 않음 |
-| 연결 중 종료 | 0.1초 안팎에 끝나고 상태 저장 |
-| 로그와 상태 파일 | 방송 주소와 주소에 든 토큰이 남지 않음 |
+| A server that doesn't answer | Gives up after 12 seconds, tries again after 2 and 5 seconds, then says so |
+| A stream that breaks off or silently stops | Reconnects. A silent stop counts after 10 seconds |
+| 403, 404, or a web page instead of a stream | Not retried. The reason is shown |
+| Certificates with another name, an unknown issuer or a past date, also for IP addresses, redirects and HLS parts | Refused before anything is requested |
+| Redirects or HLS parts that lead to `file://` or `ftp://` | Refused |
+| gzip without being asked | Read. Broken or cut-off data ends in an error, and half a list is never saved |
+| Quitting while connecting | Ends within about 0.1 seconds, and the state is saved |
+| The log and the state file | Contain no stream addresses |
 
-## 자동 시험
+## Automatic tests
 
-| 시험 | 결과 |
+| Test | Result |
 | --- | --- |
-| `core-test` | 9,843개 확인, 실패 0. ARM64에서도 모두 통과. 무작위로 만든 목록 3,000개에서 채널을 지우고 바꾸는 확인이 대부분 |
-| `text-test` | 문구와 글자 3,403개, 테마의 명암비 285개, 검정과 흰색의 글꼴 38개, 크레딧 8개 확인, 실패 0. ARM64에서도 모두 통과 |
-| `stream_test.py` | 65개 중 실패 0. 모두 한 번에 통과. 0.0.18에서는 다른 빌드가 도는 PC(부하 35 안팎)에서 처음에 `server_503`이 떨어졌고, 따로 일곱 번 돌리자 모두 통과. 2초 뒤에 할 재연결이 PC가 멈춘 탓에 11초 뒤에 돌아 시험 시간이 끝난 것. ARM64에서는 압축을 보는 7개와 `list_play`만 돌려 모두 통과. 앞선 버전에서 떨어졌던 까닭은 아래 설명 참고 |
-| `input_test.py` | 24개 중 실패 0. 테마 시험은 다섯 테마를 모두 돌고 흰색으로 다시 켬. 꽉 채우기는 찍은 그림의 픽셀로 비율과 잘린 자리를 잼. 0.0.16에서는 버튼만으로 조작하는 시험이, 0.0.5, 0.0.9, 0.0.12에서는 터치만으로 조작하는 시험이 바쁜 PC에서 처음에 떨어지고, 천천히 누르게 한 재시도에서 통과 |
-| `phone_test.py` | 8개 중 실패 0. 다른 시험과 함께 돌렸을 때 시간 제한을 넘기는 시험이 가끔 있음(0.0.12의 `add_and_play`). 따로 다시 돌리면 통과. 진짜 프로그램에 HTTP로 접속해 추가, 거부, 큰 파일, 느린 접속, 화면을 닫은 뒤를 확인 |
-| `install_test.sh` (ARM64) | 13개 중 실패 0. 0.0.14부터는 ZIP에 앱 메뉴의 항목과 앱 폴더만 있고, 다른 앱과 함께 쓰는 목록 파일(`gamelist.xml`)이 없는지도 봄. 처음에는 바쁜 PC에서 첫 소리가 시험의 제한(5초)보다 늦어 4개가 떨어졌고, 재생이 시작될 때까지 기다리도록 시험을 고친 뒤 통과. ZIP 풀기, 실행, 덮어쓰기, 언어 유지, 강제 종료, 휴대폰 페이지로 추가, 지우기 |
-| 메모리 오류 검사(ASan, UBSan, 0.0.3) | `core-test`, `text-test`, 입력 14개, 휴대폰 페이지 7개, 전환과 장애를 고른 재생 시험 21개에서 오류 0 |
-| 소리 장치 코드의 스레드 검사(TSan, ASan, UBSan) | 여러 스레드에서 12초 동안 마구 부르고 그동안 소리 설정 파일도 계속 바꾸는 시험을 TSan으로 2번, ASan과 UBSan으로 1번 돌려 경고 0 |
+| `core-test` | 9,843 checks, 0 failed. The same on ARM64 |
+| `text-test` | 3,403 texts and glyphs, 285 contrasts, 38 checks of the smooth font, 8 credits, 0 failed. The same on ARM64 |
+| `stream_test.py` | 65 tests, 0 failed. On ARM64, `list_play` and the seven gzip tests: 0 failed |
+| `input_test.py` | 24 tests, 0 failed |
+| `phone_test.py` | 8 tests, 0 failed |
+| `install_test.sh` (ARM64) | 13 checks, 0 failed |
+| ASan and UBSan (0.0.3) | 0 errors in `core-test`, `text-test`, and selected input, phone and playback tests |
+| TSan, ASan and UBSan for the sound device (0.0.7) | 0 warnings while several threads called it at random for 12 seconds |
 
-0.0.10부터 0.0.14까지 재생 코드는 바뀌지 않았습니다. 0.0.15에서는 채널마다 정한 Referer와 User-Agent를 보내는 것과 FFmpeg의 응답 끝 처리가 바뀌어 재생 시험을 모두 다시 했습니다. 0.0.16에서는 방송국에 보내는 앱 이름의 버전 말고는 재생 코드가 그대로입니다. 0.0.17에서는 앱의 코드는 그대로이고, FFmpeg를 고치고 zlib과 함께 다시 빌드해 재생 시험을 모두 다시 했습니다. 0.0.18에서는 그림을 화면에 놓는 부분만 바뀌었고 FFmpeg는 0.0.17과 같은 파일입니다. 압축을 보는 시험 7개 가운데 5개는 0.0.16의 재생기에서 떨어집니다. 0.0.15의 `route_change`는 바쁜 PC(부하 60 안팎)에서 떨어졌다가 따로 다시 돌리자 통과했습니다. 0.0.14에서는 다른 빌드가 도는 동안(부하 55 안팎) `tv_hls`와 `radio_mp3`가 떨어졌고, 이 2개만 다시 돌리자 통과했습니다. 0.0.13에서는 이름이 틀린 인증서를 거부하는 `tls_wrong_name`이 떨어졌습니다. 앱은 거부했지만 바쁜 PC(부하 35)에서 5.2초가 걸려 시험이 먼저 끝난 것이고, 인증서 시험 4개를 다시 돌리자 모두 통과했습니다. 0.0.12에서는 다른 빌드가 도는 동안(부하 28~38) `tv_hls`, `radio_mp3`, `av_sync`, `tv_variant`, `tv_hevc`가 떨어졌고, 이 5개만 다시 돌리자 모두 통과했습니다. 0.0.11에서는 다른 빌드가 CPU를 거의 다 쓰는 동안(남은 것 3%, 부하 50) `radio_mp3`, `av_sync`, `tv_loop`, `switch10`, `menu_quiet_on_air`, `route_change`가 떨어졌고, 이 6개만 다시 돌리자 모두 통과했습니다. 0.0.10에서는 `tv_aes`와 `tv_hevc`가 그랬습니다. 0.0.9에서는 앞서 기기용 빌드와 다른 시험을 함께 돌렸을 때(부하 71) 시간으로 재는 재생 시험 6개와 휴대폰 시험 2개가 떨어졌고, 재생 시험만 따로, 휴대폰 시험을 다시 돌렸을 때는(부하 65 안팎) 모두 통과했습니다. 0.0.9에서 재생 코드는 바뀌지 않았습니다.
+Tests that measure time sometimes fail on a busy PC and pass when repeated on their own.
 
-0.0.8 때는 다른 빌드가 함께 도는 바쁜 PC(부하 35~50)에서 다섯 개가 떨어졌습니다. 까닭을 하나씩 확인해 앱이 아니라 시험을 고쳤습니다.
+## Notes from the handhelds
 
-| 시험 | 떨어진 까닭 | 고친 뒤 |
-| --- | --- | --- |
-| `tv_hls`, `tv_ts` | PC 시계나 정해진 시간 안의 그림 수로 재어, 앱이 늦게 켜지거나 시험용 소리가 느리면 적어 보임 | 아래 `tv_loop`처럼 나온 소리의 길이로 잼. 27.6~30.8장. 0.0.7과 같은 순간에 나란히 재어도 차이가 없음 |
-| `cancel_retry` | 다시 연결을 시작하자마자 방송을 바꾸면 요청을 보내기 전에 취소되는데, 이것을 실패로 셈 | 연결 횟수보다 요청이 많을 때만 실패 |
-| `port_taken`(휴대폰) | 함께 도는 다른 시험이 8090번 포트를 잡았다 놓은 순간에 걸림 | 다른 시험이 끝난 뒤에 함 |
-| `slow_and_many`(휴대폰) | 접속 수십 개를 보내는 동안 채널 추가 화면을 3초만 열어 둠 | 9초로 늘림 |
+- **Screens:** the top one is `DSI-2` and the bottom one `DSI-1` on both. If they are ever swapped, set `BANANA_AIR_TOP_DISPLAY` to `1` or `0`.
+- **Idle:** 6 to 7 % of one CPU core and 30 MB on the RG DS.
+- **Temperature:** 41 °C with a traffic camera and 44 to 55 °C with a 720p stream on the RG DS, each for about a minute.
+- **Screen off:** the backlights go off, and any button turns them on again.
+- **An interrupt storm, once:** on one of nine starts of 0.0.3 on the RG DS Plus, the display controller raised more than 150,000 interrupts a second until BananaOS's menu reset both panels after quitting. The picture looked normal. Another app has had it on the same handheld once. It has not happened again since.
+- **The clock** follows BananaOS's time zone.
 
-PC 시계로 시간을 재는 시험이 남아 있어, 바쁜 PC에서는 `stall_once` 등이 다시 떨어질 수 있습니다.
+## Still to be checked by a person
 
-`tv_loop`는 TV의 초당 그림 수를 재는 시험입니다. 앱은 그림을 소리에 맞춰 내보내는데, 바쁜 PC에서는 시험용 소리가 실제 시간보다 느리게 나와 PC 시계로 재면 그림도 적어 보입니다. 같은 방송을 두 가지로 재면 이렇습니다(부하 37, 29초).
-
-| 기준 | 전체 | 가장 느린 구간 |
-| --- | --- | --- |
-| PC 시계 | 초당 24.6장 | 초당 19.8장 |
-| 실제로 나온 소리의 길이 | 초당 29.5장 | 초당 29.1장 |
-
-그래서 소리 1초에 나온 그림 수로 재고, 구간마다 25장을 넘어야 통과하도록 바꿨습니다. 앱은 그대로입니다.
-
-| 앱 | 구간별 그림 수(소리 1초에) | 결과 |
-| --- | --- | --- |
-| 0.0.3, 세 번 | 28.4~30.3장 | 모두 통과 |
-| 네 장마다 한 장을 버리게 고친 앱 | 21.0~22.8장 | 실패 |
-| 중간에 그림이 1.3초쯤 멈추게 고친 앱 | 멈춘 구간 22.3장 | 실패 |
-
-기기에서는 소리 장치가 제 속도로 돌므로 초당 그림 수가 그대로 나올 것으로 보았고, RG DS에서 8초씩 세 번 재었을 때 그대로 나왔습니다. RG DS Plus와 오래 재생할 때는 재지 않았습니다.
-
-## RG DS에서 켜 본 결과
-
-BananaOS 0.8.1이 든 Anbernic RG DS에서 2026년 12월 24일과 25일에 보았습니다. 실행 스크립트를 잠깐 바꾸어 임시 폴더로 켰고, 확인한 뒤 되돌렸습니다. 마지막에는 스크립트를 바꾸지 않은 채로도 한 번 켰습니다.
-
-| 항목 | 결과 |
-| --- | --- |
-| 위아래 | 위 화면이 `DSI-2`, 아래 화면이 `DSI-1`에 나옴. 메뉴와 같은 순서와 방향 |
-| 패널과 터치 | 두 패널 모두 640×480, opengles2, 정수 배율 2. 터치 장치가 두 개인데 아래 화면의 것을 고름 |
-| 버튼과 터치 | 입력 신호로 목록, 메뉴, 그룹, 채널 추가, 재생 화면, 음량을 확인. 시험 도중에 기기에서 직접 누른 버튼도 동작함 |
-| 재생 | 교통 CCTV와 NASA+의 영상, Gensokyo Radio를 음량 0으로 재생. 기기에서 직접 누른 것으로는 KBS Classic FM, SBS Power FM, BBS TV, BTN TV가 나옴 |
-| 화면 끄기 | TV를 볼 때는 아래 화면만, 라디오를 들을 때는 두 화면의 백라이트가 꺼짐. 버튼을 누르면 다시 켜지고 방송은 이어짐 |
-| 가만히 있을 때 | CPU 한 코어의 6~7%, 화면 인터럽트 초당 121번, 메모리 30MB |
-| 온도 | 교통 CCTV를 틀 때 41도, NASA+를 1분 남짓 틀 때 44~55도(55도는 다른 앱의 시험이 끝난 직후에 잰 값) |
-| 종료 | 종료 코드 0. 메뉴가 0.35초 만에 돌아옴 |
-
-**여기서 찾은 결함(0.0.17에서 고침).** NASA+의 영상을 멈췄다가 다시 틀면 가끔 ‘지원하지 않는 형식입니다’로 끝났습니다. 방송을 나눠 주는 서버가 재생목록을 가끔 gzip으로 압축해 보내는데, 0.0.16까지의 FFmpeg는 압축을 풀지 못합니다. 기기와 상관없는 문제여서 PC에서도 새로 켠 다섯 번 가운데 두 번 같은 오류가 났습니다. 0.0.17에서는 PC에서 12번, RG DS에서 8번 틀어 모두 나왔습니다. 이 서버가 언제 압축해 보낼지는 고를 수 없어서, 압축된 답을 읽는 것 자체는 로컬 서버의 시험으로 확인했습니다.
-
-SSH로 처음 넣은 앱은 BananaOS의 메뉴가 첫 화면에 있을 때만 목록에 나타납니다. 게임 목록을 열어 둔 동안에는 기다리다가, 첫 화면으로 돌아가자 바로 나왔습니다. 카드를 PC에 꽂아 설치하면 기기를 켤 때 읽으므로 상관없는 일입니다.
-
-## RG DS Plus에서 켜 본 결과
-
-BananaOS 0.8.1에서 0.0.3을 메뉴로 켜고, 0.0.5로 다시 확인했습니다. 0.0.6에서는 켜기, 채널 지우기, 채널 추가 화면, 종료(종료 코드 0)만, 0.0.7에서는 켜기, 메뉴와 설정, 메뉴 소리의 장치, 종료(종료 코드 0)만, 0.0.8에서는 켜기, 음량 표시, 종료(종료 코드 0)만, 0.0.9에서는 켜기, 메뉴와 크레딧, 종료(종료 코드 0)만, 0.0.10에서는 켜기, 채널 검색, 취침 타이머 고르기, 설정에서 여는 크레딧, 종료(종료 코드 0)만, 0.0.11에서는 켜기, 크레딧, 종료(종료 코드 0)만, 0.0.12에서는 켜기, 다섯 테마, 종료(종료 코드 0)만, 0.0.13에서는 켜기, 새로 그린 라디오 그림 세 장, 음량 표시, 종료(종료 코드 0)만, 0.0.14에서는 앱 메뉴(Apps)에서 켜기, 모의 재생기로 TV 틀기, 종료(종료 코드 0)만 다시 보았습니다. 0.0.15에서는 채널 추가와 나라 고르기, 목록 받기, 그룹 창, 실제 방송 세 개의 재생, 종료(종료 코드 0)를, 0.0.16에서는 라디오의 나라 고르기, 목록 두 개 받기, 그룹 창, 방송국 하나의 재생, 종료(종료 코드 0)를 보았습니다. 0.0.12부터 0.0.14까지는 실행 스크립트를 잠깐 바꾸어 앱에 든 모의 재생기와 임시 폴더로, 0.0.15와 0.0.16은 임시 폴더만 바꾸어 켰고, 확인한 뒤 되돌렸습니다. 모의 재생기는 방송 소리를 내지 않고, 메뉴 소리는 이번에 따로 보지 않았습니다. 0.0.10도 없는 주소로 된 시험 목록을 잠깐 넣었다가 지우고 상태 파일을 처음대로 돌려놓았습니다. 실제 방송은 0.0.15에서 처음 재생했고, 음량을 0으로 두었으므로 소리는 확인하지 않았습니다.
-
-0.0.5에서는 이렇게 보았습니다.
-
-| 항목 | 결과 |
-| --- | --- |
-| 켜고 끄기 | 2번 켜서 2번 모두 켜지고, 앱의 종료 버튼으로 끝냄. 종료 코드 0, 메뉴가 0.4초 안에 돌아옴. 두 번 모두 화면 인터럽트 폭주 없음(한 번은 초당 120번으로 잼) |
-| 테마 | 설정에서 버튼과 터치 신호로 바꿈. 두 화면이 바로 바뀌고, 다시 켜도 유지 |
-| 목록과 재생 화면 | 없는 주소로 된 시험 목록을 잠깐 넣고 세 테마로 확인. 연결할 수 없는 방송에서 2초, 5초 뒤 다시 시도하고 실패로 끝남. 확인한 뒤 목록을 지우고 상태 파일도 처음대로 돌려놓음 |
-| 화면 끄기 | 두 백라이트가 꺼지고, 버튼을 누르면 다시 켜짐 |
-| 메모리 | 약 27MB |
-| 메뉴의 그림 | 새 그림이 나오고, 같은 화면에 있는 다른 앱의 그림과 크기가 비슷함 |
-
-아래는 0.0.3에서 얻은 결과입니다.
-
-| 항목 | 결과 |
-| --- | --- |
-| 위아래 | 위 화면이 `DSI-2`, 아래 화면이 `DSI-1`에 나옴. BananaOS 메뉴와 같은 순서와 방향 |
-| 패널 | 두 패널 모두 1024×768, opengles2, 정수 배율 3 |
-| 켜고 끄기 | 9번 켜서 9번 모두 켜짐. 메뉴에서 고른 종료의 종료 코드는 0이고, 나머지는 종료 신호로 끔 |
-| 가만히 있을 때 | CPU 0%, 메모리 약 30MB |
-| 시계 | BananaOS의 시간대 설정을 따름. 시험한 기기는 UTC로 되어 있어 한국 시각보다 9시간 느리게 나옴 |
-| 화면 인터럽트 폭주 | **9번 중 1번.** 아래 설명 참고 |
-
-첫 실행에서 화면 제어기의 인터럽트가 초당 15만 번 넘게 발생했습니다(커널 기록은 `POST_BUF_EMPTY irq err at vp1`, 위 패널). 화면은 정상으로 보였지만 그동안 CPU의 20%쯤이 쓰였고, 종료할 때 메뉴가 돌아오는 시간이 0.4초에서 3.5초로 늘었습니다. BananaOS 메뉴가 이를 알아채고 두 패널을 껐다 켜서 풀었습니다. 같은 기기의 다른 앱(Peel 3DS)에서도 한 번 있었던 현상입니다. 앱을 켜는 과정과 원격으로 화면을 찍는 과정 중 무엇이 시작하게 했는지는 확인하지 못했습니다. 이어서 켠 8번에서는 초당 122번 이하였습니다.
-
-기록에 남는 `Could not restore CRTC` 줄은 켤 때마다 나오며, 화면에 나타난 이상은 없었습니다.
-
-## 기기에서 먼저 볼 것
-
-07장 1단계와 2단계에 해당합니다. 위에서부터 막히면 다음으로 넘어가지 말고 `banana/air/log.txt`를 확인하세요.
-
-1. 두 패널이 모두 켜지고 위아래가 맞는지(두 기기 모두 확인함). 뒤바뀌면 `BANANA_AIR_TOP_DISPLAY`를 `1`이나 `0`으로 정합니다.
-2. A, B, X, Y가 적힌 대로 동작하는지. 아래 화면을 누른 자리가 맞는지.
-3. 라디오 소리와 메뉴 소리가 스피커, 이어폰, 블루투스로 나오는지. 메뉴 소리의 크기가 알맞은지.
-4. 480p TV가 끊기지 않는지, 720p는 어디까지 되는지. 그림은 CPU로만 풉니다.
-5. 덮개를 닫았다 열면 정지 상태로 돌아오는지. 종료한 뒤 메뉴의 화면, 소리, 버튼이 정상인지.
-6. **채널 추가**의 QR 코드가 휴대폰 카메라로 읽히고 페이지가 열리는지. iPhone과 Android를 각각 보면 좋습니다.
-7. 중국어로 바꿨을 때 글자가 또렷하게 나오는지.
-8. **화면 끄기**에서 백라이트가 꺼지고 다시 켜지는지(두 기기 모두 확인함). 취침 타이머를 15분으로 맞춰 두면 그때 방송이 멈추고 꺼지는지.
-9. TV와 라디오를 각각 30분 재생하고 온도와 배터리도 함께 보기.
+1. Radio and menu sounds from the speaker, headphones and Bluetooth, and whether the menu sounds have a good volume.
+2. The QR code with the camera of an iPhone and an Android phone.
+3. TV and radio for 30 minutes each, with temperature and battery.
+4. Closing and opening the lid: playback should stay stopped.
+5. The sleep timer running out.
+6. Whether Chinese text looks right to someone who reads it.

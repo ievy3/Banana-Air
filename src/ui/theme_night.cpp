@@ -1,4 +1,4 @@
-// 심야 항로: 짙은 남색에 네 모서리를 찍은 달빛 커서. design/clean/b-bare
+// 심야 항로: 짙은 남색에 네 모서리를 찍은 달빛 커서
 #include "theme.h"
 
 namespace ba

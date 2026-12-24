@@ -1,4 +1,4 @@
-// 파도 클럽: 바다색 바탕에 꺾쇠가 있는 물빛 커서. design/clean/b-bare
+// 파도 클럽: 바다색 바탕에 꺾쇠가 있는 물빛 커서
 #include "theme.h"
 
 namespace ba

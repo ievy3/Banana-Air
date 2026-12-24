@@ -12,7 +12,7 @@
 
 <p align="center"><strong>Internet TV and radio on your RG DS or RG DS Plus.</strong><br>An app for BananaOS: the broadcast on the top screen, your channels on the bottom one.</p>
 
-<p align="center"><a href="https://github.com/ievy3/Banana-Air/releases/latest"><strong>Download</strong></a> · <a href="#install">Install</a> · <a href="docs/guide.md">User guide</a> · <a href="docs/BUILD.md">Build</a> (in Korean)</p>
+<p align="center"><a href="https://github.com/ievy3/Banana-Air/releases/latest"><strong>Download</strong></a> · <a href="#install">Install</a> · <a href="docs/guide.md">User guide</a> · <a href="docs/BUILD.md">Build</a></p>
 
 <p align="center">
   <a href="docs/img/watch.png"><img src="docs/img/watch.png" width="48%" alt="Watching TV: the picture on the top screen, the volume and the buttons on the bottom one"></a>
@@ -90,7 +90,7 @@ Search, the sleep timer, the phone page and what the error messages mean are exp
 | RG DS | 0.8.1 | up to test version 0.0.18, the same program as 0.1.0 | Both screens, buttons, touch, a few real TV and radio streams, a country's radio list, fill screen, screen off, quitting |
 | RG DS Plus | 0.8.1 | 0.1.0 | Both screens, buttons, touch, a few real TV and radio streams, country lists, fill screen, the five themes, the phone page, menu sounds, quitting |
 
-This was done over the network by a script, at volume 0 and for a few minutes at a time. Some of it was checked in earlier test versions. **Still to be checked by a person:** the sound itself, headphones and Bluetooth, the phone page on a real phone, longer playback, battery use, and closing the lid. The full record is in the [test results](docs/TEST-RESULTS.md) (in Korean).
+This was done over the network by a script, at volume 0 and for a few minutes at a time. Some of it was checked in earlier test versions. **Still to be checked by a person:** the sound itself, headphones and Bluetooth, the phone page on a real phone, longer playback, battery use, and closing the lid. The full record is in the [test results](docs/TEST-RESULTS.md).
 
 Something doesn't work? Please [open an issue](https://github.com/ievy3/Banana-Air/issues) with your handheld and BananaOS version. The file `banana/air/log.txt` on the card helps too: it names channels by their ID but contains no stream addresses.
 

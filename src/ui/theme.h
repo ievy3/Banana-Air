@@ -1,6 +1,6 @@
 // 테마의 색과 모양. 어떤 정보를 어디에 보여 주는지는 views.cpp가 모든 테마에 똑같이 정하고, 여기서는 어떻게 생겼는지만 정한다.
 // 좌표는 640x480 논리 단위다. 누르는 곳은 layout.h만 따르므로 테마가 옮기지 못한다.
-// 테마를 더하는 순서는 docs/UI-REDESIGN.md의 "테마 더하기"에 있다.
+// 테마를 더하는 순서는 docs/BUILD.md의 "Themes"에 있다.
 #pragma once
 #include "art.h"
 #include "canvas.h"
@@ -8,7 +8,6 @@
 
 namespace ba
 {
-	// 이름은 design/의 색 표와 같다
 	struct Palette
 	{
 		Color Bg, Line, Dim, Teal, TealHot, Track, Key, Yellow, Cream, Mint, Gray, Orange, Pick, Red, Ink, Muted, Surface, Main;
