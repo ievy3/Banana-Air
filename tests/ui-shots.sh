@@ -21,7 +21,7 @@ lists=$HERE/lists; [ $lang = ko ] || lists=$lists/$lang
 case $lang in ko) find=Right,Right,Right,Right,Right,Right;; en) find=Right,Right;; zh) find=Down,Down,Right,Right,Right,Right;; esac
 for size in 640x480 1024x768; do
 	run $size empty "" "shot:01-empty,B,shot:02-exit" &
-	run $size tv "$lists" "wait:4200,shot:03-list,X,Down,A,shot:04-connecting,wait:1400,shot:05-tv-new,wait:3200,shot:06-tv,Select,Down,Down,shot:07-list-playing,Down,Down,Down,Start,Down,A,shot:08-detail,B,shot:30-list-long,A,wait:900,shot:31-player-long" &
+	run $size tv "$lists" "wait:4200,shot:03-list,X,Down,A,shot:04-connecting,wait:1400,shot:05-tv-new,wait:3200,shot:06-tv,Select,Down,Down,shot:07-list-playing,Down,Down,Down,Start,Down,A,shot:08-detail,B,shot:30-list-long,A,wait:900,shot:31-player-long,Left,wait:100,shot:42-volume" &
 	run $size radio "$lists" "R,X,Down,Down,A,wait:900,shot:09-radio,Left,Left,L,wait:900,shot:10-radio-notitle,Select,Up,L,X,R,R,wait:1900,shot:11-favorites,Y,Down,shot:12-groups,B,Start,Down,Down,Down,Down,A,shot:13-settings,B,Start,shot:14-menu,Down,Down,Down,A,shot:15-report" &
 	run $size more "$lists" "wait:4200,Down,Down,Down,Down,Down,Down,shot:32-idle-long,Up,Up,Up,Up,Up,Up,X,A,wait:4200,shot:33-player-favorite,Select,shot:34-cursor-playing,Down,Down,A,wait:900,shot:35-tv43-new" &
 	run $size phone "$lists" "wait:4200,A,wait:900,Select,Start,Down,Down,A,wait:200,shot:27-phone,B,R,Up,Up,Up,Up,Up,Up,Down,Down,Down,Down,Down,Down,Down,Start,Down,A,shot:28-detail-added,X,shot:29-delete,B,B,state" &
