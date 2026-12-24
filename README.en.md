@@ -6,13 +6,13 @@ English · [简体中文](README.zh-CN.md) · [한국어](README.md)
 
 Banana Air plays internet TV and radio on BananaOS handhelds (RG DS and RG DS Plus). The broadcast appears on the top screen, and you pick channels on the bottom screen. The app's text is available in English, Simplified Chinese and Korean.
 
-![Screens captured on a PC with simulated channels: Night Voyage channel list and radio, Coffeehouse Dial radio, Wave Club favorites](docs/screens-en.png)
+![The five themes, captured on a PC with simulated channels: Night Voyage channel list, Coffeehouse Dial radio, Wave Club favorites, Black radio, White channel list](docs/screens-en.png)
 
 > **On an RG DS Plus, the screens, themes, buttons and Add channels page have been checked, but playback has not. It has not been run on an RG DS yet.** Details are in the [test results](docs/TEST-RESULTS.md) (in Korean).
 
 ## Installation
 
-1. Unzip `Banana-Air-v0.8.1-rgds.zip` into the top folder of your SD card. You should now see `Banana Air.sh` and a `BananaAir` folder inside `roms/ports`.
+1. Unzip `Banana-Air-v0.9.0-rgds.zip` into the top folder of your SD card. You should now see `Banana Air.sh` and a `BananaAir` folder inside `roms/ports`.
 2. Start **Banana Air** from **Ports** in BananaOS.
 3. On the first screen, press A to add channels from your phone. You can also copy channel files to the card yourself.
 
@@ -28,9 +28,9 @@ Open **START → Settings → Theme** and choose one with ← and →. The chang
 
 | Theme | Look |
 | --- | --- |
-| Night Voyage (default) | Charcoal background, gold corner brackets as the cursor, mint lights |
-| Coffeehouse Dial | Walnut background, copper-edged buttons, a brass tuning scale for volume |
-| Wave Club | Cobalt background, stepped-corner buttons, an aqua cursor |
+| Night Voyage (default) | Deep navy background, a moonlight-yellow cursor with four corner marks, a lighthouse and moon on the radio screen |
+| Coffeehouse Dial | Dark brown background, an apricot cursor with a bar at each end, an old radio and coffee on the radio screen |
+| Wave Club | Deep sea-blue background, an aqua cursor with a chevron, a duck in headphones on the radio screen |
 | Black | Black background, white selection bar, smooth type and a white waveform on the radio screen |
 | White | White background, rounded black selection bar, smooth type and a mountain lake on the radio screen |
 
