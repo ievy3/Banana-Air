@@ -40,6 +40,7 @@ namespace ba
 		Color clock, badge;			// 시계, 채널 추가 순서 번호의 바탕
 		Color sub;					// 재생 화면 둘째 줄 버튼의 바탕
 		Color song, barOff, radioBg;	// 라디오 화면의 곡명, 꺼진 막대, 글자 뒤의 바탕
+		bool modern = false;			// 패널 해상도로 그리는 글꼴과 부드러운 기호
 		int lift = 0;				// 버튼 글자를 가운데에서 올리는 만큼. 아래에 턱이 있는 버튼은 2
 		int titleX = 28, titleW = 500, orderX = 612, starX = 598;	// 재생 화면의 머리
 		int rowX = 20;				// 창의 행에서 글이 시작하는 자리(행의 왼쪽 끝에서)
@@ -60,6 +61,8 @@ namespace ba
 		virtual void number(Canvas& c, int cx, int cy, const std::string& n, const Row& r) const;
 
 		// ---- 재생 화면
+		virtual void controls(Canvas& c, Rect r) const { c.fill(r, Surface); }
+		virtual void keyPanel(Canvas& c, Rect r) const { c.fill(r, Surface); }
 		virtual void volume(Canvas& c, Rect b, int percent) const;
 		virtual void key(Canvas& c, Rect r, Face f, const Cap& k) const;
 
@@ -83,6 +86,8 @@ namespace ba
 	const Theme& nightTheme();
 	const Theme& dialTheme();
 	const Theme& waveTheme();
+	const Theme& blackTheme();
+	const Theme& whiteTheme();
 
 	inline Rect inset(Rect r, int n) { return {r.x + n, r.y + n, r.w - 2 * n, r.h - 2 * n}; }
 	inline Color veil(Color c, bool overlay) { if (overlay) c.a = 200; return c; }

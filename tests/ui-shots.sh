@@ -14,7 +14,7 @@ run() {	# 크기 이름 목록 순서
 	"$BIN" --mock --dir "$d" --size "$1" --shots "$o" --script "$4" > "$o/$2.log" 2>&1 || echo "실패 $theme $lang $1 $2"
 	rm -rf "$d"
 }
-for theme in ${BA_THEMES:-night dial wave}; do
+for theme in ${BA_THEMES:-night dial wave black white}; do
 for lang in ${BA_LANGS:-en zh ko}; do
 lists=$HERE/lists; [ $lang = ko ] || lists=$lists/$lang
 # 검색에서 처음 칠 글자: ㅅ, C, Y

@@ -31,6 +31,8 @@ Open **START → Settings → Theme** and choose one with ← and →. The chang
 | Night Voyage (default) | Charcoal background, gold corner brackets as the cursor, mint lights |
 | Coffeehouse Dial | Walnut background, copper-edged buttons, a brass tuning scale for volume |
 | Wave Club | Cobalt background, stepped-corner buttons, an aqua cursor |
+| Black | Black background, white selection bar, smooth type and a white waveform on the radio screen |
+| White | White background, rounded black selection bar, smooth type and a mountain lake on the radio screen |
 
 ## Menu sounds
 

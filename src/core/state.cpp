@@ -13,7 +13,7 @@ namespace ba
 
 	const char* themeKey(ThemeId t)
 	{
-		static const char* const keys[ThemeCount] = {"night", "dial", "wave"};
+		static const char* const keys[ThemeCount] = {"night", "dial", "wave", "black", "white"};
 		return keys[(int)t];
 	}
 

@@ -119,6 +119,7 @@ namespace ba
 	static void topScreen(Canvas& c, const App& a, const IScreenPlayer& player, bool fresh, const SysInfo& sys, int64_t now)
 	{
 		const Theme& t = theme(a.state().theme);
+		c.setModern(t.modern);
 		const Playback& p = a.playback();
 		if (a.panelsOff() == PanelsOff::Both) { c.begin(Black); return; }
 		const Picture* pic = player.picture();
@@ -159,7 +160,7 @@ namespace ba
 		}
 		if (p.state() == PlayState::Playing && p.channel().kind == Kind::Radio)
 		{
-			c.image(std::string("radio-") + themeKey(a.state().theme), {0, 48, 640, 320}, false);
+			c.image(std::string("radio-") + themeKey(a.state().theme), {0, 48, 640, 320}, t.modern);
 			c.fill({0, 368, 640, 112}, t.radioBg);
 			bool song = !p.title().empty();
 			c.text(p.channel().label(), 320, 404, Font::Title, t.Cream, Align::Center, 420);
@@ -291,7 +292,7 @@ namespace ba
 			if ((int)rows.size() > lay::Rows) scrollBar(c, t, lay::list, a.scroll(), (int)rows.size() * lay::RowH);
 
 			Rect controls = lay::control(0);
-			c.fill({0, controls.y, lay::W, controls.h}, t.Surface);
+			t.controls(c, {0, controls.y, lay::W, controls.h});
 			bool step = a.canStep(), has = p.hasChannel();
 			for (int i = 0; i < 4; i++)
 			{
@@ -348,7 +349,7 @@ namespace ba
 			const char* label[10] = {tr(S::Prev), tr(S::VolDown), a.primaryLabel(), tr(S::VolUp), tr(S::Next), tr(S::List), tr(S::Favorite), tr(S::Group), tr(S::Back), tr(S::Menu)};
 			static const char* const key[10] = {"L", nullptr, "A", nullptr, "R", "SELECT", "X", "Y", "B", "START"};
 			Rect first = lay::key(0), last = lay::key(4);
-			c.fill({first.x, first.y, last.x + last.w - first.x, first.h}, t.Surface);
+			t.keyPanel(c, {first.x, first.y, last.x + last.w - first.x, first.h});
 			for (int i = 0; i < 10; i++)
 			{
 				Rect r = lay::key(i);
@@ -642,6 +643,7 @@ namespace ba
 	void drawBottom(Canvas& c, const App& a, int64_t now)
 	{
 		const Theme& t = theme(a.state().theme);
+		c.setModern(t.modern);
 		if (a.panelsOff() != PanelsOff::None) { c.begin(Black); return; }
 		c.begin(t.Bg);
 		if (a.screen() == Screen::Player && a.playback().hasChannel()) drawPlayer(c, t, a, now);

@@ -9,6 +9,8 @@ namespace ba
 		{
 		case ThemeId::Dial: return dialTheme();
 		case ThemeId::Wave: return waveTheme();
+		case ThemeId::Black: return blackTheme();
+		case ThemeId::White: return whiteTheme();
 		default: return nightTheme();
 		}
 	}

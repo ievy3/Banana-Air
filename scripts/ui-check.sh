@@ -1,11 +1,11 @@
 #!/bin/bash
-# 화면을 고친 뒤 한 번에 확인한다: scripts/ui-check.sh [ko|en|zh|all] [night|dial|wave|all]   기본은 ko와 모든 테마
+# 화면을 고친 뒤 한 번에 확인한다: scripts/ui-check.sh [ko|en|zh|all] [night|dial|wave|black|white|all]   기본은 ko와 모든 테마
 # 빌드하고, 문구 너비와 동작을 시험하고, 주요 화면을 out/ui에 PNG로 저장한다.
 set -uo pipefail
 LANGS=${1:-ko}; [ "$LANGS" = all ] && LANGS="en zh ko"
 for l in $LANGS; do case $l in ko|en|zh) ;; *) echo "언어는 ko, en, zh, all 가운데 하나"; exit 2 ;; esac; done
-THEMES=${2:-all}; [ "$THEMES" = all ] && THEMES="night dial wave"
-for t in $THEMES; do case $t in night|dial|wave) ;; *) echo "테마는 night, dial, wave, all 가운데 하나"; exit 2 ;; esac; done
+THEMES=${2:-all}; [ "$THEMES" = all ] && THEMES="night dial wave black white"
+for t in $THEMES; do case $t in night|dial|wave|black|white) ;; *) echo "테마는 night, dial, wave, black, white, all 가운데 하나"; exit 2 ;; esac; done
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT" || exit 2
 if [ ! -d .deps/x86_64/lib ]; then

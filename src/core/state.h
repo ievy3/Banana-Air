@@ -11,10 +11,10 @@ namespace ba
 	inline S tabName(int t) { return (S)((int)S::TabTv + t); }	// 표에서 탭 이름 넷이 이 순서로 이어진다
 	constexpr size_t RecentMax = 20;
 
-	enum class ThemeId { Night, Dial, Wave };	// 심야 항로, 다방 주파수, 파도 클럽. 그리는 코드는 ui/theme_*.cpp
-	constexpr int ThemeCount = 3;
+	enum class ThemeId { Night, Dial, Wave, Black, White };	// 심야 항로, 다방 주파수, 파도 클럽, 검정, 흰색. 그리는 코드는 ui/theme_*.cpp
+	constexpr int ThemeCount = 5;
 	inline S themeName(ThemeId t) { return (S)((int)S::ThemeNight + (int)t); }	// 표에서 이 순서로 이어진다
-	const char* themeKey(ThemeId t);			// 저장용: night, dial, wave
+	const char* themeKey(ThemeId t);			// 저장용: night, dial, wave, black, white
 
 	struct TabState
 	{
