@@ -16,13 +16,11 @@ namespace ba
 	Color Theme::fillOf(Face f, bool pressed) const
 	{
 		if (pressed) return TealHot;
-		return f == Face::Main ? Main : f == Face::Normal ? Teal : f == Face::Sub ? sub : Surface;
+		return f == Face::Main ? Main : f == Face::Normal ? Surface : f == Face::Sub ? sub : Bg;
 	}
 
 	void Theme::bareDefaults()
 	{
-		brightPick = true;
-		brightMain = false;
 		tabText = clock = Yellow = Cream;
 		tabBg = sub = radioBg = Bg;
 		Key = badge = song = Gray;

@@ -30,21 +30,16 @@ namespace ba
 	struct Row
 	{
 		Rect r;				// 커서가 차지하는 자리
-		Rect line;			// 아래 구분선. 높이가 0이면 그리지 않는다
-		int index;
-		bool striped;		// 채널 목록. 창의 목록은 줄무늬를 넣지 않는다
-		bool cursor, playing, pressed;
+		bool cursor, pressed;
 	};
 
 	class Theme : public Palette
 	{
 	public:
-		bool brightMain = true;
-		bool brightPick = false;	// 커서가 밝은 색이라 그 위의 글자를 어둡게 쓴다
 		Color tabText, tabBg;		// 고른 탭의 글자와 그 뒤의 색
-		Color clock, badge;			// 시계, 버튼 표시의 바탕
+		Color clock, badge;			// 시계, 채널 추가 순서 번호의 바탕
 		Color sub;					// 재생 화면 둘째 줄 버튼의 바탕
-		Color song, barOff, radioBg;	// 라디오 화면의 곡명과 소리 막대, 꺼진 막대, 글자 뒤의 바탕
+		Color song, barOff, radioBg;	// 라디오 화면의 곡명, 꺼진 막대, 글자 뒤의 바탕
 		int lift = 0;				// 버튼 글자를 가운데에서 올리는 만큼. 아래에 턱이 있는 버튼은 2
 		int titleX = 28, titleW = 500, orderX = 612, starX = 598;	// 재생 화면의 머리
 		int rowX = 20;				// 창의 행에서 글이 시작하는 자리(행의 왼쪽 끝에서)
@@ -56,10 +51,8 @@ namespace ba
 		// ---- 위 화면
 		virtual void topBar(Canvas& c, bool overlay) const;		// overlay: 영상 위에 겹쳐 그린다
 		virtual void bottomBar(Canvas& c, bool overlay) const;
-		virtual void backdrop(Canvas&, int, bool) const {}	// 가운데 아이콘의 둘레 장식
 
 		// ---- 목록
-		virtual void tabBar(Canvas&) const {}
 		virtual void tab(Canvas& c, Rect t) const;				// 고른 탭
 		virtual void nowPanel(Canvas& c, Rect r) const;
 		virtual void field(Canvas& c, Rect r, bool pressed) const;		// 그룹 칸
@@ -67,28 +60,21 @@ namespace ba
 		virtual void number(Canvas& c, int cx, int cy, const std::string& n, const Row& r) const;
 
 		// ---- 재생 화면
-		virtual void playerHead(Canvas&, bool, bool) const {}	// star: 제목 옆에 별이 있다
 		virtual void volume(Canvas& c, Rect b, int percent) const;
 		virtual void key(Canvas& c, Rect r, Face f, const Cap& k) const;
-		virtual void infoPanel(Canvas&) const {}
-		virtual void footMark(Canvas&) const {}
 
 		// ---- 창과 그 밖
 		virtual void button(Canvas& c, Rect r, Face f, bool pressed) const;
 		virtual void cursor(Canvas& c, Rect r) const = 0;			// 커서가 놓인 행이나 버튼
 		virtual void panel(Canvas& c, Rect r) const;
 		virtual void toast(Canvas& c, Rect r, Color fill) const;	// 알림과 음량 표시의 바탕
-		virtual void rule(Canvas&, Rect) const {}				// 구분선
-		virtual void emblem(Canvas&, int, int) const {}		// 제목 옆의 작은 표시
-		virtual void modalHead(Canvas&) const {}
-		virtual void modalFoot(Canvas&) const {}
 
 		// 버튼의 바탕과 그 위의 글자색
 		Color fillOf(Face f, bool pressed) const;
-		Color rowText(bool cursor, bool playing) const { return cursor && brightPick ? Ink : playing ? Mint : Cream; }
-		Color rowNote(bool cursor) const { return cursor && brightPick ? Ink : Gray; }
-		Color rowValue(bool cursor) const { return cursor && brightPick ? Ink : Key; }
-		Color ink(Face f, bool pressed, bool dead = false) const { return dead ? Muted : f == Face::Main && brightMain && !pressed ? Ink : Cream; }
+		Color rowText(bool cursor, bool playing) const { return cursor ? Ink : playing ? Mint : Cream; }
+		Color rowNote(bool cursor) const { return cursor ? Ink : Gray; }
+		Color rowValue(bool cursor) const { return cursor ? Ink : Key; }
+		Color ink(Face, bool, bool dead = false) const { return dead ? Muted : Cream; }
 	};
 
 	const Theme& theme(ThemeId id);

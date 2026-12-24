@@ -83,12 +83,11 @@ namespace ba
 		// 방송 그림이 없을 때 위 화면 가운데의 안내. key가 있으면 hint 앞에 버튼을 그린다
 		void card(Canvas& c, const Theme& t, const Channel& ch, const std::string& status, Color col, bool failed, const std::string& hint, const char* key = nullptr)
 		{
-			t.backdrop(c, 156, failed);
 			c.icon(320, 156, 128);
 			std::string name = ch.label();
 			Font f = c.pick(name, Font::Title);
 			auto lines = c.wrap(name, f, 560, 2);
-			int y = lines.size() > 1 ? 258 : 262;	// 두 줄이어도 위의 장식에 닿지 않는 자리
+			int y = lines.size() > 1 ? 258 : 262;
 			for (auto& l : lines) { c.text(l, 320, y, f, t.Cream, Align::Center); y += 38; }
 			c.text(std::string(kindName(ch.kind)) + "  ·  " + ch.groupLabel(), 320, y, Font::Small, t.Gray, Align::Center, 560);
 			y += 56;
@@ -129,10 +128,11 @@ namespace ba
 			if (h > 480) { h = 480; w = (int)std::lround(480 * pic->aspect); }
 			if (std::abs(h - 480) < 6) h = 480;		// 4:3에 가까우면 화면을 채운다
 			Rect r{(640 - w) / 2, (480 - h) / 2, w, h};
-			c.begin(r.y >= 48 ? t.Bg : Black);
+			bool letterbox = r.y >= 48;
+			c.begin(letterbox ? t.Bg : Black);
 			c.video(*pic, fresh, r);
 			// 위아래 빈 띠에는 시안처럼 머리글과 채널명을 두고, 그림을 가리는 표시는 전환 뒤 3초만 둔다
-			bool letterbox = r.y >= 48, brief = now - a.startedAt() < NameShown;
+			bool brief = now - a.startedAt() < NameShown;
 			if (letterbox || brief)
 			{
 				header(c, t, sys, !letterbox, a.sleepLeft());
@@ -152,7 +152,6 @@ namespace ba
 		header(c, t, sys, false, a.sleepLeft());
 		if (a.emptyLibrary() && !p.hasChannel())
 		{
-			t.backdrop(c, 190, false);
 			c.icon(320, 190, 128);
 			c.text("Banana Air", 320, 300, Font::Title, t.Cream, Align::Center);
 			c.text(tr(S::Welcome), 320, 348, Font::Body, t.Gray, Align::Center, 600);
@@ -182,7 +181,6 @@ namespace ba
 		else if (!a.rows().empty()) card(c, t, a.channels()[a.rows()[a.cursor()]], "", t.Gray, false, "");
 		else
 		{
-			t.backdrop(c, 190, false);
 			c.icon(320, 190, 128);
 			c.text("Banana Air", 320, 300, Font::Title, t.Cream, Align::Center);
 		}
@@ -228,7 +226,6 @@ namespace ba
 
 		void drawList(Canvas& c, const Theme& t, const App& a, int64_t now)
 		{
-			t.tabBar(c);
 			for (int i = 0; i < 2; i++)
 			{
 				Rect k = lay::tabKey(i);
@@ -281,8 +278,7 @@ namespace ba
 				const Channel& ch = a.channels()[rows[i]];
 				int y = lay::ListY + i * lay::RowH - (int)std::lround(a.scroll()), m = y + lay::RowH / 2;
 				bool cur = i == a.cursor(), on = a.isCurrent(ch) && p.state() == PlayState::Playing;
-				bool line = !cur && i + 1 != a.cursor() && i + 1 < (int)rows.size() && y + lay::RowH < lay::ListY + lay::list.h;
-				Row r{{12, y + 2, 614, 44}, {20, y + 47, 600, line ? 2 : 0}, i, true, cur, on, a.pressed() == App::HRow + i};
+				Row r{{12, y + 2, 614, 44}, cur, a.pressed() == App::HRow + i};
 				t.row(c, r);
 				if (on) c.pixels(art::play, 36 + (cur ? t.markShift : 0), m, t.rowText(cur, true));
 				t.number(c, 86, m, twoDigits(i + 1), r);
@@ -301,11 +297,10 @@ namespace ba
 			{
 				Rect r = lay::control(i);
 				bool down = a.pressed() == App::HControl + i, dead = i == 1 ? !has : i != 3 && !step;
-				Face f = Face::Normal;
-				t.button(c, r, f, down);
+				t.button(c, r, Face::Normal, down);
 				// 그림과 글을 함께 가운데에 둔다. 다음만 그림이 오른쪽이다
 				int x = r.x + r.w / 2 + (i == 2 ? -12 : 12), y = r.y + r.h / 2 - t.lift;
-				Color col = t.ink(f, down, dead);
+				Color col = t.ink(Face::Normal, down, dead);
 				std::string label = i == 1 && has ? a.primaryLabel() : tr(i == 0 ? S::Prev : i == 1 ? S::Stop : i == 2 ? S::Next : S::Menu);
 				c.text(label, x, y, Font::Small, col, Align::Center);
 				int w = c.width(label, Font::Small) / 2;
@@ -332,7 +327,6 @@ namespace ba
 			const Channel& ch = p.channel();
 			PlayState st = p.state();
 			bool failed = st == PlayState::Failed || st == PlayState::Waiting, star = a.favorite(ch.id);
-			t.playerHead(c, failed, star);
 			c.text(ch.label(), t.titleX, 38, Font::Title, t.Cream, Align::Left, t.titleW);
 			if (star) c.pixels(art::starOn, t.starX, 38, t.Yellow);
 			Color col = failed ? t.Orange : st == PlayState::Playing ? t.Mint : st == PlayState::Stopped ? t.Gray : t.Key;
@@ -363,7 +357,6 @@ namespace ba
 					{label[i], f, key[i], i == 1 ? art::arrowL : art::arrowR, (i == 0 || i == 4) && !a.canStep(), a.pressed() == App::HKey + i});
 			}
 
-			t.infoPanel(c);
 			if (!a.toast().empty()) toastLine(c, t, a, {20, 364, 600, 42});
 			else if (st == PlayState::Failed) c.text(tr(errHint(p.error())), 30, 385, Font::Small, t.Gray, Align::Left, 580);
 			else
@@ -372,7 +365,6 @@ namespace ba
 				int x = 56 + c.text(tr(!song ? S::Group : ch.kind == Kind::TV ? S::NowTv : S::NowRadio), 30, 385, Font::Small, t.Gray);
 				c.text(song ? p.title() : ch.groupLabel(), x, 385, song ? Font::Body : Font::Small, t.Cream, Align::Left, 610 - x);
 			}
-			t.footMark(c);
 			static const S foot[3] = {S::Info, S::ScreenOff, S::Exit};
 			for (int i = 0; i < 3; i++)
 			{
@@ -387,7 +379,6 @@ namespace ba
 			c.text(tr(S::EmptyTitle), 320, 48, Font::Title, t.Cream, Align::Center);
 			c.text(tr(S::EmptyHint), 320, 98, Font::Small, t.Cream, Align::Center);
 			t.panel(c, {40, 128, 560, 176});
-			t.emblem(c, 552, 146);
 			c.text(tr(S::EmptyWhere), 64, 156, Font::Small, t.Gray);
 			std::string dir = a.folder();
 			// 기기의 /data는 카드의 최상위 폴더다
@@ -397,7 +388,6 @@ namespace ba
 			auto lines = c.wrap(where, f, 512, 2);
 			int y = lines.size() > 1 ? 181 : 190;
 			for (auto& l : lines) { c.text(l, 64, y, f, t.Key); y += 25; }
-			t.rule(c, {64, 222, 512, 2});
 			c.text("tv.m3u", 64, 250, Font::Body, t.Mint);
 			c.text(tr(S::EmptyTvFile), 220, 250, Font::Small, t.Cream);
 			c.text("radio.m3u", 64, 280, Font::Body, t.Mint);
@@ -461,7 +451,6 @@ namespace ba
 
 		void drawCredits(Canvas& c, const Theme& t, const App& a)
 		{
-			t.modalFoot(c);
 			c.icon(60, 108, 64);
 			c.text("Banana Air " BA_VERSION, 104, 95, Font::Title, t.Cream);
 			c.text(tr(S::CreditsMadeBy, Maker), 104, 124, Font::Small, t.Key);
@@ -470,7 +459,6 @@ namespace ba
 			{
 				const Credit& k = credits[i];
 				Rect r = lay::creditRow(i);
-				t.row(c, {{r.x, r.y + 2, r.w, 44}, {r.x + 4, r.y + 47, r.w - 8, i + 1 < CreditCount ? 2 : 0}, i, false, false, false, false});
 				c.text(k.name, r.x + 12, r.y + 13, Font::Small, t.Cream);
 				c.text(k.by ? k.by : tr(S::CreditsFromOs), r.x + 12, r.y + 35, Font::Small, t.Gray);
 				c.text(k.license, r.x + r.w - 12, r.y + r.h / 2, Font::Small, t.Key, Align::Right);
@@ -513,8 +501,7 @@ namespace ba
 				const Channel& ch = a.channels()[s.found()[k]];
 				Rect r = lay::findRow(i);
 				bool on = !onKeys && k == a.modalCursor(), playing = a.isCurrent(ch) && a.playback().state() == PlayState::Playing;
-				bool line = !on && i + 1 < rows && k + 1 < n && (onKeys || k + 1 != a.modalCursor());
-				t.row(c, {{r.x, r.y + 2, r.w, 44}, {r.x + 4, r.y + 47, r.w - 8, line ? 2 : 0}, k, false, on, playing, a.pressed() == App::HModal + k});
+				t.row(c, {{r.x, r.y + 2, r.w, 44}, on, a.pressed() == App::HModal + k});
 				int y = r.y + r.h / 2;
 				c.text(ch.label(), r.x + t.rowX, y, Font::Body, t.rowText(on, playing), Align::Left, 380);
 				int x = r.x + r.w - t.rowX;
@@ -569,13 +556,8 @@ namespace ba
 			}
 			static const S titles[] = {S::None, S::Menu, S::TitleGroups, S::TitleDetail, S::TitleSettings, S::TitleReport, S::None, S::TitlePhone, S::None, S::TitleCredits, S::None};
 			c.fill({0, 0, 640, 480}, t.Bg);
-			t.modalHead(c);
 			if (m == Modal::Search) drawSearch(c, t, a);
-			else
-			{
-				int tw = c.text(tr(titles[(int)m]), 28, 37, Font::Title, t.Cream);
-				t.emblem(c, 28 + tw + 24, 27);
-			}
+			else c.text(tr(titles[(int)m]), 28, 37, Font::Title, t.Cream);
 			Rect x = lay::modalClose();
 			t.button(c, x, Face::Normal, a.pressed() == App::HModalClose);
 			keyed(c, "B", std::string(" ") + tr(S::Close), x.x + x.w / 2, x.y + x.h / 2 - t.lift, Font::Small, t.Key, t.Cream);
@@ -609,7 +591,6 @@ namespace ba
 			}
 			if (m == Modal::Phone) { drawPhone(c, t, a); return; }
 			if (m == Modal::Credits) { drawCredits(c, t, a); return; }
-			t.modalFoot(c);
 			auto items = a.modalItems();
 			auto groups = m == Modal::Groups ? a.groups() : std::vector<Group>();
 			int shown = std::min(lay::ModalRows, (int)items.size() - a.modalTop());
@@ -619,8 +600,7 @@ namespace ba
 				Rect r = lay::modalRow(i);
 				int cy = r.y + r.h / 2, right = r.x + r.w;
 				bool pick = m != Modal::Report, on = pick && k == a.modalCursor();
-				bool line = !on && !(pick && i + 1 < shown && k + 1 == a.modalCursor());
-				t.row(c, {{r.x, r.y + 2, r.w, 44}, {r.x + 4, r.y + 47, r.w - 8, line ? 2 : 0}, i, false, on, false, pick && a.pressed() == App::HModal + k});
+				t.row(c, {{r.x, r.y + 2, r.w, 44}, on, pick && a.pressed() == App::HModal + k});
 				size_t tab = items[k].find('\t');
 				std::string left = items[k].substr(0, tab), value = tab == std::string::npos ? "" : items[k].substr(tab + 1);
 				if (m == Modal::Report)
