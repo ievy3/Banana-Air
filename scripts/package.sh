@@ -27,15 +27,15 @@ done
 cp "$ROOT/packaging/samples/"*.m3u "$G/samples/"
 # 메뉴용 그림은 다른 앱과 크기가 맞게 둘레를 비운 것이다
 cp "$ROOT/assets/launcher/Banana Air.png" "$P/media/box/Banana Air.png"
-# 안내문: 영어가 README.md다. 그림과 개발 항목은 빼고 링크를 ZIP 안의 이름으로 바꾼다
+# 안내문: 영어가 README.md다. 링크를 ZIP 안의 이름으로 바꾼다. 깃허브 첫 화면의 README는 넣지 않는다
 guide() {
-	sed -E -e '/^## (개발|Development|开发)$/,$d' -e '/^!\[/d' -e 's#\(docs/TEST-RESULTS.md\)#(시험결과.md)#' \
-		-e 's#\(README\.md\)#(사용안내.md)#' -e 's#\(README\.en\.md\)#(README.md)#' "$ROOT/$1" > "$G/$2"
-	! grep -q '(docs/\|(assets/' "$G/$2"
+	sed -E -e 's#\(TEST-RESULTS\.md\)#(시험결과.md)#' -e 's#\(guide\.md\)#(README.md)#' \
+		-e 's#\(guide\.ko\.md\)#(사용안내.md)#' -e 's#\(guide\.zh-CN\.md\)#(README.zh-CN.md)#' "$ROOT/docs/$1" > "$G/$2"
+	! grep -qE '^!\[|\]\((guide|\.\./|docs/|img/|TEST)' "$G/$2"
 }
-guide README.md 사용안내.md
-guide README.en.md README.md
-guide README.zh-CN.md README.zh-CN.md
+guide guide.ko.md 사용안내.md
+guide guide.md README.md
+guide guide.zh-CN.md README.zh-CN.md
 cp "$ROOT/docs/TEST-RESULTS.md" "$G/시험결과.md"
 if grep -nE '@[0-9A-Za-z]+' "$G/시험결과.md"; then echo "시험 결과에 채우지 않은 칸이 있음" >&2; exit 1; fi
 echo "$VERSION" > "$G/VERSION"

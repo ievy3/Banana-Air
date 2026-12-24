@@ -1,14 +1,10 @@
-# Banana Air
+# Banana Air user guide
 
-English · [简体中文](README.zh-CN.md) · [한국어](README.md)
-
-![Banana Air banner: pixel art of a TV and a radio on a seaside hill, broadcasting into the night sky](docs/banner/banner.png)
+English · [简体中文](guide.zh-CN.md) · [한국어](guide.ko.md)
 
 Banana Air plays internet TV and radio on BananaOS handhelds (RG DS and RG DS Plus). The broadcast appears on the top screen, and you pick channels on the bottom screen. The app's text is available in English, Simplified Chinese and Korean.
 
-![The five themes, captured on a PC with simulated channels: Night Voyage radio, Coffeehouse Dial radio, Wave Club favorites, Black radio, White channel list](docs/screens-en.png)
-
-> **On an RG DS and an RG DS Plus, the screens, buttons, touch and playback of a few real streams have been checked. Changing themes and the phone page for adding channels were checked on the RG DS Plus only. The runs were short and done remotely at volume 0, so the sound itself and long playback have not been checked.** Details are in the [test results](docs/TEST-RESULTS.md) (in Korean).
+> **On an RG DS and an RG DS Plus, the screens, buttons, touch and playback of a few real streams have been checked. Changing themes and the phone page for adding channels were checked on the RG DS Plus only. The runs were short and done remotely at volume 0, so the sound itself and long playback have not been checked.** Details are in the [test results](TEST-RESULTS.md) (in Korean).
 
 ## Installation
 
@@ -16,7 +12,7 @@ Banana Air plays internet TV and radio on BananaOS handhelds (RG DS and RG DS Pl
 2. Start **Banana Air** from **Apps** in BananaOS.
 3. On the first screen, press A to add channels. You can send an address from your phone, or pick a country to load its TV or radio list. You can also copy channel files to the card yourself.
 
-To update, unzip the new version over the old one. Your channel files, favorites and settings are kept separately in `banana/air`, so they stay as they are.
+The newest version is at [github.com/ievy3/Banana-Air](https://github.com/ievy3/Banana-Air/releases/latest). To update, unzip it over the old one. Your channel files, favorites and settings are kept separately in `banana/air`, so they stay as they are.
 
 ## Changing the language
 
@@ -155,7 +151,3 @@ To remove your channel files and favorites as well, delete `banana/air` too.
 Banana Air is made by [Noctil Patchworks (@ievy3)](https://github.com/ievy3). To see the app version and the libraries and fonts it includes, choose **START → Settings → Credits**.
 
 Banana Air is under the MIT License: anyone may use, change and share it, as long as the copyright and license notice stays with it. The libraries and fonts it includes keep their own licenses. The full texts and the list are in the `licenses` folder of the installed app.
-
-## Development
-
-[License (MIT)](LICENSE) · [Included libraries and fonts](packaging/licenses/NOTICE.txt) · In Korean: [Build guide](docs/BUILD.md) · [Test results](docs/TEST-RESULTS.md) · [Development brief](BANANA-AIR.md)

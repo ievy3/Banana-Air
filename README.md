@@ -1,161 +1,110 @@
-# Banana Air
+<p align="center"><strong>English</strong> · <a href="README.ko.md">한국어</a> · <a href="README.zh-CN.md">简体中文</a></p>
 
-[English](README.en.md) · [简体中文](README.zh-CN.md) · 한국어
+<h1 align="center"><img src="docs/banner/banner.svg" width="100%" alt="Banana Air, TV and radio for BananaOS"></h1>
 
-![Banana Air 배너: 바닷가 언덕의 TV와 라디오가 밤하늘로 방송을 보내는 픽셀 그림](docs/banner/banner.png)
+<p align="center">
+  <a href="https://github.com/ievy3/Banana-Air/releases/latest"><img src="https://img.shields.io/github/v/release/ievy3/Banana-Air?label=release&amp;labelColor=1f3b47&amp;color=ffce5f" alt="Latest release"></a>
+  <a href="https://github.com/ievy3/Banana-Air/releases"><img src="https://img.shields.io/github/downloads/ievy3/Banana-Air/total?label=downloads&amp;labelColor=1f3b47&amp;color=ffce5f" alt="Downloads from GitHub"></a>
+  <a href="https://github.com/Bananalinux/BananaLinux"><img src="https://img.shields.io/badge/BananaOS-tested%20on%200.8.1-ffce5f?labelColor=1f3b47" alt="Tested on BananaOS 0.8.1"></a>
+  <a href="#tested-on"><img src="https://img.shields.io/badge/for-RG%20DS%20%C2%B7%20RG%20DS%20Plus-ffce5f?labelColor=1f3b47" alt="For the RG DS and the RG DS Plus"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ffce5f?labelColor=1f3b47" alt="License: MIT"></a>
+</p>
 
-BananaOS(RG DS, RG DS Plus)에서 인터넷 TV와 라디오를 듣고 보는 앱입니다. 위 화면에 방송이 나오고 아래 화면에서 채널을 고릅니다. 화면의 글은 영어, 중국어(간체), 한국어로 볼 수 있습니다.
+<p align="center"><strong>Internet TV and radio on your RG DS or RG DS Plus.</strong><br>An app for BananaOS: the broadcast on the top screen, your channels on the bottom one.</p>
 
-![PC에서 모의 방송으로 찍은 다섯 테마. 심야 항로의 라디오, 다방 주파수의 라디오, 파도 클럽의 즐겨찾기, 검정의 라디오, 흰색의 목록](docs/screens.png)
+<p align="center"><a href="https://github.com/ievy3/Banana-Air/releases/latest"><strong>Download</strong></a> · <a href="#install">Install</a> · <a href="docs/guide.md">User guide</a> · <a href="docs/BUILD.md">Build</a> (in Korean)</p>
 
-> **RG DS와 RG DS Plus에서 화면, 버튼, 터치, 실제 방송 몇 개의 재생까지 확인했습니다. 테마를 바꾸는 것과 휴대폰으로 채널을 추가하는 페이지는 RG DS Plus에서만 보았습니다. 원격으로 음량을 0에 두고 짧게 틀어 보아서, 소리와 오래 켜 두는 것은 아직 확인하지 못했습니다.** 자세한 범위는 [시험 결과](docs/TEST-RESULTS.md)에 있습니다.
+<p align="center">
+  <a href="docs/img/watch.png"><img src="docs/img/watch.png" width="48%" alt="Watching TV: the picture on the top screen, the volume and the buttons on the bottom one"></a>
+  <a href="docs/img/radio.png"><img src="docs/img/radio.png" width="48%" alt="Listening to the radio: a pixel-art lighthouse, the station and the song on the top screen, the volume and the buttons on the bottom one"></a>
+</p>
 
-## 설치
+<p align="center"><sub>Watching TV (left) and listening to the radio (right). The channels in the pictures are made up, and the TV picture is the app's own artwork.</sub></p>
 
-1. `Banana-Air-v0.1.0-rgds.zip`을 BananaOS가 든 SD 카드의 맨 위 폴더(`roms`와 `banana` 폴더가 있는 곳)에 풉니다. `store/tiles` 안에 `Banana Air.sh`가, `store/apps` 안에 `bananaair` 폴더가 생기면 됩니다.
-2. BananaOS의 **Apps**에서 **Banana Air**를 실행합니다.
-3. 첫 화면에서 A를 눌러 채널을 추가합니다. 휴대폰으로 주소를 보내거나, 나라를 골라 TV나 라디오 목록을 받을 수 있습니다. 채널 파일을 카드에 직접 넣어도 됩니다.
+<details><summary>The channel list, picking a country, and the five themes</summary>
 
-새 버전도 같은 자리에 덮어쓰면 됩니다. 채널 파일, 즐겨찾기, 설정은 `banana/air`에 따로 있어서 바뀌지 않습니다.
+<p align="center">
+  <a href="docs/img/browse.png"><img src="docs/img/browse.png" width="48%" alt="The channel list on the bottom screen while TV plays on the top one"></a>
+  <a href="docs/img/countries.png"><img src="docs/img/countries.png" width="48%" alt="Picking a country to load its TV list"></a>
+</p>
+<p align="center"><a href="docs/img/themes.png"><img src="docs/img/themes.png" width="100%" alt="The five themes: Night Voyage, Coffeehouse Dial, Wave Club, Black and White"></a></p>
+</details>
 
-## 언어 바꾸기
+Pick a channel on the bottom screen and it plays on the top one. You can keep looking through your channels while it plays: nothing changes until you choose another one. TV and radio share one list and the same buttons, and everything also works by touch.
 
-처음에는 영어로 나옵니다. 한국어로 바꾸려면 **START → Settings → Language**에서 → 를 두 번 누릅니다. 바꾼 언어는 바로 적용되고 다음 실행 때도 유지됩니다. 채널 이름은 목록에 적은 그대로, 곡 제목은 방송국이 보낸 그대로 나옵니다.
+**The app comes without any channels.** You add your own, or load a public list for a country.
 
-## 테마 바꾸기
+## What it does
 
-**START → 설정 → 테마**에서 ← → 로 고릅니다. 바꾸는 즉시 두 화면에 적용되고, 방송은 끊기지 않으며, 다음 실행 때도 유지됩니다.
+**Watching and listening**
 
-| 테마 | 분위기 |
-| --- | --- |
-| 심야 항로 (기본) | 짙은 남색 바탕, 네 모서리를 표시한 달빛색 커서, 라디오에는 등대와 달 |
-| 다방 주파수 | 짙은 갈색 바탕, 양옆에 막대가 있는 살구색 커서, 라디오에는 낡은 라디오와 커피 |
-| 파도 클럽 | 짙은 바다색 바탕, 꺾쇠가 있는 물빛 커서, 라디오에는 헤드폰을 쓴 오리 |
-| 검정 | 검은 바탕에 흰색 선택 막대와 부드러운 글꼴, 라디오에는 흰 파형 |
-| 흰색 | 흰 바탕에 둥근 검정 선택 막대와 부드러운 글꼴, 라디오에는 산과 호수 |
+- **TV and radio in one app.** It plays HLS streams for TV, and MP3 and AAC stations for radio, with the song title when the station sends one.
+- **Fill screen.** Wide TV can fill the 4:3 screen without bands. The picture keeps its shape, and ↑ switches back.
+- **It reconnects by itself** when a stream drops, up to two times, and tells you why if it can't.
+- **Screen off and a sleep timer** for listening in bed.
 
-## 메뉴 소리
+**Finding channels**
 
-커서를 옮기거나 버튼을 누르면 짧은 소리가 납니다. **START → 설정 → 메뉴 소리**에서 ← → 로 끔, 20%, 40%, 60%(기본), 80%, 100% 가운데 고릅니다. 바꾸면 그 크기로 바로 들려줍니다. TV나 라디오를 켜 둔 동안에는 나지 않고, 방송을 멈추면 다시 납니다. 방송의 음량과는 따로 움직입니다. BananaOS 설정의 Menu sounds는 BananaOS 메뉴에만 적용됩니다.
+- **TV and radio lists by country**, from [iptv-org](https://github.com/iptv-org/iptv) and [Radio Browser](https://www.radio-browser.info). Pick a country and the list is downloaded.
+- **Add channels from your phone.** Scan the QR code, then paste an address or upload an M3U file. Nothing to install on the phone.
+- **Or copy M3U files to the SD card** yourself. The app never changes them.
+- **Search as you type**, also by Korean first consonants and by pinyin initials.
+- **Favorites, recent channels and groups.**
 
-## 휴대폰으로 채널 추가
+**Made for the handheld**
 
-1. 기기에서 **START → 채널 추가 → 휴대폰으로 넣기**를 엽니다. QR 코드가 나옵니다.
-2. 같은 Wi-Fi에 연결한 휴대폰의 카메라로 QR 코드를 찍고 링크를 엽니다. 휴대폰에 앱을 설치할 필요는 없습니다.
-3. 열린 페이지에서 TV나 라디오를 고르고 방송 주소를 붙여넣거나 m3u 파일을 올립니다. 채널 목록(.m3u)의 주소를 넣으면 목록에 든 채널을 모두 추가합니다.
-4. 기기에서 B를 눌러 화면을 닫으면 목록의 방금 추가한 채널에 커서가 가 있습니다. A를 누르면 재생합니다.
+- **In English, Korean and Simplified Chinese.**
+- **Five themes:** three in pixel art, and a plain black and a plain white one.
+- **Its own volume**, separate from the device's, and menu sounds with their own volume that stay silent while a channel is on.
 
-- 추가한 채널은 `banana/air`의 `phone-tv.m3u`와 `phone-radio.m3u`에 저장합니다. 직접 만든 `tv.m3u`와 `radio.m3u`는 바꾸지 않습니다.
-- 휴대폰 페이지에는 카드에 있던 채널의 이름도 나옵니다. 이미 있는 채널을 또 넣으면 어느 채널과 겹치는지 알려 주고 두 번 넣지 않습니다.
-- 휴대폰으로 추가한 채널의 주소가 바뀌었다면 `tvg-id`가 같은 새 목록을 다시 올리세요. 주소만 바뀌고 즐겨찾기는 유지됩니다. `tv.m3u`나 `radio.m3u`에 있는 채널은 바뀌지 않으니 그 파일을 직접 고치세요.
-- 지울 때는 휴대폰 페이지에서 채널 아래의 **지우기**를 누르고 옆에 나오는 **지우기**를 한 번 더 누르거나, 기기에서 채널을 고르고 START → **상세 정보**에서 X를 누릅니다.
-- 휴대폰 페이지는 기기에 QR 코드가 나와 있는 동안만 열립니다. 주소 끝의 영문자와 숫자 여덟 자는 열 때마다 바뀝니다. 암호화하지 않은 연결이므로 카페 같은 공용 Wi-Fi에서는 쓰지 마세요.
-- 방송 주소는 `https://`나 `http://`부터 끝까지 넣어 주세요. 앞부분이 빠졌으면 페이지가 채워서 다시 보여 주니, 맞는지 보고 한 번 더 누르면 됩니다.
-- 페이지가 열리지 않으면 휴대폰과 기기가 같은 Wi-Fi에 있는지 확인하세요. 손님용 Wi-Fi는 기기끼리의 연결을 막는 경우가 많습니다.
+## Install
 
-## 채널 목록의 주소로 추가
+You need an RG DS or RG DS Plus with BananaOS, Wi-Fi, and about 40 MB free on the card.
 
-채널이 여러 개 적힌 목록(.m3u)이 인터넷에 있으면 앱이 받아서 저장합니다. TV 목록 모음인 [iptv-org](https://github.com/iptv-org/iptv)와 라디오 목록 모음인 [Radio Browser](https://www.radio-browser.info)는 주소를 넣지 않고 나라만 골라도 됩니다.
+1. Download `Banana-Air-v0.1.0-rgds.zip` from the [latest release](https://github.com/ievy3/Banana-Air/releases/latest).
+2. Unzip it into the top folder of the SD card that holds BananaOS, the one with the `roms` and `banana` folders in it.
+3. Open **Banana Air** from **Apps**, and press A on the first screen to add channels.
 
-- **나라 고르기**: 기기에서 **START → 채널 추가**를 열고 **나라별 TV**나 **나라별 라디오**를 고릅니다. ↑ ↓ 로 나라를 고르고 A를 누르면 그 나라의 목록을 받습니다. 라디오는 많이 듣는 방송국부터 나옵니다. L / R을 누르면 다음 첫소리의 나라로 건너뜁니다.
-- **주소 넣기**: 휴대폰 페이지의 주소 칸에 목록의 주소를 넣습니다. `https://iptv-org.github.io/iptv/index.m3u`처럼 모든 나라의 채널 1만여 개가 든 목록도 됩니다. 큰 목록은 받는 데 시간이 걸리고, 그동안에도 방송을 보거나 채널을 고를 수 있습니다.
-- **찾기**: 목록에서 Y를 누르면 분류나 나라별로 볼 수 있습니다. 그룹 창에서도 L / R로 건너뜁니다. 이름으로 찾을 때는 **채널 검색**을 씁니다.
-- **새로 받기와 지우기**: **START → 채널 추가**에서 받은 목록을 고르거나 휴대폰 페이지에서 합니다. 받은 목록은 카드에 저장하므로 다음에 켤 때 다시 받지 않습니다. 주소가 바뀌어 안 나오는 채널이 늘면 새로 받아 보세요. 지워도 즐겨찾기는 기억해 두었다가, 같은 채널이 다시 들어오면 보여 줍니다.
-- 목록 하나는 12MB까지, 모두 30개까지 저장합니다. `http`와 `https`가 아닌 주소의 채널은 빼고, 뺀 개수를 휴대폰 페이지에서 알려 줍니다.
+To update, unzip the new version over the old one. Your channels, favorites and settings are in `banana/air` and stay as they are. How to uninstall is in the [user guide](docs/guide.md#uninstalling).
 
-iptv-org와 Radio Browser는 방송사가 아니라 이용자들이 찾은 주소를 모아 둔 곳입니다. 안 나오거나 그 나라에서만 열리는 채널이 있고, 방송사가 허락한 주소인지 분명하지 않은 채널도 있습니다. 앱에는 이 목록이 들어 있지 않고, 사용자가 고를 때 그곳에서 받습니다. 어떤 방송을 보고 듣는지는 두 곳에 알리지 않습니다. 이용이 허용된 방송만 보세요.
+## Buttons
 
-## 채널 파일
-
-`banana/air/tv.m3u`에는 TV, `banana/air/radio.m3u`에는 라디오를 적습니다. 하나만 있어도 됩니다. 방송 주소는 들어 있지 않으니 이용이 허용된 주소를 직접 넣어 주세요.
-
-```text
-#EXTM3U
-#EXTINF:-1 tvg-id="demo.tv" group-title="생활",바나나 TV
-https://example.invalid/live/index.m3u8
-```
-
-- UTF-8로 저장합니다. 위 주소는 형식을 보여 주는 예시라 재생되지 않습니다. 같은 형식의 파일이 `store/apps/bananaair/samples`에 있습니다.
-- `tvg-id`를 적어 두면 나중에 주소나 순서를 바꿔도 즐겨찾기가 유지됩니다.
-- `http`와 `https` 주소만 쓸 수 있습니다.
-- 앱을 켜 둔 채 파일을 바꿨다면 START → **목록 다시 읽기**를 누르세요. 읽지 못한 줄이 있으면 행 번호와 이유가 나옵니다.
-
-## 조작
-
-| 버튼 | 목록 | 재생 화면 |
+| Button | Channel list | Player |
 | --- | --- | --- |
-| ↑ ↓ | 한 행 이동 | ↑: 꽉 채우기, 원래 크기 |
-| ← → | 6행씩 이동 | 앱 음량 조절 |
-| A | 선택한 방송 재생 | 정지, 다시 보기·듣기 |
-| B | 종료 확인. 연결 중이면 연결 취소 | 연결 취소, 목록으로 |
-| X | 선택한 채널 즐겨찾기 | 현재 방송 즐겨찾기 |
-| Y | 그룹 선택 | 그룹 선택 |
-| L / R | 탭 이동 | 이전·다음 채널 |
-| SELECT | 재생 화면 | 목록 |
-| START | 메뉴 | 메뉴 |
+| ↑ ↓ | Move one row | ↑: fill the screen / original size |
+| ← → | Move six rows | App volume |
+| A | Play the selected channel | Stop, or start again |
+| B | Quit (asks first) | Back to the list |
+| X | Favorite the selected channel | Favorite the current channel |
+| Y | Choose a group | Choose a group |
+| L / R | Switch tabs | Previous / next channel |
+| SELECT | Go to the player | Go to the list |
+| START | Menu | Menu |
 
-- 아래 화면에 보이는 버튼, 탭, 행, 별은 모두 눌러서 쓸 수 있습니다. 목록은 위아래로 밀어 넘깁니다.
-- 눈에 띄게 칠한 행이 커서이고, ▶가 붙은 행이 재생 중인 방송입니다. 목록을 돌아다녀도 방송은 바뀌지 않습니다.
-- 기기의 음량 버튼과 앱 음량은 따로 움직입니다. 앱 음량은 방송에만, 기기 음량은 방송과 메뉴 소리 모두에 적용됩니다. 어느 쪽이든 바꾸면 위 화면에 지금 음량이 잠깐 나옵니다.
-- **꽉 채우기**는 16:9처럼 넓은 TV 방송을 위 화면에 빈 띠 없이 보여 줍니다. 비율은 그대로이고 양옆이 잘립니다. 16:9에서는 8분의 1씩입니다. 자막이 잘리면 ↑를 한 번 더 눌러 원래 크기로 돌리세요. 채널을 바꾸거나 앱을 다시 켜도 고른 크기가 유지됩니다. 꽉 채운 동안 시계와 채널 이름은 채널을 바꾼 뒤 3초만 보입니다. 4:3 방송은 언제나 화면을 채웁니다.
-- **화면 끄기**는 TV가 나오는 동안에는 아래 화면만, 그 밖에는 두 화면을 모두 끕니다. 아무 버튼이나 누르거나 아래 화면을 건드리면 켜지고, 그 입력은 화면을 켜는 데만 쓰입니다.
-- 덮개를 닫으면 방송이 멈춥니다. 다시 열고 재생 화면에서 A를 누르면 같은 방송에 연결합니다.
+Search, the sleep timer, the phone page and what the error messages mean are explained in the [user guide](docs/guide.md).
 
-## 채널 찾기
+## Tested on
 
-**START → 채널 검색**을 엽니다. 아래 화면에 자판이 나오고, 글자를 칠 때마다 TV와 라디오에서 이름이 맞는 채널이 나옵니다. 고르면 바로 재생하고, 찾는 동안에는 듣던 방송이 계속 나옵니다.
-
-- 이름의 일부만 쳐도 됩니다. 빈칸과 기호는 빼고 칩니다. `KBS 뉴스`는 `KBSㄴㅅ`, `CCTV-1`은 `CCTV1`입니다.
-- 한글은 첫소리만 칩니다. `바나나`는 `ㅂㄴㄴ`입니다. 된소리는 예사소리로 칩니다. `까치`는 `ㄱㅊ`입니다.
-- 중국어 이름은 병음의 첫 글자를 칩니다. `新闻`은 `XW`입니다. 자주 쓰는 간체자는 모두 되지만, 드문 글자와 번체자는 일부만 됩니다. 여러 가지로 읽는 글자는 대개 한 가지 소리로만 찾습니다.
-- 첫소리 글쇠는 목록에 한글 이름이 있을 때만 나옵니다. 흐린 글자는 더 쳐도 맞는 채널이 없는 글자입니다. 일본어 가나나 키릴 문자처럼 자판에 없는 글자는 칠 수 없습니다.
-
-| 버튼 | 자판에서 | 결과에서 |
+| Handheld | BananaOS | What was checked |
 | --- | --- | --- |
-| 방향키 | 글자 고르기. 맨 윗줄에서 ↑를 누르면 결과로 | ↑ ↓ 한 행, ← → 한 쪽. 끝에서 ↓를 누르면 자판으로 |
-| A | 글자 넣기 | 재생 |
-| X | 한 글자 지우기 | 한 글자 지우기 |
-| START | 결과로 | 자판으로 |
-| B | 닫기 | 닫기 |
+| RG DS | 0.8.1 | Both screens, buttons, touch, a few real TV and radio streams, a country's radio list, fill screen, screen off, quitting |
+| RG DS Plus | 0.8.1 | Both screens, buttons, touch, a few real TV and radio streams, country lists, fill screen, the five themes, the phone page, menu sounds, quitting |
 
-자판, 결과, 지우기 그림은 눌러도 됩니다.
+This was done over the network by a script, at volume 0 and for a few minutes at a time. **Still to be checked by a person:** the sound itself, headphones and Bluetooth, the phone page on a real phone, longer playback, battery use, and closing the lid. The full record is in the [test results](docs/TEST-RESULTS.md) (in Korean).
 
-## 취침 타이머
+Something doesn't work? Please [open an issue](https://github.com/ievy3/Banana-Air/issues) with your handheld and BananaOS version. The file `banana/air/log.txt` on the card helps too: it names channels by their ID but contains no stream addresses.
 
-**START → 설정 → 취침 타이머**에서 ← → 로 15분, 30분, 60분, 90분, 120분 가운데 고릅니다. 시간이 되면 방송을 멈추고 두 화면을 끕니다. 남은 시간은 위 화면 머리글의 달 그림 옆과 설정에 나오고, 1분 전에 두 화면에서 알려 줍니다. 4:3 방송이 위 화면을 채우는 동안에는 머리글이 없으니 설정에서 보세요. 아무 버튼이나 누르거나 아래 화면을 건드리면 화면이 다시 켜집니다. 앱을 끝내거나 덮개를 닫으면 타이머도 꺼집니다.
+## Good to know
 
-기기의 전원을 끄지는 않습니다.
+- **The public lists are not from broadcasters.** iptv-org and Radio Browser collect addresses that their users found. Some channels don't play, some only open in their own country, and for some it isn't clear whether the broadcaster allows the address. Watch and listen only to what you are allowed to use.
+- **What you play is not reported** to either of them. The app only downloads the list you choose.
+- **No DRM and no accounts.** Channels that need either won't play.
+- **Up to 720p.** If a channel offers several qualities, the app picks the best one up to 720p. A channel that comes only in 1080p may stutter. If a server takes longer than 12 seconds to send a first picture, the channel doesn't open.
+- **There is no TV guide and no recording**, and closing the lid or leaving the app stops the channel.
+- **The phone page is not encrypted.** It works only while the QR code is on the screen. Use it on your own Wi-Fi.
 
-## 재생이 안 될 때
+## License and credits
 
-| 화면의 글 | 뜻 |
-| --- | --- |
-| 방송에 연결할 수 없습니다 · 방송이 응답하지 않습니다 · 방송이 끊겼습니다 · 방송이 끝났거나 끊겼습니다 | Wi-Fi나 방송 서버 문제이거나 주소의 서버 이름이 틀렸습니다. 2초, 5초 뒤 두 번까지 자동으로 다시 연결합니다 |
-| 접근이 거부된 방송입니다 | 서버가 막았습니다. 다시 시도해도 같습니다 |
-| 지원하지 않는 형식입니다 | 이 앱이 풀 수 없는 형식이거나 DRM이 걸린 방송입니다 |
-| 방송 주소를 찾을 수 없습니다 · 잘못된 방송 주소입니다 | 채널의 주소를 확인해 주세요. 휴대폰으로 추가한 채널은 지우고 다시 추가하면 됩니다 |
-| 보안 연결을 확인할 수 없습니다 | 서버의 인증서가 잘못됐거나 기기의 날짜가 틀렸습니다 |
-| 방송이 아니라 채널 목록입니다 | 채널에 적힌 주소가 목록의 주소입니다. 앱이 바로 그 목록을 받아 채널을 추가합니다. 받지 못했다면 채널 추가에서 주소를 다시 넣어 주세요 |
-| 소리 장치를 열 수 없습니다 | 이어폰이나 블루투스 연결을 확인해 주세요 |
+Banana Air is made by [Noctil Patchworks (@ievy3)](https://github.com/ievy3) and is under the [MIT License](LICENSE). You may use, change and share it as long as the copyright and license notice stays with it.
 
-기록은 `banana/air/log.txt`에 남습니다. 앱과 OS 버전, 기기 이름, 채널 ID, 재생 상태와 오류 종류를 적고 방송 주소는 적지 않습니다. 위아래 화면이 뒤바뀌어 나오면 `Banana Air.sh`의 둘째 줄 아래에 `export BANANA_AIR_TOP_DISPLAY=1`을 넣어 보세요. 그대로면 `1`을 `0`으로 바꿉니다.
-
-## 지우기
-
-카드에서 다음 세 개를 지웁니다.
-
-- `store/tiles/Banana Air.sh`
-- `store/apps/bananaair`
-- `store/tiles/media/box/Banana Air.png`
-
-채널 파일과 즐겨찾기까지 지우려면 `banana/air`도 지웁니다.
-
-## 크레딧과 라이선스
-
-[Noctil Patchworks (@ievy3)](https://github.com/ievy3)가 만들었습니다. 앱의 버전과 함께 넣은 라이브러리, 글꼴은 **START → 설정 → 크레딧**에서 볼 수 있습니다.
-
-Banana Air는 MIT 라이선스입니다. 저작권과 라이선스 표시만 남기면 누구나 쓰고, 고치고, 나눠 줄 수 있습니다. 함께 넣은 라이브러리와 글꼴은 각각의 라이선스를 따릅니다. 전문과 목록은 설치 폴더의 `licenses`에 있습니다.
-
-## 개발
-
-[빌드 방법](docs/BUILD.md) · [시험 결과](docs/TEST-RESULTS.md) · [개발 지시서](BANANA-AIR.md) · [라이선스(MIT)](LICENSE) · [포함된 라이브러리와 글꼴](packaging/licenses/NOTICE.txt)
+It includes FFmpeg (LGPL 3.0 or later), Mbed TLS, a QR code generator, and the fonts Galmuri, Fusion Pixel and Noto Sans CJK KR. Each keeps its own license: see the [list of included software and fonts](packaging/licenses/NOTICE.txt).
