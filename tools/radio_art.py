@@ -1,42 +1,20 @@
 #!/usr/bin/env python3
-"""테마의 라디오 그림을 시안의 SVG에서 만든다: python3 tools/radio_art.py
+"""세 픽셀 테마의 라디오 그림을 코드로 그린다: python3 tools/radio_art.py [night] [dial] [wave]
 
-design/<시안>/radio.svg(160x80, 칸마다 정수 좌표의 네모) -> assets/radio/<테마>.png
+tools/radio/<테마>.py -> assets/radio/<테마>.png. 320x160칸이고 640x480 화면에서 한 칸이 2픽셀이라 글자의 픽셀과 굵기가 같다.
+이름을 적지 않으면 셋을 모두 그린다. 파이썬 기본 라이브러리만 쓴다.
 """
 import os
-import re
-import struct
-import zlib
+import runpy
+import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-W, H = 160, 80
+HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "radio")
+THEMES = ("night", "dial", "wave")
 
-
-def draw(svg):
-    px = [[None] * W for _ in range(H)]
-    for color, d in re.findall(r'<path fill="#([0-9a-fA-F]{6})" d="([^"]*)"', svg):
-        rgb = bytes.fromhex(color)
-        rest = re.sub(r"M(\d+) (\d+)h(\d+)v(\d+)H\1z", lambda m: fill(px, rgb, *map(int, m.groups())), d)
-        if rest.strip():
-            raise SystemExit(f"읽을 수 없는 도형: {rest[:60]}")
-    if any(p is None for r in px for p in r):
-        raise SystemExit("빈칸이 있음")
-    return px
-
-
-def fill(px, rgb, x, y, w, h):
-    for r in px[y:y + h]:
-        r[x:x + w] = [rgb] * w
-    return ""
-
-
-def chunk(kind, body):
-    return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
-
-
-for theme, folder in {"night": "a-night", "dial": "b-dial", "wave": "c-wave"}.items():
-    svg = open(os.path.join(ROOT, "design", folder, "radio.svg"), encoding="utf-8").read()
-    raw = b"".join(b"\0" + b"".join(r) for r in draw(svg))
-    with open(os.path.join(ROOT, "assets", "radio", theme + ".png"), "wb") as f:
-        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+sys.dont_write_bytecode = True
+sys.path.insert(0, HERE)
+for theme in sys.argv[1:] or THEMES:
+    if theme not in THEMES:
+        raise SystemExit(f"모르는 테마: {theme}")
+    runpy.run_path(os.path.join(HERE, theme + ".py"), run_name="__main__")
     print(theme)
