@@ -130,6 +130,13 @@ namespace ba
 				if (!at || av_gettime_relative() - at < 1500000) return false;
 				at = 0;
 				if (url.find("offline") != std::string::npos) { r.err = Err::Network; return true; }
+				if (url.find("radio-browser") != std::string::npos)
+				{
+					std::string text = "#EXTM3U\n";
+					for (int i = 1; i <= 3; i++) text += "#RADIOBROWSERUUID:00000000-0000-4000-8000-00000000000" + std::to_string(i) + "\n#EXTINF:1,Sample Radio " + std::to_string(i) + "\nhttps://example.invalid/radio" + std::to_string(i) + "\n\n";
+					work(text);
+					return true;
+				}
 				static const char* const samples[][3] = {{"SampleNews", "kr", "News"}, {"SampleMusic", "kr", "Music;Culture"}, {"SampleKids", "jp", "Animation;Kids"}, {"SampleWorld", "us", "General"}, {"SampleSea", "fr", "Undefined"}};
 				std::string text = "#EXTM3U\n";
 				for (auto& s : samples) text += std::string("#EXTINF:-1 tvg-id=\"") + s[0] + "." + s[1] + "@SD\" group-title=\"" + s[2] + "\"," + s[0] + " (720p)\nhttps://example.invalid/" + s[0] + ".m3u8\n";

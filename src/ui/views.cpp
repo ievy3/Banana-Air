@@ -576,7 +576,7 @@ namespace ba
 			static const S titles[] = {S::None, S::Menu, S::TitleGroups, S::TitleDetail, S::TitleSettings, S::TitleReport, S::None, S::TitlePhone, S::None, S::TitleCredits, S::None, S::TitlePhone, S::TitleCountries, S::None, S::None};
 			c.fill({0, 0, 640, 480}, t.Bg);
 			if (m == Modal::Search) drawSearch(c, t, a);
-			else c.text(m == Modal::List ? a.picked() ? a.picked()->label() : "" : std::string(tr(titles[(int)m])), 28, 37, Font::Title, t.Cream, Align::Left, 470);
+			else c.text(m == Modal::List ? a.picked() ? a.picked()->label() : "" : tr(titles[(int)m]) + std::string(m == Modal::Countries ? std::string(" · ") + kindName(a.countriesOf()) : ""), 28, 37, Font::Title, t.Cream, Align::Left, 470);
 			Rect x = lay::modalClose();
 			t.button(c, x, Face::Normal, a.pressed() == App::HModalClose);
 			keyed(c, "B", std::string(" ") + tr(S::Close), x.x + x.w / 2, x.y + x.h / 2, Font::Small, t.Key, t.Cream);
@@ -592,8 +592,7 @@ namespace ba
 				for (auto& l : c.wrap(name, f, 584, 5)) { c.text(l, 28, y, f, t.Cream); y += 38; }
 				y += 10;
 				std::string rows[3][2] = {{tr(S::Kind), kindName(d->kind)}, {tr(S::Group), d->groupLabel()}, {tr(S::ListFile), a.sourceName(*d) + (d->line && !d->list ? "  " + tr(S::LineNo, d->line) : "")}};
-				std::string land = countryOf(d->id);
-				if (!land.empty()) rows[1][1] += " · " + countryName(land);
+				if (!d->land.empty() && rows[1][1] != countryName(d->land)) rows[1][1] += " · " + countryName(d->land);
 				for (auto& r : rows)
 				{
 					c.text(r[0], 28, y, Font::Small, t.Gray);
@@ -661,7 +660,7 @@ namespace ba
 				note = k == App::SleepRow ? left ? tr(S::SleepNoteOn, left) : tr(S::SleepNote) : k == App::CreditsRow ? "" : tr(k == App::SoundsRow ? S::SoundsNote : S::SetNote);
 			}
 			else if (m == Modal::Menu && !a.writable()) note = tr(S::NotWritable);
-			else if (m == Modal::Add) note = tr(a.modalCursor() == 0 ? S::AddPhoneNote : a.modalCursor() == 1 ? S::AddCountryNote : a.modalCursor() - App::AddRows < (int)a.lists().size() ? S::AddListNote : S::AddStopNote);
+			else if (m == Modal::Add) note = tr(a.modalCursor() == 0 ? S::AddPhoneNote : a.modalCursor() == 1 ? S::AddTvNote : a.modalCursor() == 2 ? S::AddRadioNote : a.modalCursor() - App::AddRows < (int)a.lists().size() ? S::AddListNote : S::AddStopNote);
 			else if (m == Modal::List && a.importing() && a.picked() && a.picked()->id == a.incoming().id) note = tr(S::ListGetting, a.progress());
 			else if (m == Modal::List && a.picked()) note = tr(S::ChannelCount, a.listSize(a.picked()->id));
 			else if (m == Modal::Countries || (m == Modal::Groups && isCountryGroup(groups.back().key))) note = tr(S::JumpNote);

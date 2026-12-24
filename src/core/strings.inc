@@ -119,9 +119,11 @@ STR(ReportNote, Small, 584, "Problems: {0} · Other channels aren't affected", "
 // 휴대폰으로 채널 추가
 STR(TitlePhone, Title, 470, "Add channels", "添加频道", "채널 추가")
 STR(AddPhone, Body, 520, "Use your phone", "用手机添加", "휴대폰으로 넣기")
-STR(AddCountry, Body, 520, "Pick a country from iptv-org", "从 iptv-org 选择国家/地区", "iptv-org에서 나라 고르기")
+STR(AddTv, Body, 440, "TV by country · iptv-org", "各国电视 · iptv-org", "나라별 TV · iptv-org")
+STR(AddRadio, Body, 440, "Radio by country · Radio Browser", "各国电台 · Radio Browser", "나라별 라디오 · Radio Browser")
 STR(AddPhoneNote, Small, 584, "Send a stream address or an M3U list from your phone", "从手机发送直播地址或 M3U 列表", "휴대폰에서 방송 주소나 M3U 목록을 보냅니다")
-STR(AddCountryNote, Small, 584, "TV lists shared by iptv-org users. Some may not play.", "iptv-org 用户整理的电视列表，部分频道可能无法播放", "이용자들이 모은 TV 목록입니다. 안 나오는 채널도 있습니다")
+STR(AddTvNote, Small, 584, "TV lists shared by iptv-org users. Some may not play.", "iptv-org 用户整理的电视列表，部分频道可能无法播放", "이용자들이 모은 TV 목록입니다. 안 나오는 채널도 있습니다")
+STR(AddRadioNote, Small, 584, "Radio lists shared by listeners. Some may not play.", "由用户整理的电台列表，部分电台可能无法播放", "이용자들이 모은 라디오 목록입니다. 안 나오는 방송도 있습니다")
 STR(AddListNote, Small, 584, "Press A to refresh or delete this list", "按 A 可更新或删除此列表", "A를 누르면 새로 받거나 지울 수 있습니다")
 STR(AddStopNote, Small, 584, "Press A to stop loading this list", "按 A 可停止获取此列表", "A를 누르면 받기를 그만둘 수 있습니다")
 STR(TitleCountries, Title, 470, "Choose a country", "选择国家/地区", "나라 고르기")

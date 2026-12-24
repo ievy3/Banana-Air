@@ -27,19 +27,34 @@ namespace ba
 			return p;
 		}
 
+		const char* const Stations = "/m3u/stations/";
+
 		bool endsWith(const std::string& s, const char* e) { std::string x = e; return s.size() >= x.size() && s.compare(s.size() - x.size(), x.size(), x) == 0; }
+	}
+
+	std::string LinkedList::land() const
+	{
+		std::string p = lower(split(url).path), c;
+		size_t at = p.rfind('/');
+		if (at == std::string::npos) return "";
+		std::string dir = p.substr(0, at), file = p.substr(at + 1);
+		if (isIptvOrg(url) && endsWith(dir, "/countries") && endsWith(file, ".m3u")) c = file.substr(0, file.size() - 4);
+		else if (isRadioBrowser(url) && endsWith(dir, "/bycountrycodeexact")) c = file;
+		if (c.size() != 2 || c[0] < 'a' || c[0] > 'z' || c[1] < 'a' || c[1] > 'z') return "";
+		return c == "gb" ? "uk" : c;
 	}
 
 	std::string LinkedList::label() const
 	{
 		if (!name.empty()) return name;
 		Parts p = split(url);
-		std::string file = p.path.substr(p.path.rfind('/') + 1);
+		std::string file = p.path.substr(p.path.rfind('/') + 1), country = land();
+		if (isRadioBrowser(url)) return "Radio Browser" + (!country.empty() ? " · " + countryName(country) : file.empty() || file.find('%') != std::string::npos ? "" : " · " + file);
 		if (p.host == "iptv-org.github.io")
 		{
 			std::string stem = file.substr(0, file.rfind('.'));
 			if (stem == "index") return std::string("iptv-org · ") + tr(S::AllCountries);
-			return "iptv-org · " + (p.path.find("/countries/") != std::string::npos && stem.size() == 2 ? countryName(stem) : stem);
+			return "iptv-org · " + (country.empty() ? stem : countryName(country));
 		}
 		return endsWith(lower(file), ".m3u") || endsWith(lower(file), ".m3u8") ? p.host + " · " + file : p.host;
 	}
@@ -61,8 +76,8 @@ namespace ba
 		{
 			LinkedList l;
 			l.id = x["id"].num(0);
-			l.kind = x["kind"].str() == "radio" ? Kind::Radio : Kind::TV;
 			l.url = x["url"].str();
+			l.kind = x["kind"].str() == "radio" || isRadioBrowser(l.url) ? Kind::Radio : Kind::TV;		// 0.10.0은 Radio Browser의 목록을 TV로 넣기도 했다
 			l.name = x["name"].str();
 			bool twice = false;
 			for (auto& o : out) twice |= o.id == l.id;
@@ -75,10 +90,20 @@ namespace ba
 
 	bool isIptvOrg(const std::string& url) { return split(url).host == "iptv-org.github.io"; }
 
+	// 한도를 적지 않으면 1,000개만 온다. 끊긴 방송국은 빼고 받는다
+	std::string radioBrowserList(const std::string& country)
+	{
+		std::string c = country == "uk" ? "gb" : country;
+		for (char& x : c) x -= 32;
+		return std::string("https://all.api.radio-browser.info") + Stations + "bycountrycodeexact/" + c + "?hidebroken=true&order=clickcount&reverse=true&limit=100000";
+	}
+
+	bool isRadioBrowser(const std::string& url) { return endsWith("." + split(url).host, ".api.radio-browser.info"); }
+
 	bool mayBeList(const std::string& url)
 	{
 		Parts p = split(url);
-		return endsWith(lower(p.path), ".m3u") || lower(p.query).find("type=m3u") != std::string::npos;
+		return (isRadioBrowser(url) && startsWith(p.path, Stations)) || endsWith(lower(p.path), ".m3u") || lower(p.query).find("type=m3u") != std::string::npos;
 	}
 
 	std::string listAddress(const std::string& url)
@@ -110,6 +135,7 @@ namespace ba
 					if (line.find("tvg-") != std::string::npos || line.find("group-title=") != std::string::npos) tagged = true;
 					entries++;
 				}
+				else if (low == "#radiobr") tagged = true;	// #RADIOBROWSERUUID
 			}
 			if (e == std::string::npos) break;
 			pos = e + 1;

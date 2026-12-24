@@ -87,14 +87,20 @@ namespace ba
 		struct Filter
 		{
 			explicit Filter(const std::string& key) : all(key.empty()), land(isCountryGroup(key)), want(land ? key.substr(1) : groupLabel(key)) {}
-			bool operator()(const Channel& c) const { return all || (land ? countryOf(c.id) == want : c.inGroup(want)); }
+			bool operator()(const Channel& c) const { return all || (land ? c.land == want : c.inGroup(want)); }
 			bool all, land;
 			std::string want;
 		};
 
 		void belong(ParseResult& p, const LinkedList& l)
 		{
-			for (auto& c : p.channels) { c.list = l.id; c.file = l.file(); }
+			const std::string land = l.land();
+			for (auto& c : p.channels)
+			{
+				c.list = l.id;
+				c.file = l.file();
+				if (c.land.empty()) c.land = land;		// Radio Browser의 목록에는 나라가 적혀 있지 않다
+			}
 			p.issues.clear();
 		}
 	}
@@ -184,7 +190,13 @@ namespace ba
 			for (auto& c : p->channels)
 			{
 				// 휴대폰에서 넣은 뒤 tv.m3u에도 적은 채널은 앞의 것만 쓴다
-				if (!byId.emplace(c.id, (int)all.size()).second) continue;
+				auto it = byId.emplace(c.id, (int)all.size());
+				if (!it.second)
+				{
+					Channel& kept = all[it.first->second];
+					if (kept.land.empty()) kept.land = c.land;		// 나라는 뒤의 목록에만 적혀 있기도 하다
+					continue;
+				}
 				all.push_back(c);
 				all.back().number = ++count[(int)c.kind];
 			}
@@ -194,10 +206,34 @@ namespace ba
 			if (st.tab == Tab::TV && !count[0] && count[1]) st.tab = Tab::Radio;
 			else if (st.tab == Tab::Radio && !count[1] && count[0]) st.tab = Tab::TV;
 		}
+		if (first) renameSaved();
 		// 나오고 있는 방송은 끊지 않고, 다시 연결할 때 새 주소를 쓰게 한다
 		if (const Channel* c = pb.hasChannel() ? find(pb.channel().id) : nullptr) pb.update(*c);
 		rebuild();
 		rev++;
+	}
+
+	// 0.10.0까지는 Radio Browser의 번호를 읽지 않고 주소로 ID를 만들었다. 그렇게 저장해 둔 것을 같은 주소의 채널로 잇는다
+	void App::renameSaved()
+	{
+		std::vector<std::string*> old;
+		auto look = [&](std::string& id) { if (id.find(":#") != std::string::npos && !find(id)) old.push_back(&id); };
+		for (auto* v : {&st.favorites, &st.recent}) for (auto& id : *v) look(id);
+		for (auto& t : st.tabs) look(t.id);
+		look(st.last);
+		if (old.empty()) return;
+		std::unordered_map<std::string, std::string> ids;
+		for (auto& c : all) ids.emplace(channelId(c.kind, "", c.url), c.id);
+		for (auto* id : old)
+		{
+			auto it = ids.find(*id);
+			if (it != ids.end()) *id = it->second;
+		}
+		for (auto* v : {&st.favorites, &st.recent})
+		{
+			std::unordered_set<std::string> seen;
+			v->erase(std::remove_if(v->begin(), v->end(), [&](const std::string& id) { return !seen.insert(id).second; }), v->end());
+		}
 	}
 
 	// ---- 휴대폰에서 넣은 채널
@@ -372,6 +408,8 @@ namespace ba
 		if (!fetcher) return false;
 		LinkedList l;
 		if (isIptvOrg(url)) kind = Kind::TV;
+		else if (isRadioBrowser(url)) kind = Kind::Radio;
+		if (isIptvOrg(url) || isRadioBrowser(url)) one = nullptr;		// 목록만 있는 곳이다. 비어 있어도 그 주소를 방송으로 넣지 않는다
 		l.kind = kind;
 		l.url = url;
 		l.name = name;
@@ -499,8 +537,8 @@ namespace ba
 	void App::settle(int64_t now)
 	{
 		Cue was = heard;
-		if (mod == Modal::List && !picked()) { openModal(Modal::Add, now); moveModal(modalCount() - 1); }
-		else if (mod == Modal::Add && modCur >= modalCount()) moveModal(modalCount() - 1);
+		if (mod == Modal::List && !picked()) { openModal(Modal::Add, now); moveModal(lastRow()); }
+		else if (mod == Modal::Add && modCur >= modalCount()) moveModal(lastRow());
 		heard = was;
 	}
 
@@ -614,8 +652,7 @@ namespace ba
 			eachGroup(c.group, [&](const char* p, size_t n) { any = true; std::string s(p, n); put(s, s); });
 			if (!any) put(NoGroup, other);
 			if (!c.list) own = g.size();
-			std::string land = countryOf(c.id);
-			if (!land.empty()) lands[land]++;
+			if (!c.land.empty()) lands[c.land]++;
 		};
 		if (t <= (int)Tab::Radio) { for (auto& c : all) if ((int)c.kind == t) add(c); }
 		else for (auto& id : t == (int)Tab::Favorites ? st.favorites : st.recent) if (const Channel* c = find(id)) add(*c);
@@ -936,13 +973,13 @@ namespace ba
 				tr(S::TitleCredits)};
 			break;
 		case Modal::Add:
-			v = {tr(S::AddPhone), tr(S::AddCountry)};
+			v = {tr(S::AddPhone), tr(S::AddTv), tr(S::AddRadio)};
 			for (size_t i = 0; i < links.size(); i++)
 				v.push_back(links[i].label() + "\t" + (coming.on && coming.list.id == links[i].id ? progress() : tr(S::ChannelCount, (int)linked[i].channels.size())));
 			if (coming.on && !coming.list.id) v.push_back(coming.list.label() + "\t" + progress());
 			break;
 		case Modal::Countries:
-			v = {tr(S::AllCountries)};
+			if (landKind == Kind::TV) v = {tr(S::AllCountries)};
 			for (auto& c : codes) v.push_back(countryName(c));
 			break;
 		case Modal::List:
@@ -976,7 +1013,7 @@ namespace ba
 			if (!canWrite) { say(tr(S::PhoneCantSave), now, 4000); closeModal(); heard = Cue::No; return; }
 			phoneUrl.clear();
 		}
-		if (m == Modal::Countries) codes = listedCountries();
+		if (m == Modal::Countries) codes = listedCountries(landKind);
 		if (m == Modal::Search)
 		{
 			if (all.empty()) { say(tr(S::EmptyTitle), now, 1600); closeModal(); heard = Cue::No; return; }
@@ -993,7 +1030,7 @@ namespace ba
 			for (size_t i = 1; i < g.size(); i++) if (chosen(g[i])) modCur = (int)i;
 			modTop = std::max(0, modCur - lay::ModalRows + 1);
 		}
-		if (m == Modal::Countries) modCur = lang() == Lang::En ? 0 : 1;		// 그 언어를 쓰는 나라가 맨 앞이다
+		if (m == Modal::Countries) modCur = lang() == Lang::En ? 0 : landLead();		// 그 언어를 쓰는 나라가 맨 앞이다
 		touching = dragging = false;
 		pressTarget = 0;
 		velocity = 0;
@@ -1021,14 +1058,14 @@ namespace ba
 	void App::leave(int64_t now)
 	{
 		if (mod != Modal::Countries && mod != Modal::List && mod != Modal::DropList) { closeModal(); return; }
-		int row = 1;
+		int row = landRow();
 		if (mod != Modal::Countries)
 		{
 			row = AddRows;
 			while (row - AddRows < (int)links.size() && links[row - AddRows].id != pickedList) row++;
 		}
 		openModal(Modal::Add, now);
-		moveModal(std::min(row, modalCount() - 1));
+		moveModal(std::min(row, lastRow()));
 		heard = Cue::Back;
 	}
 
@@ -1042,7 +1079,7 @@ namespace ba
 
 	int App::section(int i) const
 	{
-		if (mod == Modal::Countries) return i ? (int)countryInitial(codes[i - 1]) : 0;
+		if (mod == Modal::Countries) return i < landLead() ? 0 : (int)countryInitial(codes[i - landLead()]);
 		const std::string& key = groups()[i].key;
 		return isCountryGroup(key) ? (int)countryInitial(key.substr(1)) : 0;
 	}
@@ -1154,7 +1191,11 @@ namespace ba
 		}
 		case Modal::Add:
 			if (i == 0) openModal(Modal::Phone, now);
-			else if (i == 1) openModal(Modal::Countries, now);
+			else if (i < AddRows)
+			{
+				landKind = i == 1 ? Kind::TV : Kind::Radio;
+				openModal(Modal::Countries, now);
+			}
 			else
 			{
 				pickedList = i - AddRows < (int)links.size() ? links[i - AddRows].id : 0;
@@ -1162,10 +1203,13 @@ namespace ba
 			}
 			break;
 		case Modal::Countries:
-			if (!importList(Kind::TV, iptvOrgList(i ? codes[i - 1] : ""), "", now)) break;
+		{
+			std::string code = i < landLead() ? "" : codes[i - landLead()];
+			if (!importList(landKind, landKind == Kind::TV ? iptvOrgList(code) : radioBrowserList(code), "", now)) break;
 			leave(now);
 			heard = Cue::Ok;
 			break;
+		}
 		case Modal::List:
 			if (i == 1) { openModal(Modal::DropList, now); break; }
 			if (coming.on && coming.list.id == pickedList) cancelImport(now);

@@ -7,9 +7,9 @@ namespace ba
 {
 	namespace
 	{
-		struct Country { char code[3]; bool listed; const char* name[LangCount]; };
+		struct Country { char code[3]; int listed; const char* name[LangCount]; };
 		const Country table[] = {
-#define COUNTRY(code, listed, en, zh, ko) {code, listed != 0, {en, zh, ko}},
+#define COUNTRY(code, listed, en, zh, ko) {code, listed, {en, zh, ko}},
 #include "countries.inc"
 #undef COUNTRY
 		};
@@ -66,10 +66,10 @@ namespace ba
 		return U'ㄱ' + (i == 1 || i == 4 || i == 8 || i == 10 || i == 13 ? i - 1 : i);
 	}
 
-	std::vector<std::string> listedCountries()
+	std::vector<std::string> listedCountries(Kind kind)
 	{
 		std::vector<std::string> v;
-		for (auto& c : table) if (c.listed) v.push_back(c.code);
+		for (auto& c : table) if (c.listed & (kind == Kind::TV ? 1 : 2)) v.push_back(c.code);
 		std::sort(v.begin(), v.end(), countryBefore);
 		return v;
 	}

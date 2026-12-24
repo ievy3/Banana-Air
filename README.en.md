@@ -12,9 +12,9 @@ Banana Air plays internet TV and radio on BananaOS handhelds (RG DS and RG DS Pl
 
 ## Installation
 
-1. Unzip `Banana-Air-v0.10.0-rgds.zip` into the top folder of the SD card that holds BananaOS (the folder with `roms` and `banana` in it). You should now see `Banana Air.sh` inside `store/tiles` and a `bananaair` folder inside `store/apps`.
+1. Unzip `Banana-Air-v0.11.0-rgds.zip` into the top folder of the SD card that holds BananaOS (the folder with `roms` and `banana` in it). You should now see `Banana Air.sh` inside `store/tiles` and a `bananaair` folder inside `store/apps`.
 2. Start **Banana Air** from **Apps** in BananaOS.
-3. On the first screen, press A to add channels. You can send an address from your phone or pick a country from the iptv-org lists. You can also copy channel files to the card yourself.
+3. On the first screen, press A to add channels. You can send an address from your phone, or pick a country to load its TV or radio list. You can also copy channel files to the card yourself.
 
 To update, unzip the new version over the old one. Your channel files, favorites and settings are kept separately in `banana/air`, so they stay as they are.
 
@@ -57,15 +57,15 @@ Moving the cursor or pressing a button plays a short sound. Open **START → Set
 
 ## Add a whole channel list by address
 
-If a list with many channels (.m3u) is on the internet, the app can download and save it. For [iptv-org](https://github.com/iptv-org/iptv), a public collection of lists, you only pick a country.
+If a list with many channels (.m3u) is on the internet, the app can download and save it. For [iptv-org](https://github.com/iptv-org/iptv), a public collection of TV lists, and [Radio Browser](https://www.radio-browser.info), a public collection of radio stations, you only pick a country.
 
-- **Pick a country**: on the device, open **START → Add channels → Pick a country from iptv-org**. Choose with ↑ ↓ and press A to load that country's TV list. L / R jumps to the next letter.
+- **Pick a country**: on the device, open **START → Add channels** and choose **TV by country** or **Radio by country**. Choose a country with ↑ ↓ and press A to load its list. Radio lists start with the most played stations. L / R jumps to the next letter.
 - **Enter an address**: put the address of the list in the address box of the phone page. Large lists work too, such as `https://iptv-org.github.io/iptv/index.m3u` with over 10,000 channels from every country. A large list takes a while to load, and you can keep watching or browsing meanwhile.
 - **Find channels**: press Y in the list to show one category or country. L / R jumps there as well. To find a channel by name, use **Search channels**.
 - **Refresh or delete**: select the list under **START → Add channels**, or use the phone page. Lists are saved on the card, so they are not downloaded again at the next start. If more and more channels stop working, refresh the list. Favorites are remembered after you delete a list and come back when the same channel does.
 - A list can be up to 12 MB, and you can keep up to 30 lists. Channels whose address isn't `http` or `https` are left out, and the phone page shows how many.
 
-iptv-org is not a broadcaster. It collects addresses found by its users. Some channels don't play or only open in their own country, and for some it isn't clear whether the broadcaster allows the address. The app does not contain these lists. It downloads one from iptv-org when you choose it. Watch only what you are allowed to use.
+iptv-org and Radio Browser are not broadcasters. They collect addresses found by their users. Some channels don't play or only open in their own country, and for some it isn't clear whether the broadcaster allows the address. The app does not contain these lists. It downloads one from there when you choose it. It never tells either of them what you watch or listen to. Watch only what you are allowed to use.
 
 ## Channel files
 

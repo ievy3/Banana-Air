@@ -199,6 +199,7 @@ int main(int argc, char** argv)
 				fits("재생 화면의 버튼", tr(b), c.width(tr(b), Font::Body) > 106 ? Font::Small : Font::Body, 106);
 			fits("창의 닫기", std::string("B ") + tr(S::Close), Font::Small, 92);
 			fits("크레딧의 만든 사람", tr(S::CreditsMadeBy, Maker), Font::Small, 500 - 24 - c.width(License, Font::Small));
+			for (S k : {S::TabTv, S::TabRadio}) fits("나라 창의 제목", tr(S::TitleCountries) + std::string(" · ") + tr(k), Font::Title, 470);
 			int tall = 0;
 			for (auto& k : credits)
 			{

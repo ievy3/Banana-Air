@@ -1261,6 +1261,8 @@ static void testListText()
 	CHECK(p.channels[1].inGroup("Music") && p.channels[1].inGroup("Culture") && !p.channels[1].inGroup("Cult") && !p.channels[1].inGroup("Music;Culture"));
 	CHECK(p.channels[3].group.empty() && p.channels[3].inGroup(tr(S::GroupOther)));
 	EQ(countryOf(p.channels[2].id), std::string("jp"));
+	EQ(p.channels[2].land, std::string("jp"));
+	EQ(p.channels[3].groupLabel(), std::string("France"));		// 그룹이 없으면 나라
 	for (const char* id : {"tv:a.kr", "tv:kr@SD", "tv:a.KR@SD", "tv:a.kor@SD", "", "@", "tv:#0123456789abcdef"}) EQ(countryOf(id), std::string());
 	Channel own;
 	own.group = "Undefined";
@@ -1326,16 +1328,25 @@ static void testListText()
 	for (Lang l : {Lang::En, Lang::Zh, Lang::Ko})
 	{
 		setLang(l);
-		auto c = listedCountries();
-		CHECK(c.size() > 150 && std::is_sorted(c.begin(), c.end(), countryBefore));
-		if (l != Lang::En) EQ(c[0], std::string(l == Lang::Ko ? "kr" : "cn"));
-		std::unordered_set<std::string> seen;
-		for (auto& x : c) CHECK(x.size() == 2 && !countryName(x).empty() && seen.insert(countryName(x)).second);
-		int turns = 0;
-		std::unordered_set<int> used;
-		for (size_t i = 0; i < c.size(); i++) if (!i || countryInitial(c[i]) != countryInitial(c[i - 1])) { turns++; CHECK(used.insert((int)countryInitial(c[i])).second); }
-		CHECK(turns > 10 && turns < 30);
+		for (Kind k : {Kind::TV, Kind::Radio})
+		{
+			auto c = listedCountries(k);
+			CHECK(c.size() > 150 && std::is_sorted(c.begin(), c.end(), countryBefore));
+			if (l != Lang::En) EQ(c[0], std::string(l == Lang::Ko ? "kr" : "cn"));
+			std::unordered_set<std::string> seen;
+			for (auto& x : c) CHECK(x.size() == 2 && !countryName(x).empty() && seen.insert(countryName(x)).second);
+			int turns = 0;
+			std::unordered_set<int> used;
+			for (size_t i = 0; i < c.size(); i++) if (!i || countryInitial(c[i]) != countryInitial(c[i - 1])) { turns++; CHECK(used.insert((int)countryInitial(c[i])).second); }
+			CHECK(turns > 10 && turns < 30);
+		}
 		EQ(countryName("zq"), std::string("ZQ"));
+	}
+	// 그 종류의 목록이 있는 나라만 나온다. 그린란드는 라디오만, 서사하라는 TV만 있다
+	for (Kind k : {Kind::TV, Kind::Radio})
+	{
+		auto c = listedCountries(k);
+		CHECK((std::count(c.begin(), c.end(), "gl") == 1) == (k == Kind::Radio) && (std::count(c.begin(), c.end(), "eh") == 1) == (k == Kind::TV));
 	}
 	EQ(countryName("uk"), std::string("영국"));
 	setLang(Lang::En);
@@ -1490,6 +1501,149 @@ static void testLists()
 	CHECK(f.app->importList(Kind::Radio, "http://b.invalid/0.m3u", "", f.now));		// 새로 받는 것은 된다
 }
 
+static std::string station(int n, const std::string& name, const std::string& url)
+{
+	char id[40];
+	snprintf(id, sizeof id, "c038a859-7be1-11e9-aa30-%012d", n);
+	return std::string("#RADIOBROWSERUUID:") + id + "\r\n#EXTINF:1," + name + "\r\n" + url + "\r\n\r\n";
+}
+
+// Radio Browser의 나라별 방송국
+static void testRadioBrowser()
+{
+	const std::string kr = "https://all.api.radio-browser.info/m3u/stations/bycountrycodeexact/KR?hidebroken=true&order=clickcount&reverse=true&limit=100000";
+	const std::string text = "#EXTM3U\r\n" + station(1, "KBS, 클래식 \"FM\"", "http://a.invalid/1.pls") + station(2, "", "https://a.invalid/2") + station(1, "같은 번호", "https://a.invalid/3");
+	setLang(Lang::Ko);
+	ParseResult p = parseM3u(text, Kind::Radio, "");
+	CHECK(p.channels.size() == 2 && p.duplicates == 1 && p.errors == 0);
+	EQ(p.channels[0].id, std::string("radio:c038a859-7be1-11e9-aa30-000000000001"));
+	EQ(p.channels[0].name, std::string("KBS, 클래식 \"FM\""));
+	EQ(p.channels[1].label(), std::string("라디오 02"));
+	// 번호가 이상하면 쓰지 않고, 다음 방송으로 넘어가지도 않는다. tvg-id가 있으면 그것이 앞선다
+	p = parseM3u("#RADIOBROWSERUUID:x\nhttp://a.invalid/1\n#RADIOBROWSERUUID:c038a859-7be1-11e9-aa30-00000000000\"\nhttp://a.invalid/2\n" + station(3, "A", "bad") + "http://a.invalid/3\n"
+		"#RADIOBROWSERUUID:c038a859-7be1-11e9-aa30-000000000004\n#EXTINF:1 tvg-id=\"own\",B\nhttp://a.invalid/4\n", Kind::Radio, "");
+	CHECK(p.channels.size() == 4 && p.channels[0].id == channelId(Kind::Radio, "", "http://a.invalid/1") && p.channels[1].id == channelId(Kind::Radio, "", "http://a.invalid/2")
+		&& p.channels[2].id == channelId(Kind::Radio, "", "http://a.invalid/3") && p.channels[3].id == "radio:own");
+
+	EQ(radioBrowserList("kr"), kr);
+	CHECK(radioBrowserList("uk").find("/GB?") != std::string::npos);
+	CHECK(isRadioBrowser(kr) && isRadioBrowser("http://de1.api.radio-browser.info/m3u/stations/topvote") && !isRadioBrowser("https://api.radio-browser.info.evil.invalid/m3u/stations/") && !isRadioBrowser("https://xapi.radio-browser.info/m3u/stations/"));
+	CHECK(mayBeList(kr) && !mayBeList("https://all.api.radio-browser.info/json/stations/bycountrycodeexact/KR") && !mayBeList("http://a.invalid/m3u/stations/x"));
+	CHECK(isChannelList("#EXTM3U\n" + station(1, "A", "http://a.invalid/1"), Kind::Radio));
+	auto list = [](const std::string& url) { LinkedList l; l.url = url; return l; };
+	EQ(list(kr).label(), std::string("Radio Browser · 대한민국"));
+	EQ(list(radioBrowserList("uk")).label(), std::string("Radio Browser · 영국"));
+	EQ(list("https://de1.api.radio-browser.info/m3u/stations/bytag/jazz").label(), std::string("Radio Browser · jazz"));
+	EQ(list("https://de1.api.radio-browser.info/m3u/stations/bytag/k%20pop").label(), std::string("Radio Browser"));
+	for (auto& c : listedCountries(Kind::Radio)) EQ(list(radioBrowserList(c)).land(), c);
+	for (auto& c : listedCountries(Kind::TV)) EQ(list(iptvOrgList(c)).land(), c);
+	for (const char* u : {"https://iptv-org.github.io/iptv/index.m3u", "https://iptv-org.github.io/iptv/languages/kor.m3u", "https://iptv-org.github.io/iptv/countries/", "https://iptv-org.github.io/iptv/countries/k", "https://a.invalid/countries/kr.m3u", "https://all.api.radio-browser.info/m3u/stations/bycountrycodeexact/", "https://all.api.radio-browser.info/m3u/stations/bytag/kr", "https://iptv-org.github.io", ""})
+		EQ(list(u).land(), std::string());
+
+	// 버튼만으로: 채널 추가 → 나라별 라디오 → 대한민국
+	Fixture f(0, 0);
+	App& a = *f.app;
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Left, Btn::B});
+	f.press({Btn::A, Btn::Down, Btn::Down, Btn::A});
+	CHECK(a.modal() == Modal::Countries && a.countriesOf() == Kind::Radio && a.modalCursor() == 0 && a.modalItems()[0] == "대한민국" && a.modalItems()[1] == "가나" && a.modalCount() > 200);
+	f.press({Btn::R, Btn::R});
+	EQ(a.modalItems()[a.modalCursor()], std::string("나미비아"));
+	f.press({Btn::L, Btn::L});
+	EQ(a.modalCursor(), 0);
+	f.press({Btn::B});
+	CHECK(a.modal() == Modal::Add && a.modalCursor() == 2);
+	f.press({Btn::A, Btn::A});
+	CHECK(f.net.url == kr && a.importing() && a.modal() == Modal::Add && a.modalCursor() == 2 && a.modalCount() == 4);
+	f.net.answer(text);
+	f.run(100);
+	EQ(a.modalItems()[3], "Radio Browser · 대한민국\t" + tr(S::ChannelCount, 2));
+	f.press({Btn::B});
+	CHECK(a.modal() == Modal::None && a.tab() == Tab::Radio && a.rows().size() == 2 && f.cursorId() == "radio:c038a859-7be1-11e9-aa30-000000000001");
+	CHECK(a.channels()[0].kind == Kind::Radio && a.channels()[0].land == "kr" && a.channels()[0].groupLabel() == "대한민국" && a.channels()[0].inGroup(tr(S::GroupOther)));
+
+	// 다른 나라를 더하면 나라별로 볼 수 있고, 다시 켜도 그대로다
+	f.press({Btn::X, Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::A, Btn::R, Btn::A});
+	CHECK(f.net.url == radioBrowserList("gh"));
+	f.net.answer("#EXTM3U\n" + station(7, "Accra", "https://a.invalid/7"));
+	f.run(100);
+	f.press({Btn::B});
+	f.run(3000);
+	f.launch();
+	App& b = *f.app;
+	CHECK(b.channels().size() == 3 && b.channels()[2].land == "gh" && b.state().favorites.size() == 1);
+	auto& g = b.groups();
+	CHECK(g.size() == 4 && g[2].name == "대한민국" && g[2].count == 2 && g[3].name == "가나" && g[3].count == 1);
+	f.press({Btn::Y, Btn::Down, Btn::Down, Btn::Down, Btn::A});
+	CHECK(b.groupName() == "가나" && b.rows().size() == 1 && f.cursorId() == "radio:c038a859-7be1-11e9-aa30-000000000007");
+	f.press({Btn::Y, Btn::Left, Btn::A});
+	CHECK(b.rows().size() == 3);
+
+	// 방송 주소가 바뀌어도 즐겨찾기가 남는다
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::A});
+	CHECK(b.importing() && f.net.url == kr);
+	f.net.answer("#EXTM3U\n" + station(1, "새 이름", "https://b.invalid/new"));
+	f.run(100);
+	f.press({Btn::B});
+	const Channel* c = b.find(b.state().favorites[0]);
+	CHECK(c && c->url == "https://b.invalid/new" && c->name == "새 이름");
+
+	// 비어 있는 목록의 주소는 방송으로 넣지 않는다
+	Channel typed;
+	typed.kind = Kind::TV;
+	typed.url = "https://all.api.radio-browser.info/m3u/stations/bytag/none";
+	CHECK(f.app->importList(Kind::TV, typed.url, "", f.now, &typed));
+	f.net.answer("#EXTM3U\r\n");
+	f.run(100);
+	CHECK(!f.app->importing() && f.app->lists().size() == 2 && f.app->channels().size() == 2 && f.app->toast() == tr(S::ListNone));
+
+	// 휴대폰에서 TV를 고른 채 넣어도 라디오가 된다. 0.10.0이 TV로 적어 둔 목록도 마찬가지다
+	typed.url = "https://de1.api.radio-browser.info/m3u/stations/bytag/jazz";
+	CHECK(f.app->importList(Kind::TV, typed.url, "", f.now, &typed));
+	f.net.answer("#EXTM3U\r\n" + station(9, "Jazz", "https://a.invalid/9"));
+	f.run(100);
+	CHECK(f.app->lists().size() == 3 && f.app->lists().back().kind == Kind::Radio && f.app->find("radio:c038a859-7be1-11e9-aa30-000000000009"));
+	std::vector<LinkedList> old;
+	CHECK(readLists("{\"lists\":[{\"id\":1,\"kind\":\"tv\",\"url\":\"" + typed.url + "\"}]}", old) && old.size() == 1 && old[0].kind == Kind::Radio);
+
+	// 0.10.0이 주소로 만든 ID로 저장한 즐겨찾기, 최근, 마지막 방송과 자리를 잇는다
+	{
+		Fixture e(0, 0);
+		const std::string was = channelId(Kind::Radio, "", "https://a.invalid/2"), now = "radio:c038a859-7be1-11e9-aa30-000000000002", gone = channelId(Kind::Radio, "", "https://a.invalid/none");
+		write(e.storage.path("radio.m3u"), "#EXTM3U\n" + station(1, "A", "https://a.invalid/1") + station(2, "B", "https://a.invalid/2"));
+		State s;
+		s.tab = Tab::Radio;
+		s.favorites = {was, gone, now};
+		s.recent = {was};
+		s.last = s.tabs[(int)Tab::Radio].id = was;
+		e.storage.saveState(s);
+		e.launch();
+		const State& n = e.app->state();
+		CHECK(n.favorites == std::vector<std::string>({now, gone}) && n.recent == std::vector<std::string>({now}) && n.last == now && e.cursorId() == now);
+		CHECK(e.app->playback().hasChannel() && e.app->playback().channel().id == now);
+	}
+
+	// 목록이 하나도 없을 때 받기를 그만두거나 실패하면, 고르던 쪽의 줄로 돌아간다
+	for (int radio : {0, 1}) for (int how : {0, 1, 2})
+	{
+		Fixture e(0, 0);
+		App& a = *e.app;
+		e.press({Btn::A, Btn::Down});
+		if (radio) e.press({Btn::Down});
+		e.press({Btn::A, Btn::Down, Btn::A, Btn::Down, Btn::Down});
+		CHECK(a.importing() && a.modalCursor() == 3);
+		if (how) e.press({Btn::A});
+		if (how == 1) e.press({Btn::A}); else { e.net.fail(Err::Network); e.run(100); }
+		CHECK(!a.importing() && a.modal() == Modal::Add && a.modalCount() == 3 && a.modalCursor() == 1 + radio);
+	}
+
+	// 나라를 모르는 목록이나 휴대폰에서 온 같은 방송국이 앞서도 나라를 잃지 않는다
+	write(f.storage.path("radio.m3u"), station(1, "내 이름", "https://b.invalid/mine"));
+	f.launch();
+	c = f.app->find("radio:c038a859-7be1-11e9-aa30-000000000001");
+	CHECK(c && c->name == "내 이름" && c->list == 0 && c->land == "kr" && c->groupLabel() == "대한민국");
+	setLang(Lang::En);
+}
+
 static void testListDialogs()
 {
 	// 빈 카드에서 버튼만으로: 채널 추가 → 나라 고르기 → 대한민국
@@ -1505,30 +1659,30 @@ static void testListDialogs()
 	EQ(a.modalItems()[a.modalCursor()], std::string("나미비아"));
 	CHECK(a.modalTop() == a.modalCursor());
 	f.press({Btn::L, Btn::L, Btn::A});
-	CHECK(f.net.url == "https://iptv-org.github.io/iptv/countries/kr.m3u" && a.modal() == Modal::Add && a.modalCursor() == 1 && a.modalCount() == 3);
+	CHECK(f.net.url == "https://iptv-org.github.io/iptv/countries/kr.m3u" && a.modal() == Modal::Add && a.modalCursor() == 1 && a.modalCount() == 4);
 	f.net.got = 5 << 10;
 	f.run(600);
-	EQ(a.modalItems()[2], std::string("iptv-org · 대한민국\t5 KB"));
+	EQ(a.modalItems()[3], std::string("iptv-org · 대한민국\t5 KB"));
 	CHECK(a.toast().empty());		// 이 창에서는 그 줄에 나온다
-	f.press({Btn::Down, Btn::A});
+	f.press({Btn::Down, Btn::Down, Btn::A});
 	CHECK(a.modal() == Modal::List && a.modalCount() == 1 && a.modalItems()[0] == tr(S::ListStop) && a.picked());
 	f.net.answer(entry("Alpha.kr@SD", "News", "알파", "https://a.invalid/1.m3u8") + entry("Beta.kr@SD", "News", "베타", "https://a.invalid/2.m3u8"));
 	f.run(100);
 	CHECK(a.modal() == Modal::List && a.modalCount() == 2 && a.modalItems()[0] == tr(S::Refresh) && a.picked() && a.picked()->id == 1);
 	f.press({Btn::B});
-	CHECK(a.modal() == Modal::Add && a.modalCursor() == 2);
-	EQ(a.modalItems()[2], "iptv-org · 대한민국\t" + tr(S::ChannelCount, 2));
+	CHECK(a.modal() == Modal::Add && a.modalCursor() == 3);
+	EQ(a.modalItems()[3], "iptv-org · 대한민국\t" + tr(S::ChannelCount, 2));
 	f.press({Btn::B});
 	CHECK(a.modal() == Modal::None && a.rows().size() == 2 && f.cursorId() == "tv:Alpha.kr@SD");
 	CHECK(a.groups().size() == 2);		// 한 나라뿐이면 나라 항목은 없다
 
 	// 새로 받기를 그만두기
-	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::A, Btn::A});
-	CHECK(a.importing() && a.modal() == Modal::Add && a.modalCursor() == 2);
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::A});
+	CHECK(a.importing() && a.modal() == Modal::Add && a.modalCursor() == 3);
 	f.press({Btn::A, Btn::A});
 	CHECK(!a.importing() && a.lists().size() == 1 && a.toast() == tr(S::ListStopped) && a.modal() == Modal::Add);
 	// 받는 동안 다른 나라를 고르면 창을 닫지 않고 알려 준다
-	f.press({Btn::A, Btn::A, Btn::Up, Btn::A, Btn::Down, Btn::A});
+	f.press({Btn::A, Btn::A, Btn::Up, Btn::Up, Btn::A, Btn::Down, Btn::A});
 	CHECK(a.importing() && a.modal() == Modal::Countries && a.toast() == tr(S::ListBusy));
 	f.net.fail(Err::Network);
 	f.run(100);
@@ -1536,7 +1690,7 @@ static void testListDialogs()
 	f.press({Btn::B});
 	CHECK(a.modal() == Modal::Add && a.modalCursor() == 1);
 	// 새 목록을 받다가 실패하면 그 목록의 창에서 나온다
-	f.press({Btn::A, Btn::Up, Btn::A, Btn::Down, Btn::Down, Btn::A});
+	f.press({Btn::A, Btn::Up, Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::A});
 	CHECK(a.modal() == Modal::List && a.picked() && a.modalCount() == 1);
 	f.net.fail(Err::Network);
 	f.run(100);
@@ -1546,12 +1700,12 @@ static void testListDialogs()
 	f.press({Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::A});
 	CHECK(a.modal() == Modal::DropList && a.asking() && a.modalCursor() == 0);
 	f.press({Btn::A});
-	CHECK(a.modal() == Modal::Add && a.modalCursor() == 2 && a.lists().size() == 1);
-	f.tapRect(lay::modalRow(2));
+	CHECK(a.modal() == Modal::Add && a.modalCursor() == 3 && a.lists().size() == 1);
+	f.tapRect(lay::modalRow(3));
 	f.tapRect(lay::modalRow(1));
 	CHECK(a.modal() == Modal::DropList);
 	f.tapRect(lay::confirm(1));
-	CHECK(a.lists().empty() && a.emptyLibrary() && a.modal() == Modal::Add && a.modalCount() == 2);
+	CHECK(a.lists().empty() && a.emptyLibrary() && a.modal() == Modal::Add && a.modalCount() == 3);
 	f.tapRect(lay::modalClose());
 	CHECK(a.modal() == Modal::None);
 	f.tapRect(lay::empty(0));
@@ -1733,7 +1887,7 @@ static void testListMeanwhile()
 	// 새로 받은 뒤 창을 닫아도 보던 탭, 그룹, 커서가 그대로다
 	std::string at = f.cursorId();
 	group = a.groupName();
-	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::A, Btn::A});
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::A});
 	CHECK(a.importing() && a.modal() == Modal::Add);
 	end(worldList());
 	CHECK(!a.importing());
@@ -1741,15 +1895,15 @@ static void testListMeanwhile()
 	CHECK(a.modal() == Modal::None && f.cursorId() == at && a.groupName() == group);
 
 	// 새 목록의 줄에 커서가 있는데 받지 못하면 있는 줄로 돌아온다
-	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::A, Btn::Down, Btn::A, Btn::Down, Btn::Down});
-	CHECK(a.importing() && a.modal() == Modal::Add && a.modalCursor() == 3 && a.modalCount() == 4);
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::A, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down});
+	CHECK(a.importing() && a.modal() == Modal::Add && a.modalCursor() == 4 && a.modalCount() == 5);
 	f.net.fail(Err::Network);
 	f.run(100);
-	CHECK(a.modal() == Modal::Add && a.modalCursor() == 2 && a.modalCount() == 3);
-	f.press({Btn::Up, Btn::A, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::A});
+	CHECK(a.modal() == Modal::Add && a.modalCursor() == 3 && a.modalCount() == 4);
+	f.press({Btn::Up, Btn::Up, Btn::A, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::A});
 	CHECK(a.modal() == Modal::List && a.picked() && a.importing());
 	a.suspend(f.now);
-	CHECK(!a.importing() && a.modal() == Modal::Add && a.modalCursor() == 2);
+	CHECK(!a.importing() && a.modal() == Modal::Add && a.modalCursor() == 3);
 	f.press({Btn::A});
 	CHECK(a.modal() == Modal::List && a.picked() && a.picked()->id == 1);
 	f.press({Btn::B, Btn::B});
@@ -2448,6 +2602,7 @@ int main()
 	testListText();
 	testLists();
 	testListDialogs();
+	testRadioBrowser();
 	testListsByPhone();
 	testListPlayed();
 	testListMeanwhile();

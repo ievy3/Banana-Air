@@ -10,11 +10,12 @@ namespace ba
 
 	std::string Channel::groupLabel() const
 	{
-		if (group.empty()) return tr(S::GroupOther);
+		const std::string none = land.empty() ? tr(S::GroupOther) : countryName(land);
+		if (group.empty()) return none;
 		if (group.find(';') == std::string::npos) return group;
 		std::string s;
 		eachGroup(group, [&](const char* p, size_t n) { s += (s.empty() ? "" : ", ") + std::string(p, n); });
-		return s.empty() ? tr(S::GroupOther) : s;
+		return s.empty() ? none : s;
 	}
 
 	bool Channel::inGroup(const std::string& label) const
@@ -126,7 +127,7 @@ namespace ba
 		ParseResult r;
 		std::unordered_set<std::string> seen;
 		Info info;
-		std::string extgrp, referrer, agent;
+		std::string extgrp, referrer, agent, uuid;
 		int desc = 0;		// 앞 주소 뒤에 처음 나온 설명 줄. 주소 없이 남은 설명도 그다음 채널에 묶어야 지울 때 엉뚱한 채널에 붙지 않는다
 		auto issue = [&](int line, S why, bool dup = false) {
 			r.issues.push_back({file, line, why, dup});
@@ -164,6 +165,13 @@ namespace ba
 					else if (key == "http-user-agent") agent = header(trim(s.substr(eq + 1)));
 					if (!desc) desc = line;
 				}
+				else if (startsWith(up, "#radiobrowseruuid:"))
+				{
+					// Radio Browser가 방송국마다 붙인 번호. 방송 주소가 바뀌어도 그대로여서 ID로 쓴다
+					uuid = trim(s.substr(18));
+					if (uuid.size() != 36 || uuid.find_first_not_of("0123456789abcdefABCDEF-") != std::string::npos) uuid.clear();
+					if (!desc) desc = line;
+				}
 				else if (startsWith(up, "#ext-x-targetduration") || startsWith(up, "#ext-x-stream-inf"))
 				{
 					// 방송 자체의 HLS 재생목록을 채널 파일로 넣은 경우. 조각을 채널로 펼치지 않는다
@@ -177,11 +185,13 @@ namespace ba
 			}
 			Info cur = info;
 			info = Info();
+			if (cur.id.empty()) cur.id = uuid;
 			std::string grp = extgrp, ref = referrer, ua = agent;
 			int from = desc ? desc : line;
 			extgrp.clear();
 			referrer.clear();
 			agent.clear();
+			uuid.clear();
 			desc = 0;
 			S bad = urlProblem(s);
 			if (bad != S::None) { issue(line, bad); continue; }
@@ -200,7 +210,8 @@ namespace ba
 			if (cur.badText) issue(cur.line, S::BadUtf8);
 			c.name = cur.name;
 			c.group = !cur.group.empty() ? cur.group : grp;
-			if (c.group == "Undefined" && !countryOf(cur.id).empty()) c.group.clear();	// iptv-org가 분류하지 않은 채널
+			c.land = countryOf(cur.id);
+			if (c.group == "Undefined" && !c.land.empty()) c.group.clear();	// iptv-org가 분류하지 않은 채널
 			c.referrer = !ref.empty() ? ref : cur.referrer;
 			c.agent = !ua.empty() ? ua : cur.agent;
 			c.number = (int)r.channels.size() + 1;
