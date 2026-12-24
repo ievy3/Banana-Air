@@ -27,7 +27,7 @@ arm64 패키지는 `dpkg --add-architecture arm64`와 ports.ubuntu.com 저장소
 ```bash
 scripts/build-deps.sh aarch64
 scripts/build.sh aarch64
-scripts/package.sh            # dist/Banana-Air-v0.9.0-rgds.zip
+scripts/package.sh            # dist/Banana-Air-v0.9.1-rgds.zip
 ```
 
 중간 파일은 `/tmp/banana-air-build`에 놓습니다. Windows 드라이브(`/mnt/...`)에서는 압축을 푸는 데만 몇 분이 걸리기 때문입니다. 다른 곳을 쓰려면 `BA_BUILD`를 정합니다.
@@ -94,7 +94,7 @@ tests/ui-shots.sh            /tmp/banana-air-build/x86_64/app/bin/banana-air /tm
 
 ## 테마
 
-심야 항로(`night`, 기본), 다방 주파수(`dial`), 파도 클럽(`wave`), 검정(`black`), 흰색(`white`)이 있고, 고른 테마는 `state.json`의 `settings.theme`에 저장합니다. 고치거나 더하는 방법은 [UI-REDESIGN.md](UI-REDESIGN.md#테마의-구조)에 있습니다. 앞의 세 테마의 라디오 그림은 `design/`의 SVG에서 만들며, 고친 뒤 `python3 tools/radio_art.py`로 다시 만듭니다. 검정과 흰색의 라디오 그림과 기호(`assets/modern.png`)는 `python design/modern/art.py`로 만들고, 이때만 NumPy와 Pillow가 필요합니다.
+심야 항로(`night`, 기본), 다방 주파수(`dial`), 파도 클럽(`wave`), 검정(`black`), 흰색(`white`)이 있고, 고른 테마는 `state.json`의 `settings.theme`에 저장합니다. 고치거나 더하는 방법은 [UI-REDESIGN.md](UI-REDESIGN.md#테마의-구조)에 있습니다. 앞의 세 테마의 라디오 그림은 `tools/radio/`의 코드로 그리며, 고친 뒤 `python3 tools/radio_art.py`로 다시 만듭니다. 검정과 흰색의 라디오 그림과 기호(`assets/modern.png`)는 `python design/modern/art.py`로 만들고, 이때만 NumPy와 Pillow가 필요합니다.
 
 ## 배너
 

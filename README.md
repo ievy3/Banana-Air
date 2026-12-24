@@ -6,13 +6,13 @@
 
 BananaOS(RG DS, RG DS Plus)에서 인터넷 TV와 라디오를 듣고 보는 앱입니다. 위 화면에 방송이 나오고 아래 화면에서 채널을 고릅니다. 화면의 글은 영어, 중국어(간체), 한국어로 볼 수 있습니다.
 
-![PC에서 모의 방송으로 찍은 다섯 테마. 심야 항로의 목록, 다방 주파수의 라디오, 파도 클럽의 즐겨찾기, 검정의 라디오, 흰색의 목록](docs/screens.png)
+![PC에서 모의 방송으로 찍은 다섯 테마. 심야 항로의 라디오, 다방 주파수의 라디오, 파도 클럽의 즐겨찾기, 검정의 라디오, 흰색의 목록](docs/screens.png)
 
 > **RG DS Plus에서는 화면과 테마, 버튼, 채널 추가 페이지까지 확인했고 방송 재생은 아직 확인하지 못했습니다. RG DS에서는 실행해 보지 못했습니다.** 자세한 범위는 [시험 결과](docs/TEST-RESULTS.md)에 있습니다.
 
 ## 설치
 
-1. `Banana-Air-v0.9.0-rgds.zip`을 SD 카드의 맨 위 폴더에 풉니다. `roms/ports` 안에 `Banana Air.sh`와 `BananaAir` 폴더가 생기면 됩니다.
+1. `Banana-Air-v0.9.1-rgds.zip`을 SD 카드의 맨 위 폴더에 풉니다. `roms/ports` 안에 `Banana Air.sh`와 `BananaAir` 폴더가 생기면 됩니다.
 2. BananaOS의 **Ports**에서 **Banana Air**를 실행합니다.
 3. 첫 화면에서 A를 눌러 휴대폰으로 채널을 추가합니다. 채널 파일을 카드에 직접 넣어도 됩니다.
 
