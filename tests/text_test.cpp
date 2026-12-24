@@ -2,6 +2,7 @@
 // 테마마다 글자와 바탕의 명암비도 잰다.
 //   text-test <글꼴 폴더>
 #include "core/credits.h"
+#include "core/layout.h"
 #include "core/strings.h"
 #include "core/text.h"
 #include "ui/theme.h"
@@ -198,12 +199,16 @@ int main(int argc, char** argv)
 				fits("재생 화면의 버튼", tr(b), c.width(tr(b), Font::Body) > 106 ? Font::Small : Font::Body, 106);
 			fits("창의 닫기", std::string("B ") + tr(S::Close), Font::Small, 92);
 			fits("크레딧의 만든 사람", tr(S::CreditsMadeBy, Maker), Font::Small, 500 - 24 - c.width(License, Font::Small));
+			int tall = 0;
 			for (auto& k : credits)
 			{
 				int right = c.width(k.license, Font::Small) + 24;
+				tall += lay::creditH(c.width(k.name, Font::Small), c.width(k.by ? k.by : tr(S::CreditsFromOs), Font::Small), right - 24);
 				fits("크레딧의 이름", k.name, Font::Small, 580 - right);
 				fits("크레딧의 만든 이", k.by ? k.by : tr(S::CreditsFromOs), Font::Small, 580 - right);
 			}
+			checks++;
+			if (tall > lay::credits.h) fail(l, "크레딧의 전체 높이", std::to_string(tall));
 			for (int n = 0; n < LangCount; n++) fits("언어 이름", langName((Lang)n), Font::Body, 180);
 			// 목록 아래의 버튼 안내 한 줄: [A]재생 [B]종료 [X]즐겨찾기 [Y]그룹   SELECT 재생 화면
 			int row = 16 + 4 * 44 + c.width("SELECT", Font::Small) + 8 + c.width(tr(S::PlayerScreen), Font::Small) + 16;

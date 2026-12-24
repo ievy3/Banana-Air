@@ -27,7 +27,7 @@ arm64 패키지는 `dpkg --add-architecture arm64`와 ports.ubuntu.com 저장소
 ```bash
 scripts/build-deps.sh aarch64
 scripts/build.sh aarch64
-scripts/package.sh            # dist/Banana-Air-v0.9.2-rgds.zip
+scripts/package.sh            # dist/Banana-Air-v0.10.0-rgds.zip
 ```
 
 중간 파일은 `/tmp/banana-air-build`에 놓습니다. Windows 드라이브(`/mnt/...`)에서는 압축을 푸는 데만 몇 분이 걸리기 때문입니다. 다른 곳을 쓰려면 `BA_BUILD`를 정합니다.
@@ -71,12 +71,12 @@ tests/ui-shots.sh            /tmp/banana-air-build/x86_64/app/bin/banana-air /tm
 
 | 시험 | 보는 것 |
 | --- | --- |
-| `core-test` | 목록 읽기, 탭과 커서, 즐겨찾기, 재시도 규칙, 저장 |
+| `core-test` | 목록 읽기, 탭과 커서, 즐겨찾기, 재시도 규칙, 저장, 주소로 받은 목록, 채널 1만 개에서 버튼 하나에 걸리는 시간 |
 | `text-test` | 세 언어의 문구가 두 해상도에서 제자리에 들어가는지, 글꼴에 없는 글자가 있는지, 테마마다 글자와 바탕의 명암비가 충분한지 |
-| `stream_test.py` | 로컬 HTTP·HTTPS 서버로 실제 재생, 빠른 전환, 장애, 인증서 거부 |
+| `stream_test.py` | 로컬 HTTP·HTTPS 서버로 실제 재생, 빠른 전환, 장애, 인증서 거부, 채널 목록 받기(`list_`로 시작하는 것) |
 | `soak.py` | TV와 라디오를 오래 재생하며 메모리와 끊김 |
 | `input_test.py` | 버튼만으로, 터치만으로, 행 모서리 터치. 두 해상도. 실패한 것만 네 배 느리게 다시 해서 바쁜 PC 때문인지 가림 |
-| `phone_test.py` | 채널 추가 화면을 연 프로그램에 HTTP로 접속해 추가, 틀린 번호, 깨진 요청, 느린 접속, 닫은 뒤의 거부. 8090번부터의 포트를 씀 |
+| `phone_test.py` | 채널 추가 화면을 연 프로그램에 HTTP로 접속해 추가, 틀린 번호, 깨진 요청, 느린 접속, 목록 주소, 닫은 뒤의 거부. 8090번부터의 포트를 씀 |
 | `install_test.sh` | 설치 ZIP을 풀어 실행 스크립트로 실행, 덮어쓰기, 종료, 지우기. qemu 필요 |
 | `ui-shots.sh` | 다섯 테마, 세 언어, 두 해상도로 주요 화면을 그림으로 저장. `BA_THEMES=wave BA_LANGS=zh`처럼 일부만 고를 수 있음 |
 
@@ -120,7 +120,7 @@ python3 tools/make_banner.py
 
 `src/platform/phone_server.cpp`가 접속을 받고, `src/core/http.cpp`가 요청을 읽고, `src/core/phone.cpp`가 페이지를 만들어 `App`의 동작을 부릅니다. 메인 루프에서 기다리지 않는 소켓으로 돌아 스레드가 없습니다.
 
-- 채널 추가 화면이 열려 있는 동안만 8090번(쓰고 있으면 8099번까지, 모두 쓰고 있으면 빈 포트 아무 곳)에서 듣습니다. 화면을 닫거나 절전에 들어가거나 종료하면 소켓을 모두 닫습니다.
+- QR 코드가 나와 있는 동안만 8090번(쓰고 있으면 8099번까지, 모두 쓰고 있으면 빈 포트 아무 곳)에서 듣습니다. 화면을 닫거나 절전에 들어가거나 종료하면 소켓을 모두 닫습니다.
 - 주소의 첫 부분은 열 때마다 새로 만드는 8자 번호입니다. 틀리면 404만 보냅니다.
 - 요청은 머리말 16KB, 본문 4MB, 연결 8개까지 받습니다. 페이지에는 스크립트가 없고 응답 머리말로도 막습니다.
 - 페이지의 문구는 `strings.inc`에 너비 0으로 적습니다.
@@ -128,8 +128,9 @@ python3 tools/make_banner.py
 
 ## FFmpeg에서 바꾼 것
 
-`build-deps.sh`가 세 곳을 고칩니다. ZIP의 `licenses`에 차이(`FFmpeg-changes.patch`)와 빌드 스크립트(`FFmpeg-build.sh`)가 들어갑니다.
+`build-deps.sh`가 네 곳을 고칩니다. ZIP의 `licenses`에 차이(`FFmpeg-changes.patch`)와 빌드 스크립트(`FFmpeg-build.sh`)가 들어갑니다.
 
 - 인증서 검증을 기본으로 켭니다. 원래 기본값은 끔입니다.
 - 주소가 IP인 HTTPS 서버도 인증서의 이름을 대조합니다.
 - 리디렉션이 `http`, `https`가 아니면 따라가지 않습니다.
+- 나누어 보내는(chunked) 응답이 도중에 끊기면 오류로 알립니다. 원래는 끝까지 받은 것과 구별되지 않아, 반쪽 목록이 전의 목록을 덮어쓸 수 있습니다. 길이를 알려 주지 않고 연결을 닫아 끝내는 응답은 정상으로 끝냅니다.

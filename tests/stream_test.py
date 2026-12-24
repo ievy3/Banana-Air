@@ -410,6 +410,60 @@ def tls_nested(name, path, port):
 tls_nested("nested_bad_https", "nested-bad-https.m3u8", 8393)
 
 
+# ---- 채널 목록의 주소 ----
+def lists(r):
+    return re.findall(r"^\d+\.\d+ list (.*)$", r.out, re.M)
+
+
+@test
+def list_play(n):
+    """목록의 주소를 채널로 넣고 재생하면 목록으로 받고, 그 안의 채널을 정해진 머리글로 연다"""
+    r = Run(n, tv=[("t", H.format(n) + "list.m3u")], script="A,wait:3000,state,shot:list,A,wait:4000,state,Select,wait:300,Down,A,wait:3000,state")
+    need(lists(r) == ["1 channels=2"], f"목록을 받음 {lists(r)}", r)
+    s = [(x["st"], x.get("ch", "")) for x in r.states]
+    need(s == [("idle", ""), ("playing", "tv:One.kr@SD"), ("playing", "tv:Two.jp@SD")], f"목록의 채널을 재생 {s}", r)
+    text = r.out + "".join(open(os.path.join(r.dir, f), encoding="utf-8").read() for f in ("state.json", "tv.m3u"))
+    need("localhost" not in r.out and text.count("list.m3u") == 1 and os.path.getsize(os.path.join(r.dir, "list-1.m3u")) > 300, "주소는 기록에 없고 tv.m3u는 그대로", r)
+
+
+@test
+def list_big(n):
+    r = Run(n, tv=[("t", H.format(n) + "big.m3u")], script="A,wait:9000,state,Y,wait:300,state")
+    need(lists(r) == ["1 channels=11500"], f"큰 목록 {lists(r)}", r)
+    t = [float(m) for m in re.findall(r"^(\d+\.\d+) (?:connecting|list)", r.out, re.M)]
+    need(t[1] - t[0] < 8, f"오래 걸림 {t[1] - t[0]:.1f}초", r)
+    return f"11,500개를 {t[1] - t[0]:.1f}초에"
+
+
+def list_bad(name, want):
+    def f(n):
+        r = Run(n, tv=[("t", H.format(n) + "list-" + name)], script="A,wait:5000,state")
+        need(lists(r) == [want] and r.states[-1]["st"] == ("idle" if "channels" in want else "failed"), f"{lists(r)}", r)
+        need(os.path.exists(os.path.join(r.dir, "list-1.m3u")) == ("channels" in want) and not os.path.exists(os.path.join(r.dir, "list-new.m3u")), "남은 파일", r)
+        return want
+    f.__name__ = "list_" + name
+    TESTS.append(f)
+
+
+list_bad("https", "1 channels=2")
+list_bad("tls", "0 tls")
+list_bad("file", "0 bad-address")
+list_bad("403", "0 denied")
+list_bad("cut", "0 network")
+list_bad("chunk", "1 channels=500")
+list_bad("part", "0 network")
+list_bad("half", "0 network")
+list_bad("open", "1 channels=500")
+list_bad("huge", "0 unsupported")
+
+
+@test
+def list_quit(n):
+    r = Run(n, tv=[("t", H.format(n) + "list-slow")], script="A,wait:60000", kill=4 * SLOW)
+    need(r.code == 0 and r.took < 3 and not lists(r) and not os.path.exists(os.path.join(r.dir, "list-1.m3u")), f"목록을 받는 중에 바로 끝남 {r.took:.1f}초", r)
+    return f"{r.took:.2f}초 만에 종료"
+
+
 @test
 def scheme_upper(n):
     r = Run(n, radio=[("r", f"HTTPS://localhost:8391/c/{n}/radio.mp3")], script="A,wait:3000,state")

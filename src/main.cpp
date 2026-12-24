@@ -104,15 +104,18 @@ int main(int argc, char** argv)
 		Storage storage(Platform::dataFolder());
 		auto speaker = std::make_shared<Speaker>();
 		std::unique_ptr<IScreenPlayer> player = opt.mock ? makeMockPlayer() : makeFfPlayer(findCaFile(), 720, speaker);
-		App app(*player, storage);
+		std::unique_ptr<IFetcher> fetcher = opt.mock ? makeMockFetcher() : makeFetcher(findCaFile());
+		App app(*player, storage, fetcher.get());
 		app.onCue = [&](Cue c, int volume) { speaker->play(c, volume); };
 		auto ticks = [] { return (int64_t)SDL_GetTicks64(); };
+		// 목록의 주소와 이름은 적지 않는다. 0번은 새로 넣으려다 받지 못한 목록이다
+		app.onList = [&](int id, Err e, int n) { int64_t t = ticks(); printf("%lld.%03lld list %d %s\n", (long long)(t / 1000), (long long)(t % 1000), id, n >= 0 ? ("channels=" + std::to_string(n)).c_str() : e == Err::None ? "nothing usable" : errKey(e)); };
 		app.start(ticks());
 		PhoneServer phone;
 		PhonePage phonePage;
 		// 휴대폰에서 안 된다고 할 때 어디까지 왔는지 알 수 있게 적는다. 주소와 일회용 번호는 적지 않는다
 		const char* phoneState = nullptr;
-		int phoneLines = 0;
+		int phoneLines = 0, phoneAnswers = 0;
 		auto phoneLog = [&](const char* what) { if (phoneLines++ < 300) { int64_t t = ticks(); printf("%lld.%03lld phone: %s\n", (long long)(t / 1000), (long long)(t % 1000), what); } };
 
 		Script script;
@@ -232,17 +235,24 @@ int main(int argc, char** argv)
 			// 채널 추가 화면을 닫으면 접속도 바로 끊는다
 			if (app.modal() == Modal::Phone)
 			{
-				if (!phone.isOpen()) { phone.open(now); phonePage.reset(); }
+				if (!phone.isOpen()) { phone.open(now); phonePage.reset(); phoneAnswers = 0; }
 				phone.poll(now, [&](const HttpRequest& r) {
 					HttpReply a = phonePage.answer(app, phone.code(), r, now);
 					phoneLog(phonePage.last());
+					phoneAnswers++;
 					return a;
 				}, [&](int status) { phoneLog("bad request"); return phonePage.refuse(status); });
 				app.setPhone(phone.url());
 				const char* s = !phone.isOpen() ? "could not open" : phone.visits() ? "phone connected" : phone.url().empty() ? "open, no network" : "open";
 				if (s != phoneState) phoneLog(phoneState = s);
 			}
-			else if (phoneState) { phone.close(); phoneState = nullptr; phoneLog("closed"); }
+			else if (phoneState)
+			{
+				// 접속한 수가 답한 수보다 많으면, 접속만 하고 요청이 다 오지 않은 것이다
+				phone.close();
+				phoneState = nullptr;
+				phoneLog(("closed, connections " + std::to_string(phone.visits()) + ", answered " + std::to_string(phoneAnswers)).c_str());
+			}
 			app.tick(now);
 			if (app.panelsOff() != PanelsOff::None) held = Btn::None;	// 누르고 있던 방향키가 방금 꺼진 화면을 다시 켜지 않게
 			const Playback& pb = app.playback();

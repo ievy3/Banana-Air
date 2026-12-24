@@ -1,0 +1,120 @@
+#include "lists.h"
+#include "countries.h"
+#include "json.h"
+#include "text.h"
+#include <algorithm>
+
+namespace ba
+{
+	namespace
+	{
+		const char* const Org = "https://iptv-org.github.io/iptv/";
+
+		struct Parts { std::string host, path, query; };	// 호스트는 소문자, 계정과 포트 번호는 뺀다
+
+		Parts split(const std::string& url)
+		{
+			Parts p;
+			size_t s = url.find("://");
+			if (s == std::string::npos) return p;
+			size_t end = url.find_first_of("/?#", s + 3), cut = url.find_first_of("?#", s + 3);
+			std::string h = url.substr(s + 3, end == std::string::npos ? end : end - s - 3);
+			h = h.substr(h.rfind('@') + 1);
+			if (h[0] != '[') h = h.substr(0, h.find(':'));
+			p.host = lower(h);
+			if (end != std::string::npos && url[end] == '/') p.path = url.substr(end, cut == std::string::npos ? cut : cut - end);
+			if (cut != std::string::npos && url[cut] == '?') p.query = url.substr(cut + 1, url.find('#', cut) - cut - 1);
+			return p;
+		}
+
+		bool endsWith(const std::string& s, const char* e) { std::string x = e; return s.size() >= x.size() && s.compare(s.size() - x.size(), x.size(), x) == 0; }
+	}
+
+	std::string LinkedList::label() const
+	{
+		if (!name.empty()) return name;
+		Parts p = split(url);
+		std::string file = p.path.substr(p.path.rfind('/') + 1);
+		if (p.host == "iptv-org.github.io")
+		{
+			std::string stem = file.substr(0, file.rfind('.'));
+			if (stem == "index") return std::string("iptv-org · ") + tr(S::AllCountries);
+			return "iptv-org · " + (p.path.find("/countries/") != std::string::npos && stem.size() == 2 ? countryName(stem) : stem);
+		}
+		return endsWith(lower(file), ".m3u") || endsWith(lower(file), ".m3u8") ? p.host + " · " + file : p.host;
+	}
+
+	std::string listsJson(const std::vector<LinkedList>& v)
+	{
+		Json a = Json::array();
+		for (auto& l : v)
+			a.a.push_back(Json::object().set("id", l.id).set("kind", l.kind == Kind::Radio ? "radio" : "tv").set("url", l.url).set("name", l.name));
+		return Json::object().set("version", 1).set("lists", a).dump() + "\n";
+	}
+
+	bool readLists(const std::string& json, std::vector<LinkedList>& out)
+	{
+		Json j;
+		out.clear();
+		if (!Json::parse(json, j) || j.type != Json::Object) return false;
+		for (auto& x : j["lists"].a)
+		{
+			LinkedList l;
+			l.id = x["id"].num(0);
+			l.kind = x["kind"].str() == "radio" ? Kind::Radio : Kind::TV;
+			l.url = x["url"].str();
+			l.name = x["name"].str();
+			bool twice = false;
+			for (auto& o : out) twice |= o.id == l.id;
+			if (l.id > 0 && !twice && urlProblem(l.url) == S::None && out.size() < MaxLists) out.push_back(l);
+		}
+		return true;
+	}
+
+	std::string iptvOrgList(const std::string& country) { return Org + (country.empty() ? "index" : "countries/" + country) + ".m3u"; }
+
+	bool isIptvOrg(const std::string& url) { return split(url).host == "iptv-org.github.io"; }
+
+	bool mayBeList(const std::string& url)
+	{
+		Parts p = split(url);
+		return endsWith(lower(p.path), ".m3u") || lower(p.query).find("type=m3u") != std::string::npos;
+	}
+
+	std::string listAddress(const std::string& url)
+	{
+		Parts p = split(url);
+		std::string path = p.path;
+		while (!path.empty() && path.back() == '/') path.pop_back();
+		if (p.host == "www.github.com") p.host = "github.com";
+		if ((p.host == "github.com" && lower(path) == "/iptv-org/iptv") || (p.host == "iptv-org.github.io" && (path.empty() || path == "/iptv"))) return iptvOrgList("");
+		size_t blob = path.find("/blob/");
+		if (p.host == "github.com" && blob != std::string::npos && endsWith(lower(path), ".m3u")) return "https://raw.githubusercontent.com" + path.substr(0, blob) + path.substr(blob + 5);
+		return url;
+	}
+
+	bool isChannelList(const std::string& text, Kind kind, int least)
+	{
+		int entries = 0;
+		bool tagged = false;
+		for (size_t pos = 0; pos < text.size();)
+		{
+			size_t e = text.find_first_of("\r\n", pos), start = text.find_first_not_of(" \t", pos);
+			if (start != std::string::npos && text[start] == '#')
+			{
+				std::string low = lower(text.substr(start, 8));
+				if (startsWith(low, "#ext-x-")) return false;	// HLS
+				if (low == "#extinf:")
+				{
+					std::string line = lower(text.substr(start, std::min<size_t>(1024, e == std::string::npos ? e : e - start)));
+					if (line.find("tvg-") != std::string::npos || line.find("group-title=") != std::string::npos) tagged = true;
+					entries++;
+				}
+			}
+			if (e == std::string::npos) break;
+			pos = e + 1;
+		}
+		// 라디오의 .m3u는 한 방송의 예비 주소를 여럿 적기도 한다
+		return entries >= (tagged ? least : kind == Kind::TV ? 2 : 11);
+	}
+}

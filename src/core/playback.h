@@ -8,7 +8,7 @@
 
 namespace ba
 {
-	enum class Err { None, Network, Timeout, Stalled, Ended, Denied, NotFound, Unsupported, BadAddress, Tls, Audio };
+	enum class Err { None, Network, Timeout, Stalled, Ended, Denied, NotFound, Unsupported, BadAddress, Tls, Audio, List };	// List: 방송이 아니라 채널 목록의 주소였다
 	// 다시 연결하면 나아질 수 있는 오류
 	inline bool isTransient(Err e) { return e == Err::Network || e == Err::Timeout || e == Err::Stalled || e == Err::Ended; }
 	const char* errKey(Err e);		// 기록용
@@ -48,6 +48,7 @@ namespace ba
 		void play(const Channel& ch, std::vector<std::string> order, int64_t now);
 		void again(const Channel& ch, int64_t now);	// 순서를 그대로 두고 다시 연결하거나 옆 채널로 옮긴다
 		void stop();
+		void clear();		// 마지막 방송도 잊는다
 		void update(const Channel& c) { if (c.id == ch.id) ch = c; }	// 목록이 바뀌었을 때. 다음 연결부터 새 주소를 쓴다
 		const std::string& opened() const { return url; }				// 마지막으로 연 주소
 		void tick(int64_t now);

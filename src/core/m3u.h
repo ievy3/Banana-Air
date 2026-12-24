@@ -2,6 +2,7 @@
 #pragma once
 #include "channel.h"
 #include "strings.h"
+#include <algorithm>
 #include <unordered_map>
 #include <vector>
 
@@ -25,9 +26,22 @@ namespace ba
 
 	ParseResult parseM3u(const std::string& text, Kind kind, const std::string& file);
 
-	// 목록 파일에 적을 두 줄. 다시 읽으면 같은 채널이 된다. 줄바꿈처럼 목록을 깨뜨리는 글자는 바꾸고 ID도 그에 맞춘다
+	// 그룹이 여럿이면(뉴스;문화) 하나씩 부른다. 없으면 부르지 않는다
+	template <class F> void eachGroup(const std::string& group, F f)
+	{
+		for (size_t p = 0; p <= group.size();)
+		{
+			size_t e = std::min(group.find(';', p), group.size()), a = p, b = e;
+			while (a < b && group[a] == ' ') a++;
+			while (b > a && group[b - 1] == ' ') b--;
+			if (b > a) f(group.data() + a, b - a);
+			p = e + 1;
+		}
+	}
+
+	// 목록 파일에 적을 줄. 다시 읽으면 같은 채널이 된다. 줄바꿈처럼 목록을 깨뜨리는 글자는 바꾸고 ID도 그에 맞춘다
 	std::string m3uEntry(Channel& c);
-	// 목록 글에서 그 ID의 채널을 m3uEntry의 두 줄로 바꾼다. 빈 글이면 뺀다. 다른 줄과 순서는 그대로 둔다
+	// 목록 글에서 그 ID의 채널을 m3uEntry의 줄로 바꾼다. 빈 글이면 뺀다. 다른 줄과 순서는 그대로 둔다
 	std::string editEntries(std::string text, Kind kind, const std::unordered_map<std::string, std::string>& edits);
 
 	// http, https이고 호스트가 있으면 S::None, 아니면 이유

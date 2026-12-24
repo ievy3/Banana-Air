@@ -1,12 +1,16 @@
 #include "app.h"
+#include "countries.h"
 #include "text.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <map>
+#include <unistd.h>
 #include <unordered_set>
 
 namespace ba
 {
-	App::App(IPlayer& p, Storage& s) : storage(s), player(p), pb(p)
+	App::App(IPlayer& p, Storage& s, IFetcher* f) : storage(s), player(p), fetcher(f), pb(p)
 	{
 		pb.onStarted = [this](const Channel& c) {
 			auto& r = st.recent;
@@ -18,8 +22,10 @@ namespace ba
 			rebuild();
 			dirty(lastTick);
 		};
-		pb.onError = [this](const Channel&, Err, bool retrying) {
+		pb.onError = [this](const Channel& c, Err e, bool retrying) {
 			if (!retrying) off = PanelsOff::None;	// 끝난 방송의 안내는 보여야 한다
+			// 목록의 주소를 채널 하나로 넣어 두었다. 목록으로 받아서 그 채널과 바꾼다
+			if (e == Err::List && importList(c.kind, listAddress(c.url), c.name, lastTick)) coming.from = c.id;
 			rev++;
 		};
 	}
@@ -53,6 +59,7 @@ namespace ba
 		setLang(st.lang);
 		player.setVolume(st.volume);
 		if (st.startTab >= 0) st.tab = (Tab)st.startTab;
+		loadLists();
 		reload(now, true);
 		bool tv = false, radio = false;
 		for (auto& c : all) (c.kind == Kind::TV ? tv : radio) = true;
@@ -64,6 +71,7 @@ namespace ba
 			for (auto& x : all) if (x.kind == c->kind) order.push_back(x.id);
 			pb.restore(*c, order);
 			orderAll = true;
+			orderN = -1;
 		}
 		if (damaged) say(tr(S::DamagedState), now, 4000);
 		else if (!canWrite) say(tr(S::NotWritable), now, 4000);
@@ -73,11 +81,45 @@ namespace ba
 	{
 		struct Source { const char* file; Kind kind; bool phone; };
 		constexpr Source sources[] = {{"tv.m3u", Kind::TV, false}, {"phone-tv.m3u", Kind::TV, true}, {"radio.m3u", Kind::Radio, false}, {"phone-radio.m3u", Kind::Radio, true}};
+		constexpr const char* NewList = "list-new.m3u";		// 받는 중인 목록. 다 받으면 제 이름으로 바꾼다
+
+		// 그룹이나 나라로 거르기. 빈 값이면 모두
+		struct Filter
+		{
+			explicit Filter(const std::string& key) : all(key.empty()), land(isCountryGroup(key)), want(land ? key.substr(1) : groupLabel(key)) {}
+			bool operator()(const Channel& c) const { return all || (land ? countryOf(c.id) == want : c.inGroup(want)); }
+			bool all, land;
+			std::string want;
+		};
+
+		void belong(ParseResult& p, const LinkedList& l)
+		{
+			for (auto& c : p.channels) { c.list = l.id; c.file = l.file(); }
+			p.issues.clear();
+		}
 	}
 
+	void App::loadLists()
+	{
+		std::string text;
+		links.clear();
+		linked.clear();
+		ReadResult r = readFile(storage.path("lists.json"), text);
+		if (r == ReadResult::Ok && !readLists(text, links)) storage.keepBroken("lists.json");
+		for (auto& l : links)
+		{
+			linked.emplace_back();
+			if (readFile(storage.path(l.file()), text, MaxListBytes) == ReadResult::Ok) linked.back() = parseM3u(text, l.kind, "");
+			belong(linked.back(), l);
+		}
+	}
+
+	// 사용자의 파일만 다시 읽는다. 주소로 받은 목록은 앱만 쓰므로 바뀌지 않았다
 	void App::reload(int64_t now, bool first)
 	{
 		ParseResult next[Files];
+		bool had = false;
+		for (auto& p : parts) had |= !p.channels.empty();
 		int missing = 0, dup = 0, err = 0;
 		std::string failed;
 		for (int i = 0; i < Files; i++)
@@ -102,7 +144,7 @@ namespace ba
 		problems.clear();
 		for (auto& p : next) problems.insert(problems.end(), p.issues.begin(), p.issues.end());
 		// 새 결과가 온전할 때만 바꾼다. 처음 읽을 때는 읽을 수 있는 쪽이라도 쓴다
-		if (!first && !all.empty() && (!failed.empty() || missing == Files))
+		if (!first && had && (!failed.empty() || missing == Files))
 		{
 			say(missing == Files ? tr(S::KeepNoFile) : tr(S::KeepBadFile, failed), now, 4000);
 			heard = Cue::No;
@@ -124,12 +166,22 @@ namespace ba
 	void App::adopt(bool first)
 	{
 		if (!first) remember();
+		touching = dragging = false;		// 누르고 있던 행이 다른 채널로 바뀔 수 있다
+		pressTarget = 0;
+		velocity = 0;
 		bool was = !all.empty();
 		int count[2] = {};
 		all.clear();
 		byId.clear();
-		for (auto& p : parts)
-			for (auto& c : p.channels)
+		std::vector<const ParseResult*> from;		// 사용자가 적은 것이 받은 목록보다 앞선다
+		for (auto& p : parts) from.push_back(&p);
+		for (auto& p : linked) from.push_back(&p);
+		size_t total = 0;
+		for (auto* p : from) total += p->channels.size();
+		all.reserve(total);
+		byId.reserve(total);
+		for (auto* p : from)
+			for (auto& c : p->channels)
 			{
 				// 휴대폰에서 넣은 뒤 tv.m3u에도 적은 채널은 앞의 것만 쓴다
 				if (!byId.emplace(c.id, (int)all.size()).second) continue;
@@ -188,14 +240,22 @@ namespace ba
 			if (!seen.emplace(c.id, "").second) { r.same++; continue; }
 			int file = 0;
 			while (!sources[file].phone || sources[file].kind != c.kind) file++;
-			if (!old) { add[file] += entry; r.added++; }
-			else
+			if (old)
 			{
-				// 휴대폰에서 넣은 채널은 새 주소와 이름으로 바꾼다. 비워 둔 이름과 그룹은 전의 것을 둔다
+				// 비워 둔 이름과 그룹은 전의 것을 둔다
 				if (c.name.empty()) c.name = old->name;
 				if (c.group.empty()) c.group = old->group;
-				if (!isAdded(*old) && c.url != old->url) { r.kept++; r.keptFile = old->file; known(r.keptNames, *old); continue; }
-				if (!isAdded(*old) || (c.url == old->url && c.name == old->name && c.group == old->group)) { r.same++; known(r.names, *old); continue; }
+				if (c.url == old->url && c.referrer.empty()) c.referrer = old->referrer;
+				if (c.url == old->url && c.agent.empty()) c.agent = old->agent;
+			}
+			// 받은 목록에만 있는 채널은 사용자의 것으로 따로 적는다. 그 목록을 지워도 남고, 주소도 사용자가 준 것을 쓴다
+			if (!old) { add[file] += entry; r.added++; }
+			else if (old->list) { add[file] += m3uEntry(c); r.added++; }
+			else
+			{
+				// 휴대폰에서 넣은 채널은 새 주소와 이름으로 바꾼다
+				if (!isAdded(*old) && c.url != old->url) { r.kept++; r.keptFile = sourceName(*old); known(r.keptNames, *old); continue; }
+				if (!isAdded(*old) || (c.url == old->url && c.name == old->name && c.group == old->group && c.referrer == old->referrer && c.agent == old->agent)) { r.same++; known(r.names, *old); continue; }
 				edit[file][c.id] = m3uEntry(c);
 				r.updated++;
 			}
@@ -237,17 +297,24 @@ namespace ba
 	{
 		const Channel* c = find(id);
 		if (!c || !isAdded(*c)) return false;
-		std::string name = c->label(), text;
-		int file = 0;
-		while (c->file != sources[file].file) file++;
-		if (readFile(storage.path(sources[file].file), text) != ReadResult::Ok) { say(tr(S::PhoneCantSave), now, 4000); return false; }
-		if (!savePhone(file, editEntries(text, sources[file].kind, {{id, ""}}))) { say(tr(S::PhoneCantSave), now, 4000); return false; }
+		std::string name = c->label();
+		if (!takeOut(id)) { say(tr(S::PhoneCantSave), now, 4000); return false; }
 		adopt(false);
-		for (auto* v : {&st.favorites, &st.recent}) v->erase(std::remove(v->begin(), v->end(), id), v->end());
-		rebuild();
 		if (all.empty()) pb.stop();		// 빈 화면에는 정지 버튼이 없다
 		say(tr(S::PhoneDeleted, name), now);
 		dirty(now);
+		return true;
+	}
+
+	bool App::takeOut(const std::string& id)
+	{
+		const Channel* c = find(id);
+		std::string text;
+		int file = 0;
+		while (c->file != sources[file].file) file++;
+		if (readFile(storage.path(sources[file].file), text) != ReadResult::Ok) return false;
+		if (!savePhone(file, editEntries(text, sources[file].kind, {{id, ""}}))) return false;
+		for (auto* v : {&st.favorites, &st.recent}) v->erase(std::remove(v->begin(), v->end(), id), v->end());
 		return true;
 	}
 
@@ -267,6 +334,200 @@ namespace ba
 		return true;
 	}
 
+	// ---- 주소로 받은 목록
+
+	int App::listSize(int id) const
+	{
+		for (size_t i = 0; i < links.size(); i++) if (links[i].id == id) return (int)linked[i].channels.size();
+		return 0;
+	}
+
+	const LinkedList* App::picked() const
+	{
+		for (auto& l : links) if (l.id == pickedList) return &l;
+		return coming.on && !pickedList ? &coming.list : nullptr;
+	}
+
+	std::string App::sourceName(const Channel& c) const
+	{
+		for (auto& l : links) if (c.list && l.id == c.list) return l.label();
+		return c.file;
+	}
+
+	std::string App::progress() const
+	{
+		size_t n = coming.on && fetcher ? fetcher->received() : 0;
+		if (n < 1 << 20) return std::to_string(n >> 10) + " KB";
+		return std::to_string(n >> 20) + "." + std::to_string((n >> 10) % 1024 * 10 / 1024) + " MB";
+	}
+
+	void App::ended(bool ok, const std::string& text, int64_t now, const std::string& brief)
+	{
+		arrived = {ok, text};
+		say(brief.empty() ? text : brief, now, 5000);
+	}
+
+	bool App::importList(Kind kind, const std::string& url, const std::string& name, int64_t now, const Channel* one)
+	{
+		if (!fetcher) return false;
+		LinkedList l;
+		if (isIptvOrg(url)) kind = Kind::TV;
+		l.kind = kind;
+		l.url = url;
+		l.name = name;
+		for (auto& x : links)
+			if (x.kind == kind && x.url == url) { l.id = x.id; if (name.empty()) l.name = x.name; }
+		S no = !canWrite ? S::PhoneCantSave : coming.on ? S::ListBusy : !l.id && links.size() >= MaxLists ? S::ListsFull : S::None;
+		if (no != S::None) { ended(false, tr(no), now); heard = Cue::No; return false; }
+		coming = Coming();
+		coming.on = true;
+		coming.list = l;
+		if (one) { coming.single = true; coming.one = *one; }
+		auto got = coming.got = std::make_shared<Got>();
+		bool sure = !one;
+		// 만 개가 넘는 목록을 읽고 카드에 쓰는 동안 화면이 멈추지 않게, 받은 스레드에서 한다
+		fetcher->start(url, MaxListBytes, [got, kind, sure, store = storage](const std::string& text) {
+			if (!sure && !isChannelList(text, kind)) return;
+			got->list = parseM3u(text, kind, "");
+			got->good = !got->list.channels.empty();
+			if (got->good) got->saved = store.write(NewList, text);
+		});
+		coming.sayAt = now;
+		rev++;
+		return true;
+	}
+
+	void App::cancelImport(int64_t now)
+	{
+		if (!coming.on) return;
+		fetcher->cancel();
+		coming = Coming();
+		unlink(storage.path(NewList).c_str());
+		ended(false, tr(S::ListStopped), now);
+	}
+
+	void App::pollImport(int64_t now)
+	{
+		if (!coming.on) return;
+		if (mod == Modal::Search || mod == Modal::Groups) return;	// 보고 있는 줄이 다른 채널로 바뀌지 않게, 창을 닫은 뒤에 넣는다
+		IFetcher::Result r;
+		if (fetcher->poll(r)) { finishImport(r, now); return; }
+		if (now < coming.sayAt) return;
+		coming.sayAt = now + 500;
+		rev++;
+		// 채널 추가 창에서는 그 줄에 나온다. 그사이에 뜬 다른 안내는 덮지 않는다
+		if (mod == Modal::Add || mod == Modal::List || (!toastText.empty() && toastText != coming.said)) return;
+		say(coming.said = tr(S::ListGetting, progress()), now, 1500);
+	}
+
+	void App::finishImport(const IFetcher::Result& r, int64_t now)
+	{
+		Coming w = std::move(coming);
+		coming = Coming();
+		if (toastText == w.said) toastText.clear();
+		Got& g = *w.got;
+		bool whole = r.err == Err::None && !r.tooBig;
+		bool adding = mod == Modal::Phone || mod == Modal::Add || mod == Modal::Countries || mod == Modal::List || mod == Modal::DropList;
+		if (w.single && whole && !g.good)
+		{
+			Added a = addChannels({w.one}, now);
+			if (!adding) phoneNew.clear();		// 다른 창을 닫을 때 그 채널로 옮겨 가지 않게
+			settle(now);
+			bool in = a.added || a.updated;
+			arrived = {in, a.error != S::None ? tr(a.error) : in ? toastText : tr(S::WebDup, a.names.empty() ? "" : a.names[0])};
+			if (!in) say(arrived.text, now, 4000);
+			return;
+		}
+		size_t at = 0;
+		while (at < links.size() && links[at].id != w.list.id) at++;
+		bool fresh = at == links.size();
+		std::vector<LinkedList> next = links;
+		if (fresh)
+		{
+			for (auto& l : links) w.list.id = std::max(w.list.id, l.id);
+			w.list.id++;
+			next.push_back(w.list);
+		}
+		else next[at] = w.list;
+		std::string file = storage.path(w.list.file()), why;
+		if (r.tooBig) why = tr(S::ListTooBig, (int)(MaxListBytes >> 20));
+		else if (r.err == Err::Tls) why = tr(S::ErrTls);
+		else if (r.err == Err::Denied) why = tr(S::ListDenied);
+		else if (r.err == Err::NotFound || r.err == Err::BadAddress) why = tr(S::ListNotFound);
+		else if (r.err != Err::None) why = tr(S::ListFailed);
+		else if (!g.good) why = tr(S::ListNone);
+		else if (!g.saved || rename(storage.path(NewList).c_str(), file.c_str()) != 0) why = tr(S::PhoneCantSave);
+		else if (!saveLists(next)) { why = tr(S::PhoneCantSave); if (fresh) unlink(file.c_str()); }
+		if (onList) onList(fresh && !why.empty() ? 0 : w.list.id, r.tooBig ? Err::Unsupported : r.err, why.empty() ? (int)g.list.channels.size() : -1);
+		if (!why.empty())
+		{
+			unlink(storage.path(NewList).c_str());
+			settle(now);
+			ended(false, why, now);
+			return;
+		}
+		int n = (int)g.list.channels.size(), broken = 0;		// broken: 글자만 읽지 못하고 넣은 채널
+		for (auto& i : g.list.issues) broken += i.reason == S::BadUtf8;
+		int left = g.list.errors - broken;
+		std::string first = g.list.channels[0].id;
+		links = std::move(next);
+		if (fresh) linked.emplace_back();
+		linked[at] = std::move(g.list);
+		belong(linked[at], w.list);
+		const Channel* was = w.from.empty() ? nullptr : find(w.from);
+		if (was && isAdded(*was)) takeOut(w.from);
+		adopt(false);
+		std::string label = w.list.label(), brief = tr(S::ListDone, std::to_string(n), label);
+		if (mod == Modal::List && !pickedList) pickedList = w.list.id;
+		if (!w.from.empty() && pb.hasChannel() && pb.channel().id == w.from && !pb.active())
+		{
+			// 재생 화면에서 기다리고 있었다면 받은 목록을 보여 준다. 그사이 다른 곳을 보고 있으면 그 자리를 지킨다
+			bool waiting = scr == Screen::Player && mod == Modal::None;
+			if (st.last == w.from) st.last.clear();
+			pb.clear();
+			orderN = -1;
+			scr = Screen::List;
+			if (waiting) focus(first);
+		}
+		if (adding && (fresh || !w.from.empty())) phoneNew.push_back(first);
+		ended(true, brief + (left ? " · " + tr(S::WebSkipped, left) : "") + (broken ? std::string(" · ") + tr(S::BadUtf8) : "")
+			+ (linked[at].duplicates ? " · " + tr(S::WebRepeat, linked[at].duplicates) : ""), now, brief);
+		dirty(now);
+	}
+
+	// 받던 목록의 줄이 없어진 뒤, 그 줄에 있던 커서와 그 목록의 창을 되돌린다
+	void App::settle(int64_t now)
+	{
+		Cue was = heard;
+		if (mod == Modal::List && !picked()) { openModal(Modal::Add, now); moveModal(modalCount() - 1); }
+		else if (mod == Modal::Add && modCur >= modalCount()) moveModal(modalCount() - 1);
+		heard = was;
+	}
+
+	bool App::dropList(int id, int64_t now)
+	{
+		size_t at = 0;
+		while (at < links.size() && links[at].id != id) at++;
+		if (at == links.size()) return false;
+		if (coming.on && coming.list.id == id) cancelImport(now);
+		LinkedList l = links[at];
+		std::vector<LinkedList> next = links;
+		next.erase(next.begin() + at);
+		if (!saveLists(next))
+		{
+			// 카드가 꽉 찼으면 목록을 먼저 지워 자리를 만든다. 그사이 꺼져도 0개인 목록으로 남아 다시 지울 수 있다
+			if (unlink(storage.path(l.file()).c_str()) != 0 || !saveLists(next)) { say(tr(S::PhoneCantSave), now, 4000); return false; }
+		}
+		unlink(storage.path(l.file()).c_str());
+		links = std::move(next);
+		linked.erase(linked.begin() + at);
+		adopt(false);		// 즐겨찾기의 ID는 남긴다. 같은 목록을 다시 받으면 돌아온다
+		if (all.empty()) pb.stop();
+		say(tr(S::ListDeleted, l.label()), now, 4000);
+		dirty(now);
+		return true;
+	}
+
 	void App::focus(const std::string& id)
 	{
 		const Channel* c = find(id);
@@ -274,7 +535,7 @@ namespace ba
 		int t = (int)c->kind;
 		remember();
 		st.tab = (Tab)t;
-		if (!st.tabs[t].group.empty() && groupLabel(st.tabs[t].group) != c->groupLabel()) st.tabs[t].group.clear();
+		if (!Filter(st.tabs[t].group)(*c)) st.tabs[t].group.clear();
 		st.tabs[t].id = id;
 		rebuild();
 		dirty(lastTick);
@@ -282,13 +543,14 @@ namespace ba
 
 	void App::rebuild()
 	{
+		groupTab = orderN = -1;
 		for (int t = 0; t < TabCount; t++)
 		{
 			std::vector<int> v;
 			auto collect = [&](const std::string& group) {
 				v.clear();
-				std::string want = groupLabel(group);
-				auto add = [&](int i) { if (group.empty() || all[i].groupLabel() == want) v.push_back(i); };
+				Filter fits(group);
+				auto add = [&](int i) { if (fits(all[i])) v.push_back(i); };
 				if (t <= (int)Tab::Radio)
 				{
 					for (size_t i = 0; i < all.size(); i++) if ((int)all[i].kind == t) add((int)i);
@@ -327,21 +589,52 @@ namespace ba
 		}
 	}
 
-	std::vector<Group> App::groups() const
+	const std::vector<Group>& App::groups() const
 	{
-		std::vector<Group> g{{"", tr(S::GroupAll), 0}};
 		int t = (int)st.tab;
+		std::vector<Group>& g = groupList;
+		if (groupTab == t) return g;
+		groupTab = t;
+		g.assign(1, {"", tr(S::GroupAll), 0});
+		std::unordered_map<std::string, size_t> at;
+		std::map<std::string, int> lands;
+		std::string other = tr(S::GroupOther);
+		size_t own = 1;		// 사용자가 적은 그룹은 나온 순서대로, 받은 목록에만 있는 그룹은 이름순으로
+		auto put = [&](const std::string& key, const std::string& name) {
+			auto it = at.emplace(name, g.size());
+			if (it.second) { g.push_back({key, name, 1}); return; }
+			// 그룹이 없는 채널은 '기타'라는 이름의 그룹과 한 줄로 합친다
+			Group& x = g[it.first->second];
+			x.count++;
+			if (key == NoGroup) x.key = key;
+		};
 		auto add = [&](const Channel& c) {
 			g[0].count++;
-			// 그룹이 없는 채널은 '기타'라는 이름의 그룹과 한 줄로 합친다
-			std::string key = c.group.empty() ? NoGroup : c.group, name = c.groupLabel();
-			for (size_t i = 1; i < g.size(); i++)
-				if (g[i].name == name) { g[i].count++; if (key == NoGroup) g[i].key = key; return; }
-			g.push_back({key, name, 1});
+			bool any = false;
+			eachGroup(c.group, [&](const char* p, size_t n) { any = true; std::string s(p, n); put(s, s); });
+			if (!any) put(NoGroup, other);
+			if (!c.list) own = g.size();
+			std::string land = countryOf(c.id);
+			if (!land.empty()) lands[land]++;
 		};
 		if (t <= (int)Tab::Radio) { for (auto& c : all) if ((int)c.kind == t) add(c); }
 		else for (auto& id : t == (int)Tab::Favorites ? st.favorites : st.recent) if (const Channel* c = find(id)) add(*c);
+		std::sort(g.begin() + own, g.end(), [](const Group& a, const Group& b) { return (a.key == NoGroup) != (b.key == NoGroup) ? b.key == NoGroup : a.name < b.name; });
+		// 한 나라의 채널뿐이면 '전체'와 같다
+		if (lands.size() > 1 || (lands.size() == 1 && lands.begin()->second < g[0].count))
+		{
+			std::vector<std::string> order;
+			for (auto& l : lands) order.push_back(l.first);
+			std::sort(order.begin(), order.end(), countryBefore);
+			for (auto& l : order) g.push_back({countryGroup(l), countryName(l), lands[l]});
+		}
 		return g;
+	}
+
+	bool App::chosen(const Group& g) const
+	{
+		if (group().empty() || g.key.empty()) return group().empty() && g.key.empty();
+		return isCountryGroup(group()) || isCountryGroup(g.key) ? g.key == group() : g.name == groupName();
 	}
 
 	float App::maxScroll() const { return (float)std::max(0, ((int)rows().size() - lay::Rows) * lay::RowH); }
@@ -422,6 +715,7 @@ namespace ba
 	{
 		Channel copy = c;
 		pb.play(copy, currentOrder(), now);
+		orderN = -1;
 		orderAll = st.tab <= Tab::Radio && group().empty();
 		dirty(now);
 	}
@@ -438,14 +732,21 @@ namespace ba
 	}
 
 	bool App::canStep() const { return pb.hasChannel() && orderCount() > 1; }
-	int App::orderCount() const { return pb.orderCount([this](const std::string& id) { return find(id) != nullptr; }); }
-	int App::orderIndex() const { return pb.orderIndex([this](const std::string& id) { return find(id) != nullptr; }); }
+
+	void App::countOrder() const
+	{
+		if (orderN >= 0) return;
+		auto here = [this](const std::string& id) { return find(id) != nullptr; };
+		orderN = pb.orderCount(here);
+		orderAt = pb.orderIndex(here);
+	}
 
 	void App::step(int dir, int64_t now)
 	{
 		std::string id = pb.neighbor(dir, [this](const std::string& i) { return find(i) != nullptr; });
 		if (id.empty()) { say(tr(pb.hasChannel() ? S::NoStep : S::NothingPlaying), now, 1600); heard = Cue::No; return; }
 		pb.again(Channel(*find(id)), now);
+		orderN = -1;
 		heard = Cue::Ok;
 		dirty(now);
 	}
@@ -463,6 +764,7 @@ namespace ba
 			if (c && orderAll) for (auto& x : all) if (x.kind == c->kind) order.push_back(x.id);
 			if (order.empty()) pb.again(next, now);
 			else pb.play(next, order, now);
+			orderN = -1;
 		}
 		rev++;
 	}
@@ -513,6 +815,8 @@ namespace ba
 	void App::suspend(int64_t now)
 	{
 		if (pb.active()) pb.stop();
+		cancelImport(now);
+		settle(now);
 		if (mod == Modal::Phone) closeModal();	// 접속을 받는 화면은 깨어난 뒤에 다시 연다
 		setSleep(0, now);
 		wake(now);
@@ -526,6 +830,7 @@ namespace ba
 	void App::shutdown()
 	{
 		pb.stop();
+		cancelImport(lastTick);
 		remember();
 		if (canWrite) storage.saveState(st);
 		saveAt = 0;
@@ -540,6 +845,7 @@ namespace ba
 		PlayerEvent e;
 		while (player.poll(e)) pb.event(e, now);
 		pb.tick(now);
+		pollImport(now);
 		if (pb.state() != before || pb.title() != title) rev++;
 		if (!toastText.empty() && now >= toastUntil) { toastText.clear(); rev++; }
 		if (card.percent >= 0 && now >= cardUntil) { card.percent = -1; rev++; }
@@ -629,6 +935,21 @@ namespace ba
 				std::string(tr(S::SetSleep)) + "\t" + (sleepStep ? tr(S::Minutes, SleepMinutes[sleepStep]) : tr(S::Off)),
 				tr(S::TitleCredits)};
 			break;
+		case Modal::Add:
+			v = {tr(S::AddPhone), tr(S::AddCountry)};
+			for (size_t i = 0; i < links.size(); i++)
+				v.push_back(links[i].label() + "\t" + (coming.on && coming.list.id == links[i].id ? progress() : tr(S::ChannelCount, (int)linked[i].channels.size())));
+			if (coming.on && !coming.list.id) v.push_back(coming.list.label() + "\t" + progress());
+			break;
+		case Modal::Countries:
+			v = {tr(S::AllCountries)};
+			for (auto& c : codes) v.push_back(countryName(c));
+			break;
+		case Modal::List:
+			if (coming.on && coming.list.id == pickedList) v.push_back(tr(S::ListStop));
+			else v.push_back(tr(S::Refresh));
+			if (pickedList) v.push_back(tr(S::ListDelete));
+			break;
 		case Modal::Report:
 			// 휴대폰 파일은 이름이 길어 행 번호가 잘리므로 .m3u를 뺀다
 			for (auto& i : problems) v.push_back((startsWith(i.file, "phone-") ? i.file.substr(0, i.file.find('.')) : i.file) + (i.line ? " " + tr(S::LineNo, i.line) : "") + "\t" + tr(i.reason));
@@ -654,8 +975,8 @@ namespace ba
 		{
 			if (!canWrite) { say(tr(S::PhoneCantSave), now, 4000); closeModal(); heard = Cue::No; return; }
 			phoneUrl.clear();
-			phoneNew.clear();
 		}
+		if (m == Modal::Countries) codes = listedCountries();
 		if (m == Modal::Search)
 		{
 			if (all.empty()) { say(tr(S::EmptyTitle), now, 1600); closeModal(); heard = Cue::No; return; }
@@ -668,10 +989,11 @@ namespace ba
 		modCur = modTop = 0;
 		if (m == Modal::Groups)
 		{
-			auto g = groups();
-			for (size_t i = 1; i < g.size(); i++) if (!group().empty() && g[i].name == groupName()) modCur = (int)i;
+			auto& g = groups();
+			for (size_t i = 1; i < g.size(); i++) if (chosen(g[i])) modCur = (int)i;
 			modTop = std::max(0, modCur - lay::ModalRows + 1);
 		}
+		if (m == Modal::Countries) modCur = lang() == Lang::En ? 0 : 1;		// 그 언어를 쓰는 나라가 맨 앞이다
 		touching = dragging = false;
 		pressTarget = 0;
 		velocity = 0;
@@ -680,19 +1002,66 @@ namespace ba
 
 	void App::closeModal()
 	{
-		if (mod == Modal::Phone)
+		if (!phoneNew.empty())
 		{
 			// 방금 넣은 채널을 바로 고를 수 있게 목록의 그 자리로. 다시 지운 것은 건너뛴다
 			while (!phoneNew.empty() && !find(phoneNew.back())) phoneNew.pop_back();
 			if (!phoneNew.empty()) { scr = Screen::List; focus(phoneNew.back()); }
-			phoneUrl.clear();
 			phoneNew.clear();
 		}
+		phoneUrl.clear();
 		if (mod == Modal::Search) look.close();
 		mod = Modal::None;
 		heard = Cue::Back;
 		detailSet = false;
 		rev++;
+	}
+
+	// 채널 추가에서 연 창은 그 창으로 돌아가고, 나머지는 닫는다
+	void App::leave(int64_t now)
+	{
+		if (mod != Modal::Countries && mod != Modal::List && mod != Modal::DropList) { closeModal(); return; }
+		int row = 1;
+		if (mod != Modal::Countries)
+		{
+			row = AddRows;
+			while (row - AddRows < (int)links.size() && links[row - AddRows].id != pickedList) row++;
+		}
+		openModal(Modal::Add, now);
+		moveModal(std::min(row, modalCount() - 1));
+		heard = Cue::Back;
+	}
+
+	void App::moveModal(int to)
+	{
+		if (modCur != to) heard = Cue::Move;
+		modCur = to;
+		modTop = std::max(modCur - lay::ModalRows + 1, std::min(modTop, modCur));
+		rev++;
+	}
+
+	int App::section(int i) const
+	{
+		if (mod == Modal::Countries) return i ? (int)countryInitial(codes[i - 1]) : 0;
+		const std::string& key = groups()[i].key;
+		return isCountryGroup(key) ? (int)countryInitial(key.substr(1)) : 0;
+	}
+
+	void App::jump(int dir)
+	{
+		int n = modalCount(), to = std::min(modCur, n - 1), here = section(to);
+		if (dir > 0)
+		{
+			while (to < n && section(to) == here) to++;
+			if (to == n) return;
+		}
+		else
+		{
+			if (to && section(to - 1) != here) here = section(--to);
+			while (to && section(to - 1) == here) to--;
+		}
+		moveModal(to);
+		modTop = std::max(0, std::min(to, n - lay::ModalRows));
 	}
 
 	// wrap: A나 터치는 한 방향뿐이라 끝에서 처음으로 돌아간다. 음량은 ← →로는 양 끝에서 멈춘다
@@ -745,7 +1114,7 @@ namespace ba
 			closeModal();
 			if (i == 0) openModal(Modal::Search, now);
 			else if (i == 1) openModal(Modal::Detail, now);
-			else if (i == 2) openModal(Modal::Phone, now);
+			else if (i == 2) openModal(Modal::Add, now);
 			else if (i == 3)
 			{
 				reload(now);
@@ -759,10 +1128,10 @@ namespace ba
 			break;
 		case Modal::Groups:
 		{
-			auto g = groups();
-			if (i < 0 || i >= (int)g.size()) return;
+			if (i < 0 || i >= (int)groups().size()) return;
 			remember();
-			st.tabs[(int)st.tab].group = g[i].key;
+			st.tabs[(int)st.tab].group = std::string(groups()[i].key);
+			st.tabs[(int)st.tab].index = 0;		// 보던 채널이 그 그룹에 없으면 첫 줄로
 			rebuild();
 			scr = Screen::List;		// 재생 화면에서 골랐다면 거른 목록을 보여 준다
 			closeModal();
@@ -783,6 +1152,34 @@ namespace ba
 			playSelected(now);
 			break;
 		}
+		case Modal::Add:
+			if (i == 0) openModal(Modal::Phone, now);
+			else if (i == 1) openModal(Modal::Countries, now);
+			else
+			{
+				pickedList = i - AddRows < (int)links.size() ? links[i - AddRows].id : 0;
+				openModal(Modal::List, now);
+			}
+			break;
+		case Modal::Countries:
+			if (!importList(Kind::TV, iptvOrgList(i ? codes[i - 1] : ""), "", now)) break;
+			leave(now);
+			heard = Cue::Ok;
+			break;
+		case Modal::List:
+			if (i == 1) { openModal(Modal::DropList, now); break; }
+			if (coming.on && coming.list.id == pickedList) cancelImport(now);
+			else if (const LinkedList* l = picked()) { LinkedList again = *l; if (!importList(again.kind, again.url, "", now)) break; }
+			leave(now);
+			heard = Cue::Ok;
+			break;
+		case Modal::DropList:
+		{
+			bool gone = i == 1 && dropList(pickedList, now);
+			leave(now);
+			if (i == 1) heard = gone ? Cue::Off : Cue::No;
+			break;
+		}
 		case Modal::Exit:
 			if (i == 1) quit = true;
 			closeModal();
@@ -800,8 +1197,8 @@ namespace ba
 
 	void App::modalButton(Btn b, int64_t now)
 	{
-		if (b == Btn::B || (b == Btn::Start && mod == Modal::Menu)) { closeModal(); return; }
-		if (mod == Modal::Exit || mod == Modal::Delete)
+		if (b == Btn::B || (b == Btn::Start && mod == Modal::Menu)) { leave(now); return; }
+		if (asking())
 		{
 			if (b == Btn::A) modalPick(modCur, now);
 			else if (b == Btn::Left || b == Btn::Right)
@@ -825,6 +1222,7 @@ namespace ba
 		int n = (int)modalItems().size();
 		int d = b == Btn::Up ? -1 : b == Btn::Down ? 1 : 0;
 		if (mod == Modal::Settings && (b == Btn::Left || b == Btn::Right)) { changeSetting(modCur, b == Btn::Left ? -1 : 1, false, now); return; }
+		if ((mod == Modal::Groups || mod == Modal::Countries) && (b == Btn::L || b == Btn::R)) { jump(b == Btn::L ? -1 : 1); return; }
 		if (b == Btn::Left) d = -lay::ModalRows;
 		if (b == Btn::Right) d = lay::ModalRows;
 		if (mod == Modal::Report)
@@ -836,14 +1234,7 @@ namespace ba
 			rev++;
 			return;
 		}
-		if (d)
-		{
-			int before = modCur;
-			modCur = std::max(0, std::min(modCur + d, n - 1));
-			if (modCur != before) heard = Cue::Move;
-			modTop = std::max(modCur - lay::ModalRows + 1, std::min(modTop, modCur));
-			rev++;
-		}
+		if (d) moveModal(std::max(0, std::min(modCur + d, n - 1)));
 		else if (b == Btn::A) modalPick(modCur, now);
 	}
 
@@ -933,7 +1324,7 @@ namespace ba
 		if (b == Btn::Start) { openModal(Modal::Menu, now); return; }
 		if (all.empty() && scr == Screen::List)
 		{
-			if (b == Btn::A) openModal(Modal::Phone, now);
+			if (b == Btn::A) openModal(Modal::Add, now);
 			else if (b == Btn::X) reload(now);
 			else if (b == Btn::B) back(now);
 			else if (b == Btn::Select && pb.hasChannel()) { scr = Screen::Player; heard = Cue::Ok; rev++; }
@@ -983,7 +1374,7 @@ namespace ba
 		using namespace lay;
 		if (mod != Modal::None)
 		{
-			if (mod == Modal::Exit || mod == Modal::Delete)
+			if (asking())
 			{
 				for (int i = 0; i < 2; i++) if (confirm(i).has(x, y)) return HConfirm + i;
 				return HNone;
@@ -1115,7 +1506,7 @@ namespace ba
 		if (h >= HModal) { modCur = h - HModal; if (mod != Modal::Report) modalPick(modCur, now); return; }
 		if (h >= HEmpty) { static const Btn b[4] = {Btn::A, Btn::X, Btn::B, Btn::Start}; press(b[h - HEmpty], now); return; }
 		if (h >= HConfirm) { modalPick(h - HConfirm, now); return; }
-		if (h == HModalClose) { closeModal(); return; }
+		if (h == HModalClose) { leave(now); return; }
 		if (h >= HLetter) { keyCur = h - HLetter; keysOn = true; typeLetter(keyCur); return; }
 		if (h == HErase) { eraseLetter(); return; }
 		if (h == HDelete) { openModal(Modal::Delete, now); return; }

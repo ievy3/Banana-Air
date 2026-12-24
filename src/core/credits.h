@@ -15,6 +15,7 @@ namespace ba
 		{"Fusion Pixel Font 2026.10.16", "TakWolf · Ark Pixel, Cubic 11, Galmuri", "OFL 1.1"},
 		{"Noto Sans CJK KR 2.004", "Adobe", "OFL 1.1"},
 		{"QR Code generator library 1.8.0", "Project Nayuki", "MIT"},
+		{"Unicode CLDR 48", "Unicode, Inc.", "Unicode 3.0"},
 		{"SDL2 · FreeType", nullptr, "zlib · FTL"},
 	};
 	constexpr int CreditCount = sizeof credits / sizeof *credits;

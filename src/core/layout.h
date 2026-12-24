@@ -36,7 +36,9 @@ namespace ba
 		// 창: 제목 아래에 행
 		constexpr int ModalRows = 7, ModalRowH = 48, ModalY = 84;
 		inline Rect modalRow(int i) { return {24, ModalY + i * ModalRowH, 592, ModalRowH}; }
-		inline Rect creditRow(int i) { return {24, 144 + i * 42, 592, 42}; }	// 크레딧은 한 행이 두 줄이다
+		// 크레딧은 이름과 만든 이가 나란히 들어가면 한 줄, 길면 두 줄로 놓는다. 높이는 세 글자의 너비로 정한다
+		constexpr Rect credits{24, 144, 592, 298};
+		inline int creditH(int name, int by, int license) { return 12 + name + 12 + by + 16 + license + 12 <= credits.w ? 32 : 46; }
 		inline Rect modalClose() { return {516, 14, 104, 46}; }
 		// 채널 검색: 제목 자리에 친 글자, 그 아래에 결과와 자판. 한글 첫소리가 있으면 자판이 한 줄 늘고 결과가 한 줄 준다
 		constexpr Rect findField{24, 14, 480, 46}, findErase{452, 14, 52, 46};

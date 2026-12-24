@@ -4,6 +4,8 @@
 // 갈아 끼우고, 이전 것은 abort를 보고 혼자 끝난다. 이름 풀이처럼 중간에 끊을 수 없는 일에 걸려 있어도 새 방송과
 // 화면은 기다리지 않는다. 소리는 current만 내므로 이전 방송은 갈아 끼우는 순간 조용해진다.
 #include "player.h"
+#include "net.h"
+#include "core/lists.h"
 #include "core/stream.h"
 #include "core/text.h"
 #include <algorithm>
@@ -34,7 +36,6 @@ namespace ba
 		constexpr double RingSeconds = 1.5;			// 풀어 둔 소리
 		constexpr size_t SoftBytes = 12 << 20, HardBytes = 48 << 20;
 		constexpr int MaxFrames = 6;
-		const char* Protocols = "http,https,tcp,tls,crypto";
 
 		int64_t nowMs() { return av_gettime_relative() / 1000; }
 
@@ -109,16 +110,6 @@ namespace ba
 		};
 		typedef std::shared_ptr<Session> SessionPtr;
 
-		thread_local Session* logSession = nullptr;
-
-		// FFmpeg의 기록에는 방송 주소가 들어 있어서 남기지 않는다. 인증서 문제인지만 알아낸다
-		void onLog(void* ctx, int level, const char* fmt, va_list args)
-		{
-			if (level <= AV_LOG_ERROR && logSession && strstr(fmt, "certificate")) logSession->tlsBad = true;
-			static const bool debug = getenv("BA_FFMPEG_LOG") != nullptr;	// 개발할 때만
-			if (debug) av_log_default_callback(ctx, level, fmt, args);
-		}
-
 		int interrupted(void* p)
 		{
 			Session* s = (Session*)p;
@@ -130,33 +121,7 @@ namespace ba
 			if (s.fatal != Err::None) return s.fatal;
 			if (s.blocked) return Err::BadAddress;
 			if (s.tlsBad) return Err::Tls;
-			switch (e)
-			{
-			case AVERROR_HTTP_UNAUTHORIZED: case AVERROR_HTTP_FORBIDDEN: case AVERROR_HTTP_OTHER_4XX: return Err::Denied;
-			case AVERROR_HTTP_NOT_FOUND: case AVERROR_HTTP_BAD_REQUEST: return Err::NotFound;
-			case AVERROR_INVALIDDATA: case AVERROR_DEMUXER_NOT_FOUND: case AVERROR_DECODER_NOT_FOUND: case AVERROR_STREAM_NOT_FOUND:
-			case AVERROR_PATCHWELCOME: case AVERROR_PROTOCOL_NOT_FOUND: case AVERROR(ENOSYS): return Err::Unsupported;
-			case AVERROR(EINVAL): case AVERROR(EPERM): return Err::BadAddress;
-			case AVERROR_EOF: return Err::Ended;
-			case AVERROR(ETIMEDOUT): return Err::Timeout;
-			default: return Err::Network;
-			}
-		}
-
-		bool allowedUrl(const char* url)
-		{
-			std::string u = lower(std::string(url).substr(0, 16));
-			if (startsWith(u, "crypto+") || startsWith(u, "crypto:")) u = u.substr(7);
-			return startsWith(u, "http://") || startsWith(u, "https://");
-		}
-
-		void netOptions(const Session& s, AVDictionary** o)
-		{
-			av_dict_set(o, "tls_verify", "1", 0);
-			if (!s.caFile.empty()) av_dict_set(o, "ca_file", s.caFile.c_str(), 0);
-			// 화면이 정한 제한(첫 출력 12초, 멈춤 10초)이 먼저다. 이것은 버려진 연결이 남지 않게 하는 안전장치다
-			av_dict_set(o, "rw_timeout", "15000000", 0);
-			av_dict_set(o, "user_agent", "BananaAir/0.3", AV_DICT_DONT_OVERWRITE);
+			return netError(e);
 		}
 
 		// HLS의 하위 재생목록, 조각, 키를 여는 곳. 첫 연결과 같은 제한과 인증서 검증을 건다
@@ -167,7 +132,7 @@ namespace ba
 			s->tlsBad = false;
 			AVDictionary* o = nullptr;
 			if (opts) av_dict_copy(&o, *opts, 0);
-			netOptions(*s, &o);
+			netOptions(s->caFile, s->ch, &o);
 			int r = s->defaultOpen(c, pb, url, flags, &o);
 			if (opts) { av_dict_free(opts); *opts = o; }
 			else av_dict_free(&o);
@@ -191,14 +156,12 @@ namespace ba
 		// 주소를 열어 재생목록이면 따라가고, 방송이면 연결을 그대로 쓴다
 		int openInput(Session& s, AVFormatContext** out, AVIOContext** ownPb)
 		{
-			std::string url = s.ch.url;
-			size_t colon = url.find("://");
-			if (colon != std::string::npos) url = lower(url.substr(0, colon)) + url.substr(colon);	// FFmpeg는 HTTPS://를 모른다
+			std::string url = plainScheme(s.ch.url);
 			for (int hop = 0; hop < 4; hop++)
 			{
 				if (!allowedUrl(url.c_str())) { s.blocked = true; return AVERROR(EPERM); }
 				AVDictionary* o = nullptr;
-				netOptions(s, &o);
+				netOptions(s.caFile, s.ch, &o);
 				av_dict_set(&o, "protocol_whitelist", Protocols, 0);
 				AVIOInterruptCB cb{interrupted, &s};
 				AVIOContext* pb = nullptr;
@@ -216,9 +179,16 @@ namespace ba
 				if (list)
 				{
 					char buf[4096];
-					while (text.size() < (2 << 20) && (n = avio_read(pb, (unsigned char*)buf, sizeof buf)) > 0) text.append(buf, n);
+					// 채널 목록은 몇 MB가 되기도 한다. 앞부분만 보면 알 수 있어 다 받지 않는다
+					while (text.size() < (2 << 20) && (n = avio_read(pb, (unsigned char*)buf, sizeof buf)) > 0)
+					{
+						bool early = text.size() < (64 << 10);
+						text.append(buf, n);
+						if (early && text.size() >= (64 << 10) && isChannelList(text, s.ch.kind, 2)) break;
+					}
 					avio_closep(&pb);
 					if (s.abort) return AVERROR_EXIT;
+					if (isChannelList(text, s.ch.kind, 2)) { s.fatal = Err::List; return AVERROR_INVALIDDATA; }
 					SubPlaylist p = readSubPlaylist(text, url, s.maxHeight);
 					if (p.type == SubPlaylist::Goto) { url = p.url; continue; }
 					if (p.type == SubPlaylist::Empty || p.type == SubPlaylist::Locked) return AVERROR_INVALIDDATA;
@@ -397,7 +367,7 @@ namespace ba
 		void runSession(SessionPtr sp)
 		{
 			Session& s = *sp;
-			logSession = &s;
+			tlsTrouble = &s.tlsBad;
 			AVFormatContext* c = nullptr;
 			AVIOContext* ownPb = nullptr;
 			std::thread ta, tv;
@@ -501,7 +471,7 @@ namespace ba
 			}
 			avformat_close_input(&c);
 			if (ownPb) avio_closep(&ownPb);
-			logSession = nullptr;
+			tlsTrouble = nullptr;
 			s.done = true;
 		}
 
@@ -511,7 +481,7 @@ namespace ba
 			FfPlayer(std::string ca, int maxH, std::shared_ptr<Speaker> sp) : caFile(std::move(ca)), maxHeight(maxH), speaker(std::move(sp))
 			{
 				speaker->setSource(this);
-				av_log_set_callback(onLog);
+				av_log_set_callback(netLog);
 				avformat_network_init();
 			}
 

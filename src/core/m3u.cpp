@@ -1,11 +1,28 @@
 #include "m3u.h"
+#include "countries.h"
 #include "text.h"
 #include <cstdio>
 #include <unordered_set>
 
 namespace ba
 {
-	std::string groupLabel(const std::string& key) { return key == NoGroup ? tr(S::GroupOther) : key; }
+	std::string groupLabel(const std::string& key) { return key == NoGroup ? tr(S::GroupOther) : isCountryGroup(key) ? countryName(key.substr(1)) : key; }
+
+	std::string Channel::groupLabel() const
+	{
+		if (group.empty()) return tr(S::GroupOther);
+		if (group.find(';') == std::string::npos) return group;
+		std::string s;
+		eachGroup(group, [&](const char* p, size_t n) { s += (s.empty() ? "" : ", ") + std::string(p, n); });
+		return s.empty() ? tr(S::GroupOther) : s;
+	}
+
+	bool Channel::inGroup(const std::string& label) const
+	{
+		bool any = false, in = false;
+		eachGroup(group, [&](const char* p, size_t n) { any = true; in |= n == label.size() && !label.compare(0, n, p, n); });
+		return any ? in : label == tr(S::GroupOther);
+	}
 
 	std::string Channel::label() const
 	{
@@ -39,7 +56,14 @@ namespace ba
 
 	namespace
 	{
-		struct Info { bool set = false; int line = 0; std::string id, group, name; bool badText = false; };
+		struct Info { bool set = false; int line = 0; std::string id, group, name, referrer, agent; bool badText = false; };
+
+		// 방송 서버에 그대로 보내는 값이라, 요청을 망가뜨릴 수 있는 글자가 있으면 쓰지 않는다
+		std::string header(const std::string& s)
+		{
+			for (unsigned char c : s) if (c < ' ' || c > 0x7E) return "";
+			return s.size() > 500 ? "" : s;
+		}
 
 		// #EXTINF:-1 key="값" key=값,이름. 따옴표 밖의 첫 쉼표 뒤가 이름이고, 이름의 쉼표는 그대로 둔다
 		Info parseExtinf(const std::string& body, int line)
@@ -83,6 +107,8 @@ namespace ba
 				if (key == "tvg-id") info.id = val;
 				else if (key == "group-title") info.group = val;
 				else if (key == "tvg-name" && info.name.empty()) info.name = val;
+				else if (key == "http-referrer") info.referrer = header(val);
+				else if (key == "http-user-agent") info.agent = header(val);
 			}
 			if (!validUtf8(body))
 			{
@@ -100,7 +126,7 @@ namespace ba
 		ParseResult r;
 		std::unordered_set<std::string> seen;
 		Info info;
-		std::string extgrp;
+		std::string extgrp, referrer, agent;
 		int desc = 0;		// 앞 주소 뒤에 처음 나온 설명 줄. 주소 없이 남은 설명도 그다음 채널에 묶어야 지울 때 엉뚱한 채널에 붙지 않는다
 		auto issue = [&](int line, S why, bool dup = false) {
 			r.issues.push_back({file, line, why, dup});
@@ -130,6 +156,14 @@ namespace ba
 					if (!validUtf8(extgrp)) extgrp.clear();
 					if (!desc) desc = line;
 				}
+				else if (startsWith(up, "#extvlcopt:"))
+				{
+					size_t eq = s.find('=');
+					std::string key = eq == std::string::npos ? "" : lower(trim(s.substr(11, eq - 11)));
+					if (key == "http-referrer") referrer = header(trim(s.substr(eq + 1)));
+					else if (key == "http-user-agent") agent = header(trim(s.substr(eq + 1)));
+					if (!desc) desc = line;
+				}
 				else if (startsWith(up, "#ext-x-targetduration") || startsWith(up, "#ext-x-stream-inf"))
 				{
 					// 방송 자체의 HLS 재생목록을 채널 파일로 넣은 경우. 조각을 채널로 펼치지 않는다
@@ -143,9 +177,11 @@ namespace ba
 			}
 			Info cur = info;
 			info = Info();
-			std::string grp = extgrp;
+			std::string grp = extgrp, ref = referrer, ua = agent;
 			int from = desc ? desc : line;
 			extgrp.clear();
+			referrer.clear();
+			agent.clear();
 			desc = 0;
 			S bad = urlProblem(s);
 			if (bad != S::None) { issue(line, bad); continue; }
@@ -164,6 +200,9 @@ namespace ba
 			if (cur.badText) issue(cur.line, S::BadUtf8);
 			c.name = cur.name;
 			c.group = !cur.group.empty() ? cur.group : grp;
+			if (c.group == "Undefined" && !countryOf(cur.id).empty()) c.group.clear();	// iptv-org가 분류하지 않은 채널
+			c.referrer = !ref.empty() ? ref : cur.referrer;
+			c.agent = !ua.empty() ? ua : cur.agent;
 			c.number = (int)r.channels.size() + 1;
 			r.channels.push_back(std::move(c));
 		}
@@ -190,7 +229,10 @@ namespace ba
 		std::string s = "#EXTINF:-1";
 		if (!tvg.empty()) s += " tvg-id=\"" + tvg + "\"";
 		if (!c.group.empty()) s += " group-title=\"" + c.group + "\"";
-		return s + "," + c.name + "\n" + c.url + "\n";
+		s += "," + c.name + "\n";
+		if (!c.referrer.empty()) s += "#EXTVLCOPT:http-referrer=" + c.referrer + "\n";
+		if (!c.agent.empty()) s += "#EXTVLCOPT:http-user-agent=" + c.agent + "\n";
+		return s + c.url + "\n";
 	}
 
 	std::string editEntries(std::string text, Kind kind, const std::unordered_map<std::string, std::string>& edits)

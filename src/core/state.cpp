@@ -105,18 +105,23 @@ namespace ba
 		if (r == ReadResult::Missing) { fresh = true; return s; }
 		if (r == ReadResult::Ok && State::fromJson(text, s)) return s;
 		damaged = true;
-		if (r == ReadResult::Ok)
-			for (int i = 1; i < 100; i++)
-			{
-				std::string keep = path("state.broken-") + std::to_string(i) + ".json";
-				if (access(keep.c_str(), F_OK) == 0) continue;
-				rename(path("state.json").c_str(), keep.c_str());
-				break;
-			}
+		if (r == ReadResult::Ok) keepBroken("state.json");
 		return State();
 	}
 
-	bool Storage::write(const char* name, const std::string& text)
+	void Storage::keepBroken(const char* name) const
+	{
+		std::string from = path(name), stem = from.substr(0, from.rfind('.'));
+		for (int i = 1; i < 100; i++)
+		{
+			std::string keep = stem + ".broken-" + std::to_string(i) + ".json";
+			if (access(keep.c_str(), F_OK) == 0) continue;
+			rename(from.c_str(), keep.c_str());
+			break;
+		}
+	}
+
+	bool Storage::write(const std::string& name, const std::string& text) const
 	{
 		std::string tmp = path(name) + ".tmp";
 		int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);

@@ -1,4 +1,5 @@
 #include "views.h"
+#include "core/countries.h"
 #include "core/credits.h"
 #include "core/text.h"
 #include "theme.h"
@@ -84,6 +85,12 @@ namespace ba
 		}
 
 		// 방송 그림이 없을 때 위 화면 가운데의 안내. key가 있으면 hint 앞에 버튼을 그린다
+		// 연결하지 못했을 때 할 일. 목록의 주소여서 앱이 그 목록을 받는 동안에는 받은 양
+		std::string failHint(const App& a)
+		{
+			return a.importingCurrent() ? tr(S::ListGetting, a.progress()) : tr(errHint(a.playback().error()));
+		}
+
 		void card(Canvas& c, const Theme& t, const Channel& ch, const std::string& status, Color col, bool failed, const std::string& hint, const char* key = nullptr)
 		{
 			c.icon(320, 156, 128);
@@ -177,7 +184,7 @@ namespace ba
 		{
 		case PlayState::Connecting: card(c, t, p.channel(), a.status() + dots(now), t.Mint, false, ""); return;
 		case PlayState::Waiting: card(c, t, p.channel(), tr(errText(p.error())), t.Orange, true, a.status() + dots(now)); return;
-		case PlayState::Failed: card(c, t, p.channel(), tr(errText(p.error())), t.Orange, true, tr(errHint(p.error()))); return;
+		case PlayState::Failed: card(c, t, p.channel(), tr(errText(p.error())), t.Orange, true, failHint(a)); return;
 		default: break;
 		}
 		// 재생 전: 목록에서는 고른 채널, 재생 화면에서는 마지막 방송
@@ -364,7 +371,7 @@ namespace ba
 			}
 
 			if (!a.toast().empty()) toastLine(c, t, a, {20, 364, 600, 42});
-			else if (st == PlayState::Failed) c.text(tr(errHint(p.error())), 30, 385, Font::Small, t.Gray, Align::Left, 580);
+			else if (st == PlayState::Failed) c.text(failHint(a), 30, 385, Font::Small, t.Gray, Align::Left, 580);
 			else
 			{
 				bool song = !p.title().empty();
@@ -460,14 +467,18 @@ namespace ba
 			c.icon(60, 108, 64);
 			c.text("Banana Air " BA_VERSION, 104, 95, Font::Title, t.Cream);
 			c.text(tr(S::CreditsMadeBy, Maker), 104, 124, Font::Small, t.Key);
-			c.text(License, lay::creditRow(0).x + lay::creditRow(0).w - 12, 124, Font::Small, t.Key, Align::Right);
-			for (int i = 0; i < CreditCount; i++)
+			c.text(License, lay::credits.x + lay::credits.w - 12, 124, Font::Small, t.Key, Align::Right);
+			for (int i = 0, y = lay::credits.y; i < CreditCount; i++)
 			{
 				const Credit& k = credits[i];
-				Rect r = lay::creditRow(i);
+				const char* by = k.by ? k.by : tr(S::CreditsFromOs);
+				int name = c.width(k.name, Font::Small);
+				Rect r{lay::credits.x, y, lay::credits.w, lay::creditH(name, c.width(by, Font::Small), c.width(k.license, Font::Small))};
+				bool two = r.h > 32;
+				y += r.h;
 				if (i % 2 == 0) c.box(r, t.Surface);	// 이름과 만든 이가 어느 짝인지 보이게 한 항목씩 걸러 칠한다
-				c.text(k.name, r.x + 12, r.y + 11, Font::Small, t.Cream);
-				c.text(k.by ? k.by : tr(S::CreditsFromOs), r.x + 12, r.y + 31, Font::Small, t.Gray);
+				c.text(k.name, r.x + 12, r.y + (two ? 12 : 16), Font::Small, t.Cream);
+				c.text(by, r.x + 12 + (two ? 0 : name + 12), r.y + (two ? 34 : 16), Font::Small, t.Gray);
 				c.text(k.license, r.x + r.w - 12, r.y + r.h / 2, Font::Small, t.Key, Align::Right);
 			}
 			if (!a.toast().empty()) toastLine(c, t, a, {24, 440, 592, 34});
@@ -543,13 +554,14 @@ namespace ba
 		void drawModal(Canvas& c, const Theme& t, const App& a)
 		{
 			Modal m = a.modal();
-			if (m == Modal::Exit || m == Modal::Delete)
+			if (a.asking())
 			{
 				c.fill({0, 0, 640, 480}, rgb(0, 170));
 				t.panel(c, {70, 130, 500, 220});
-				bool del = m == Modal::Delete;
-				c.text(tr(del ? S::DeleteAsk : S::ExitAsk), 320, del ? 172 : 190, Font::Body, t.Cream, Align::Center);
-				if (del && a.detail()) c.text(a.detail()->label(), 320, 216, Font::Body, t.Key, Align::Center, 460);
+				bool del = m != Modal::Exit;
+				c.text(tr(m == Modal::DropList ? S::ListDeleteAsk : del ? S::DeleteAsk : S::ExitAsk), 320, del ? 172 : 190, Font::Body, t.Cream, Align::Center);
+				std::string what = m == Modal::DropList ? a.picked() ? a.picked()->label() : "" : del && a.detail() ? a.detail()->label() : "";
+				if (!what.empty()) c.text(what, 320, 216, Font::Body, t.Key, Align::Center, 460);
 				const S b[2] = {S::Cancel, del ? S::Delete : S::Exit};
 				for (int i = 0; i < 2; i++)
 				{
@@ -561,10 +573,10 @@ namespace ba
 				}
 				return;
 			}
-			static const S titles[] = {S::None, S::Menu, S::TitleGroups, S::TitleDetail, S::TitleSettings, S::TitleReport, S::None, S::TitlePhone, S::None, S::TitleCredits, S::None};
+			static const S titles[] = {S::None, S::Menu, S::TitleGroups, S::TitleDetail, S::TitleSettings, S::TitleReport, S::None, S::TitlePhone, S::None, S::TitleCredits, S::None, S::TitlePhone, S::TitleCountries, S::None, S::None};
 			c.fill({0, 0, 640, 480}, t.Bg);
 			if (m == Modal::Search) drawSearch(c, t, a);
-			else c.text(tr(titles[(int)m]), 28, 37, Font::Title, t.Cream);
+			else c.text(m == Modal::List ? a.picked() ? a.picked()->label() : "" : std::string(tr(titles[(int)m])), 28, 37, Font::Title, t.Cream, Align::Left, 470);
 			Rect x = lay::modalClose();
 			t.button(c, x, Face::Normal, a.pressed() == App::HModalClose);
 			keyed(c, "B", std::string(" ") + tr(S::Close), x.x + x.w / 2, x.y + x.h / 2, Font::Small, t.Key, t.Cream);
@@ -579,7 +591,9 @@ namespace ba
 				Font f = c.pick(name, Font::Title);
 				for (auto& l : c.wrap(name, f, 584, 5)) { c.text(l, 28, y, f, t.Cream); y += 38; }
 				y += 10;
-				std::string rows[3][2] = {{tr(S::Kind), kindName(d->kind)}, {tr(S::Group), d->groupLabel()}, {tr(S::ListFile), d->file + (d->line ? "  " + tr(S::LineNo, d->line) : "")}};
+				std::string rows[3][2] = {{tr(S::Kind), kindName(d->kind)}, {tr(S::Group), d->groupLabel()}, {tr(S::ListFile), a.sourceName(*d) + (d->line && !d->list ? "  " + tr(S::LineNo, d->line) : "")}};
+				std::string land = countryOf(d->id);
+				if (!land.empty()) rows[1][1] += " · " + countryName(land);
 				for (auto& r : rows)
 				{
 					c.text(r[0], 28, y, Font::Small, t.Gray);
@@ -597,7 +611,8 @@ namespace ba
 			if (m == Modal::Phone) { drawPhone(c, t, a); return; }
 			if (m == Modal::Credits) { drawCredits(c, t, a); return; }
 			auto items = a.modalItems();
-			auto groups = m == Modal::Groups ? a.groups() : std::vector<Group>();
+			static const std::vector<Group> none;
+			auto& groups = m == Modal::Groups ? a.groups() : none;
 			int shown = std::min(lay::ModalRows, (int)items.size() - a.modalTop());
 			for (int i = 0; i < shown; i++)
 			{
@@ -614,8 +629,14 @@ namespace ba
 					c.text(value, r.x + 230, cy, Font::Small, t.Cream, Align::Left, 356);
 					continue;
 				}
-				bool chosen = m == Modal::Groups && (k ? !a.group().empty() && items[k] == a.groupName() : a.group().empty());
-				c.text(left, r.x + RowX, cy, Font::Body, t.rowText(on, chosen), Align::Left, 440);
+				bool chosen = m == Modal::Groups && a.chosen(groups[k]);
+				int room = 440;
+				if (m == Modal::Add)
+				{
+					if (value.empty()) c.pixels(art::play, right - 23, cy, on ? t.rowValue(true) : t.Muted);	// 다른 창을 여는 줄
+					else room = r.w - RowX - 36 - c.text(value, right - 20, cy, Font::Small, t.rowNote(on), Align::Right);
+				}
+				c.text(left, r.x + RowX, cy, Font::Body, t.rowText(on, chosen), Align::Left, room);
 				if (m == Modal::Groups)
 				{
 					if (chosen) c.pixels(art::check, right - 22, cy, t.rowText(on, true));
@@ -640,6 +661,10 @@ namespace ba
 				note = k == App::SleepRow ? left ? tr(S::SleepNoteOn, left) : tr(S::SleepNote) : k == App::CreditsRow ? "" : tr(k == App::SoundsRow ? S::SoundsNote : S::SetNote);
 			}
 			else if (m == Modal::Menu && !a.writable()) note = tr(S::NotWritable);
+			else if (m == Modal::Add) note = tr(a.modalCursor() == 0 ? S::AddPhoneNote : a.modalCursor() == 1 ? S::AddCountryNote : a.modalCursor() - App::AddRows < (int)a.lists().size() ? S::AddListNote : S::AddStopNote);
+			else if (m == Modal::List && a.importing() && a.picked() && a.picked()->id == a.incoming().id) note = tr(S::ListGetting, a.progress());
+			else if (m == Modal::List && a.picked()) note = tr(S::ChannelCount, a.listSize(a.picked()->id));
+			else if (m == Modal::Countries || (m == Modal::Groups && isCountryGroup(groups.back().key))) note = tr(S::JumpNote);
 			if (!note.empty()) c.text(note, 28, 456, Font::Small, t.Gray, Align::Left, 584);
 		}
 	}

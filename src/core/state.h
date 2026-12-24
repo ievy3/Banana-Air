@@ -49,11 +49,12 @@ namespace ba
 		explicit Storage(std::string dir) : dir(std::move(dir)) {}
 		// 폴더가 없으면 만든다. 쓸 수 있는지 돌려준다
 		bool prepare();
-		std::string path(const char* name) const { return dir + "/" + name; }
+		std::string path(const std::string& name) const { return dir + "/" + name; }
 		// 손상된 파일은 다른 이름으로 남기고 기본값을 돌려준다. fresh는 상태 파일이 없던 첫 실행
 		State loadState(bool& fresh, bool& damaged);
+		void keepBroken(const char* name) const;	// state.json을 state.broken-1.json으로
 		bool saveState(const State& s) { return write("state.json", s.toJson()); }
-		bool write(const char* name, const std::string& text);	// 임시 파일에 쓴 뒤 바꾼다
+		bool write(const std::string& name, const std::string& text) const;	// 임시 파일에 쓴 뒤 바꾼다
 		const std::string dir;
 	};
 }

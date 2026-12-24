@@ -109,7 +109,7 @@ def raw(at, data, wait=10):
     return out
 
 
-OPEN = "A,wait:900,Select,Start,Down,Down,A,wait:300,state,"
+OPEN = "A,wait:900,Select,Start,Down,Down,A,A,wait:300,state,"
 
 
 def add_and_play():
@@ -142,7 +142,7 @@ def add_and_play():
 
 def closed_when_hidden():
     """화면을 닫으면 접속을 받지 않고, 다시 열면 번호가 바뀐다"""
-    with Run(OPEN + "wait:900,B,wait:300,state,wait:3000,Start,Down,Down,A,wait:300,state,wait:2000,suspend,wait:300,state,wait:3000") as r:
+    with Run(OPEN + "wait:900,B,wait:300,state,wait:3000,Start,Down,Down,A,A,wait:300,state,wait:2000,suspend,wait:300,state,wait:3000") as r:
         at = r.url()
         assert r.ports() == {at[1]}
         idle = socket.create_connection(at[:2], timeout=5)
@@ -230,7 +230,7 @@ def slow_and_many():
 
 def first_run():
     """빈 카드: A로 열어 넣고 닫으면 목록이 나온다. 다시 켜도 남는다"""
-    with Run("A,wait:300,state,wait:1500,B,state,A,wait:900,state", lists=False) as r:
+    with Run("A,A,wait:300,state,wait:1500,B,state,A,wait:900,state", lists=False) as r:
         at = r.url()
         assert ask(at, "POST", at[2] + "/list", [("kind", "radio"), ("text", '#EXTINF:-1 tvg-id="one",하나\nhttp://p.invalid/1')])[0] == 303
         assert r.state(1)["tab"] == "1" and r.state(2)["ch"] == "radio:one" and r.state(2)["st"] == "playing", r.state(2)
@@ -238,6 +238,40 @@ def first_run():
         out = subprocess.run([BIN, "--mock", "--dir", r.dir, "--script", "state"], capture_output=True, timeout=30,
                              env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")).stdout.decode()
         assert "ch=radio:one" in out, out
+
+
+def list_address():
+    """목록의 주소를 넣으면 받는 동안 기다리는 페이지가 나오고, 다 받으면 결과가 나온다"""
+    with Run(OPEN + "wait:11000,B,wait:300,state") as r:
+        at = r.url()
+
+        def wait_page():
+            """기다리는 페이지가 끝날 때까지 다시 연다. 그동안 본 횟수와 마지막 페이지"""
+            seen, end = 0, time.time() + 8 * SLOW
+            while True:
+                s, page, _ = ask(at, "GET", at[2])
+                assert s == 200 and time.time() < end, page[:400]
+                if 'http-equiv="refresh"' not in page:
+                    return seen, page
+                assert "<textarea" not in page and at[2] + "/stop" in page
+                seen += 1
+                time.sleep(0.3)
+        url = "https://iptv-org.github.io/iptv/index.m3u"
+        assert ask(at, "POST", at[2] + "/add", [("kind", "tv"), ("url", url), ("name", ""), ("group", "")])[0] == 303
+        seen, page = wait_page()
+        assert seen and "iptv-org" in page and "note bad" not in page and 'class="note"' in page and url not in page and at[2] + "/refresh" in page, page[:900]
+        assert r.file("list-1.m3u").count("#EXTINF") == 5 and url in r.file("lists.json") and r.file("phone-tv.m3u") is None
+        assert 'class="note"' not in ask(at, "GET", at[2])[1]
+        assert ask(at, "POST", at[2] + "/add", [("kind", "tv"), ("url", "http://offline.invalid/my.m3u"), ("name", "거실")])[0] == 303
+        seen, page = wait_page()
+        assert "note bad" in page and "http://offline.invalid/my.m3u" in page and "거실" in page, page[:900]
+        assert ask(at, "POST", at[2] + "/refresh", [("id", "1")])[0] == 303
+        assert ask(at, "POST", at[2] + "/stop", [])[0] == 303
+        assert 'http-equiv="refresh"' not in ask(at, "GET", at[2])[1]
+        assert ask(at, "POST", at[2] + "/drop", [("id", "1")])[0] == 303
+        assert r.file("list-1.m3u") is None and "iptv-org" not in r.file("lists.json")
+        code, out = r.done()
+        assert code == 0 and "iptv-org" not in out and " list 1 channels=5" in out and " list 0 network" in out, out
 
 
 def port_taken():
@@ -256,9 +290,9 @@ def port_taken():
     s.close()
 
 
-tests = [add_and_play, closed_when_hidden, wrong_requests, slow_big_upload, slow_and_many, first_run]
+tests = [add_and_play, closed_when_hidden, wrong_requests, slow_big_upload, slow_and_many, first_run, list_address]
 bad = 0
-with concurrent.futures.ThreadPoolExecutor(6) as pool:
+with concurrent.futures.ThreadPoolExecutor(7) as pool:
     jobs = [(f.__name__, pool.submit(f)) for f in tests]
     concurrent.futures.wait([j for _, j in jobs])
     jobs.append((port_taken.__name__, pool.submit(port_taken)))      # 다른 시험이 8090을 잡았다 놓지 않을 때 한다

@@ -1,5 +1,6 @@
 // 화면과 네트워크 없이 도는 시험. 시각은 직접 넘긴다. 괄호의 번호는 지시서 08장 검수표다.
 #include "core/app.h"
+#include "core/countries.h"
 #include "core/json.h"
 #include "core/phone.h"
 #include "core/search.h"
@@ -7,6 +8,7 @@
 #include "core/text.h"
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <deque>
 #include <fstream>
 #include <memory>
@@ -35,6 +37,30 @@ struct FakePlayer : IPlayer
 	void push(PlayerEvent::Type t, uint64_t req, Err e = Err::None, std::string s = "") { q.push_back({t, req, e, s}); }
 };
 
+struct FakeFetcher : IFetcher
+{
+	std::string url;
+	Work work;
+	bool on = false;
+	int started = 0, stopped = 0;
+	size_t got = 0;
+	std::deque<std::pair<Result, std::string>> q;
+	void start(const std::string& u, size_t, Work w) override { url = u; work = std::move(w); on = true; started++; q.clear(); }
+	bool poll(Result& r) override
+	{
+		if (!on || q.empty()) return false;
+		on = false;
+		r = q.front().first;
+		if (r.err == Err::None && !r.tooBig && !r.binary) work(q.front().second);
+		q.clear();
+		return true;
+	}
+	size_t received() const override { return got; }
+	void cancel() override { if (on) stopped++; on = false; }
+	void answer(const std::string& text) { q.push_back({Result(), text}); }
+	void fail(Err e) { Result r; r.err = e; q.push_back({r, ""}); }
+};
+
 static std::string tempDir()
 {
 	char t[] = "/tmp/banana-air-test-XXXXXX";
@@ -56,6 +82,7 @@ struct Fixture
 	std::string dir = tempDir();
 	Storage storage{dir + "/banana/air"};
 	FakePlayer player;
+	FakeFetcher net;
 	std::unique_ptr<App> app;
 	int64_t now = 1000;
 	Fixture(int tv = 10, int radio = 8)
@@ -66,7 +93,7 @@ struct Fixture
 		launch();
 	}
 	~Fixture() { std::string c = "rm -rf '" + dir + "'"; if (dir.find("/tmp/banana-air-test-") == 0 && system(c.c_str())) {} }
-	void launch() { app.reset(new App(player, storage)); app->start(now); }
+	void launch() { app.reset(new App(player, storage, &net)); app->start(now); }
 	void press(std::initializer_list<Btn> bs) { for (Btn b : bs) { now += 50; app->button(b, now); } }
 	void run(int ms) { for (int t = 0; t < ms; t += 50) { now += 50; app->tick(now); } }
 	void playing() { player.push(PlayerEvent::FirstOutput, player.last()); run(50); }
@@ -616,7 +643,7 @@ static void testMenusAndExit()
 	EQ((int)g.app->modalItems().size(), lay::ModalRows);
 	g.tapRect(lay::modalRow(App::CreditsRow));
 	CHECK(g.app->modal() == Modal::Credits);
-	g.tapRect(lay::creditRow(2));		// 읽기만 하는 화면이라 눌러도 그대로
+	g.tapRect(lay::modalRow(3));		// 읽기만 하는 화면이라 눌러도 그대로
 	CHECK(g.app->modal() == Modal::Credits);
 	g.tapRect(lay::modalClose());
 	CHECK(g.app->modal() == Modal::None);
@@ -849,7 +876,7 @@ static void testPhone()
 	f.press({Btn::Down, Btn::A});
 	f.playing();
 	f.press({Btn::B});
-	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A});
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::A});
 	CHECK(f.app->modal() == Modal::Phone && f.st() == PlayState::Playing);
 	PhonePage page;
 	const std::string code = "abcd2345";
@@ -1044,7 +1071,7 @@ static void testPhone()
 
 	// 빈 카드에서 시작: A로 열고 넣은 뒤 B로 닫으면 그 채널이 보인다. 절전에 들어가면 닫힌다
 	Fixture g(0, 0);
-	g.press({Btn::A});
+	g.press({Btn::A, Btn::A});
 	CHECK(g.app->modal() == Modal::Phone);
 	page.answer(*g.app, code, post("/abcd2345/add", {{"kind", "radio"}, {"url", "http://p.invalid/fm"}, {"name", "FM"}}), g.now);
 	CHECK(!g.app->emptyLibrary() && g.app->modal() == Modal::Phone);
@@ -1062,7 +1089,7 @@ static void testPhone()
 
 	// 그대로 쓸 수 없는 주소는 저장하지 않고, 고친 주소를 보여 준 뒤 다시 보내게 한다
 	Fixture w(1, 0);
-	w.press({Btn::Start, Btn::Down, Btn::Down, Btn::A});
+	w.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::A});
 	HttpRequest open;
 	open.method = "GET";
 	open.path = "/abcd2345";
@@ -1107,7 +1134,7 @@ static void testPhone()
 
 	// 잘못 넣은 것을 지우고 다시 넣어도 닫을 때 그 채널로 간다
 	Fixture n(3, 0);
-	n.press({Btn::Start, Btn::Down, Btn::Down, Btn::A});
+	n.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::A});
 	page.answer(*n.app, code, post("/abcd2345/add", {{"kind", "radio"}, {"url", "http://p.invalid/typo"}}), n.now);
 	page.answer(*n.app, code, post("/abcd2345/clear", {}), n.now);
 	page.answer(*n.app, code, post("/abcd2345/add", {{"kind", "radio"}, {"url", "http://p.invalid/right"}}), n.now);
@@ -1116,7 +1143,7 @@ static void testPhone()
 	// 재생 화면에서 열어 여러 개를 넣으면 목록의 마지막에 넣은 것으로. 방송은 그대로 나온다
 	n.press({Btn::L, Btn::A});
 	n.playing();
-	n.press({Btn::Start, Btn::Down, Btn::Down, Btn::A});
+	n.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::A});
 	for (const char* u : {"http://p.invalid/x", "http://p.invalid/y", "http://p.invalid/z"})
 		page.answer(*n.app, code, post("/abcd2345/add", {{"kind", "radio"}, {"url", u}}), n.now);
 	n.app->deleteAdded(channelId(Kind::Radio, "", "http://p.invalid/z"), n.now);
@@ -1124,7 +1151,7 @@ static void testPhone()
 	CHECK(n.app->screen() == Screen::List && n.st() == PlayState::Playing);
 	EQ(n.cursorId(), channelId(Kind::Radio, "", "http://p.invalid/y"));
 	// 아무것도 넣지 않았으면 보던 화면으로
-	n.press({Btn::Select, Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::B});
+	n.press({Btn::Select, Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::A, Btn::B});
 	CHECK(n.app->screen() == Screen::Player);
 	// 남은 빈 휴대폰 파일이 있어도, 채널 파일이 잠깐 없을 때 기존 목록을 지킨다
 	n.app->clearAdded(n.now);
@@ -1199,9 +1226,633 @@ static void testPhone()
 
 	Fixture h(0, 0);
 	h.tapRect(lay::empty(0));
+	CHECK(h.app->modal() == Modal::Add);
+	h.tapRect(lay::modalRow(0));
 	CHECK(h.app->modal() == Modal::Phone);
 	h.tapRect(lay::modalClose());
 	CHECK(h.app->modal() == Modal::None);
+}
+
+// ---- 주소로 받은 목록
+
+static std::string entry(const std::string& id, const std::string& group, const std::string& name, const std::string& url, const std::string& more = "")
+{
+	return "#EXTINF:-1 tvg-id=\"" + id + "\" tvg-logo=\"https://logo.invalid/a.png\" group-title=\"" + group + "\"" + more + "," + name + "\n" + url + "\n";
+}
+
+// iptv-org의 목록과 같은 모양
+static std::string worldList()
+{
+	return "#EXTM3U x-tvg-url=\"https://epg.invalid/guide.xml\"\n"
+		+ entry("Alpha.kr@SD", "News", "알파 뉴스 (720p) [Not 24/7]", "https://a.invalid/1.m3u8")
+		+ entry("Beta.kr@HD", "Music;Culture", "Beta (1080p)", "https://a.invalid/2.m3u8")
+		+ entry("Gamma.jp@SD", "Animation;Kids", "ガンマ", "https://a.invalid/3.m3u8")
+		+ entry("Delta.fr@SD", "Undefined", "Delta", "https://a.invalid/4.m3u8")
+		+ entry("Echo.us@SD", "News", "Echo", "https://a.invalid/5.m3u8")
+		+ entry("Radio.us@SD", "News", "Old", "rtmp://a.invalid/6");
+}
+
+static void testListText()
+{
+	ParseResult p = parseM3u(worldList(), Kind::TV, "");
+	EQ(p.channels.size(), (size_t)5);
+	EQ(p.errors, 1);
+	EQ(p.channels[1].groupLabel(), std::string("Music, Culture"));
+	CHECK(p.channels[1].inGroup("Music") && p.channels[1].inGroup("Culture") && !p.channels[1].inGroup("Cult") && !p.channels[1].inGroup("Music;Culture"));
+	CHECK(p.channels[3].group.empty() && p.channels[3].inGroup(tr(S::GroupOther)));
+	EQ(countryOf(p.channels[2].id), std::string("jp"));
+	for (const char* id : {"tv:a.kr", "tv:kr@SD", "tv:a.KR@SD", "tv:a.kor@SD", "", "@", "tv:#0123456789abcdef"}) EQ(countryOf(id), std::string());
+	Channel own;
+	own.group = "Undefined";
+	p = parseM3u("#EXTINF:-1 tvg-id=\"x\" group-title=\"Undefined\",X\nhttp://a.invalid/x", Kind::TV, "");
+	EQ(p.channels[0].group, std::string("Undefined"));		// 사용자가 적은 그룹 이름은 그대로 둔다
+	for (const char* g : {";", " ; ; ", ";a", "a;;b "})
+	{
+		own.group = g;
+		CHECK(!own.groupLabel().empty() && own.groupLabel()[0] != ',');
+	}
+
+	// 방송을 여는 데 필요한 값. 속성과 다음 줄 가운데 다음 줄이 앞선다
+	p = parseM3u("#EXTINF:-1 tvg-id=\"a\" http-referrer=\"https://r.invalid/\" http-user-agent=\"UA, 1.0 (x)\",A\n#EXTVLCOPT:http-referrer=https://r2.invalid/\nhttp://a.invalid/a\n"
+		"#EXTINF:-1 tvg-id=\"b\",B\nhttp://a.invalid/b\n#EXTVLCOPT:http-user-agent=Only\n#EXTINF:-1 tvg-id=\"c\",C\nhttp://a.invalid/c\n"
+		"#EXTINF:-1 tvg-id=\"d\" http-referrer=\"한글\" http-user-agent=\"" + std::string(501, 'x') + "\",D\nhttp://a.invalid/d\n#EXTVLCOPT:network-caching=100\n#EXTVLCOPT:broken\n", Kind::TV, "");
+	EQ(p.channels.size(), (size_t)4);
+	CHECK(p.channels[0].referrer == "https://r2.invalid/" && p.channels[0].agent == "UA, 1.0 (x)" && p.channels[0].name == "A");
+	CHECK(p.channels[1].referrer.empty() && p.channels[1].agent.empty() && p.channels[2].agent == "Only");
+	CHECK(p.channels[3].referrer.empty() && p.channels[3].agent.empty());
+	for (Channel c : p.channels)
+	{
+		ParseResult again = parseM3u(m3uEntry(c), Kind::TV, "");
+		CHECK(again.channels.size() == 1 && again.channels[0].id == c.id && again.channels[0].referrer == c.referrer && again.channels[0].agent == c.agent && again.channels[0].url == c.url);
+	}
+	EQ(editEntries("#EXTINF:-1 tvg-id=\"a\",A\n#EXTVLCOPT:http-user-agent=X\nhttp://a.invalid/a\n#EXTVLCOPT:http-user-agent=Y\n#EXTINF:-1 tvg-id=\"b\",B\nhttp://a.invalid/b\n", Kind::TV, {{"tv:b", ""}}),
+		std::string("#EXTINF:-1 tvg-id=\"a\",A\n#EXTVLCOPT:http-user-agent=X\nhttp://a.invalid/a\n"));
+
+	// 채널 목록인지, 방송 하나의 재생목록인지
+	CHECK(isChannelList(worldList(), Kind::TV) && isChannelList(worldList(), Kind::Radio) && isChannelList(worldList().substr(0, 700), Kind::TV, 2));
+	CHECK(!isChannelList("#EXTM3U\n#EXT-X-TARGETDURATION:5\n#EXTINF:5,\na.ts\n#EXTINF:5,\nb.ts\n", Kind::TV));
+	CHECK(!isChannelList("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\na.m3u8\n", Kind::TV) && !isChannelList("", Kind::TV) && !isChannelList("http://a.invalid/live", Kind::TV));
+	const std::string mirrors = "#EXTM3U\n#EXTINF:-1,(#1) FM\nhttp://a.invalid/1\n#EXTINF:-1,(#2) FM\nhttp://a.invalid/2\n", one = "#EXTINF:-1 group-title=\"G\",A\nhttp://a.invalid/1\n";
+	CHECK(!isChannelList(mirrors, Kind::Radio) && isChannelList(mirrors, Kind::TV));
+	CHECK(isChannelList(one, Kind::TV) && !isChannelList(one, Kind::TV, 2));
+
+	// 주소
+	const std::string all = "https://iptv-org.github.io/iptv/index.m3u";
+	for (const char* u : {"https://iptv-org.github.io/iptv/index.m3u", "https://github.com/iptv-org/iptv", "https://github.com/iptv-org/iptv/", "https://www.github.com/iptv-org/iptv?tab=readme-ov-file#playlists", "https://iptv-org.github.io/iptv/", "https://iptv-org.github.io/", "https://iptv-org.github.io"})
+		EQ(listAddress(u), all);
+	EQ(listAddress("https://github.com/iptv-org/iptv/blob/master/streams/kr.m3u"), std::string("https://raw.githubusercontent.com/iptv-org/iptv/master/streams/kr.m3u"));
+	for (const char* u : {"https://github.com/iptv-org/epg", "http://a.invalid/b?u=https://github.com/iptv-org/iptv", "https://github.com.evil.invalid/iptv-org/iptv", "http://a.invalid", ""}) EQ(listAddress(u), std::string(u));
+	CHECK(mayBeList(all) && mayBeList("http://u:p@a.invalid:8080/get.php?username=u&password=p&type=m3u_plus&output=ts") && mayBeList("http://a.invalid/X.M3U?a=1"));
+	CHECK(!mayBeList("http://a.invalid/live.m3u8") && !mayBeList("http://a.invalid/") && !mayBeList("http://a.invalid/a.mp3?x=.m3u"));
+	EQ(iptvOrgList("kr"), std::string("https://iptv-org.github.io/iptv/countries/kr.m3u"));
+	auto label = [](const std::string& url, const std::string& name = "") { LinkedList l; l.url = url; l.name = name; return l.label(); };
+	setLang(Lang::Ko);
+	EQ(label(iptvOrgList("kr")), std::string("iptv-org · 대한민국"));
+	EQ(label(all), std::string("iptv-org · 모든 나라"));
+	EQ(label("https://iptv-org.github.io/iptv/languages/kor.m3u"), std::string("iptv-org · kor"));
+	setLang(Lang::En);
+	EQ(label("http://user:secret@a.invalid:8080/dir/my.m3u?token=secret"), std::string("a.invalid · my.m3u"));
+	EQ(label("http://a.invalid/get.php?username=u&password=secret&type=m3u"), std::string("a.invalid"));
+	EQ(label("http://a.invalid/x.m3u", "거실"), std::string("거실"));
+
+	std::vector<LinkedList> v(2), back;
+	v[0].id = 3; v[0].url = "http://a.invalid/\"q\".m3u"; v[0].name = "이름\t\"";
+	v[1].id = 7; v[1].url = all; v[1].kind = Kind::Radio;
+	CHECK(readLists(listsJson(v), back) && back.size() == 2 && back[0].url == v[0].url && back[0].name == v[0].name && back[1].id == 7 && back[1].kind == Kind::Radio);
+	CHECK(!readLists("[]", back) && !readLists("{", back) && back.empty());
+	CHECK(readLists("{\"lists\":[{\"id\":1,\"url\":\"rtsp://a\"},{\"id\":0,\"url\":\"http://a.invalid/\"},{\"id\":2,\"url\":\"http://a.invalid/\"},{\"id\":2,\"url\":\"http://b.invalid/\"},{\"url\":5},7]}", back) && back.size() == 1 && back[0].id == 2);
+
+	// 나라 이름과 순서
+	for (Lang l : {Lang::En, Lang::Zh, Lang::Ko})
+	{
+		setLang(l);
+		auto c = listedCountries();
+		CHECK(c.size() > 150 && std::is_sorted(c.begin(), c.end(), countryBefore));
+		if (l != Lang::En) EQ(c[0], std::string(l == Lang::Ko ? "kr" : "cn"));
+		std::unordered_set<std::string> seen;
+		for (auto& x : c) CHECK(x.size() == 2 && !countryName(x).empty() && seen.insert(countryName(x)).second);
+		int turns = 0;
+		std::unordered_set<int> used;
+		for (size_t i = 0; i < c.size(); i++) if (!i || countryInitial(c[i]) != countryInitial(c[i - 1])) { turns++; CHECK(used.insert((int)countryInitial(c[i])).second); }
+		CHECK(turns > 10 && turns < 30);
+		EQ(countryName("zq"), std::string("ZQ"));
+	}
+	EQ(countryName("uk"), std::string("영국"));
+	setLang(Lang::En);
+}
+
+static void testLists()
+{
+	Fixture f(3, 2);
+	const std::string url = "https://iptv-org.github.io/iptv/index.m3u", mine = read(f.storage.path("tv.m3u"));
+	App& a = *f.app;
+	std::vector<std::string> logs;
+	a.onList = [&](int id, Err e, int n) { logs.push_back(std::to_string(id) + " " + errKey(e) + " " + std::to_string(n)); };
+	f.press({Btn::A});
+	f.playing();
+	CHECK(a.importList(Kind::Radio, url, "", f.now) && a.importing() && f.net.url == url);
+	f.net.got = 1300 << 10;
+	f.run(100);
+	CHECK(a.toast().find("1.2 MB") != std::string::npos && a.importing() && a.channels().size() == 5);
+	CHECK(!a.importList(Kind::TV, "http://b.invalid/x.m3u", "", f.now) && f.net.started == 1);		// 한 번에 하나
+	EQ(a.toast(), std::string(tr(S::ListBusy)));
+	f.net.answer(worldList());
+	f.run(100);
+	CHECK(!a.importing() && a.imported().ok && a.channels().size() == 10 && f.st() == PlayState::Playing);
+	EQ(a.toast(), tr(S::ListDone, "5", "iptv-org · " + std::string(tr(S::AllCountries))));
+	CHECK(a.imported().text.find(tr(S::WebSkipped, 1)) != std::string::npos && a.issues().empty());
+	CHECK(a.lists().size() == 1 && a.lists()[0].kind == Kind::TV && a.listSize(a.lists()[0].id) == 5);
+	EQ(read(f.storage.path("list-1.m3u")), worldList());
+	CHECK(read(f.storage.path("tv.m3u")) == mine && access(f.storage.path("list-new.m3u").c_str(), F_OK) != 0);
+	EQ(logs.back(), std::string("1 none 5"));
+	CHECK(f.cursorId() == "tv:t1" && a.rows().size() == 8);		// 받는 동안 보던 자리는 그대로다
+	EQ(a.sourceName(*a.find("tv:Echo.us@SD")), a.lists()[0].label());
+	EQ(a.sourceName(*a.find("tv:t1")), std::string("tv.m3u"));
+
+	// 그룹: 사용자의 것이 먼저, 받은 것은 이름순, 그 뒤에 나라
+	auto names = [&] { std::string s; for (auto& g : f.app->groups()) s += g.name + ":" + std::to_string(g.count) + " "; return s; };
+	f.press({Btn::B});
+	EQ(names(), std::string("All groups:8 그룹1:2 그룹0:1 Animation:1 Culture:1 Kids:1 Music:1 News:2 Other:1 France:1 Japan:1 South Korea:2 United States:1 "));
+	f.press({Btn::Y});
+	CHECK(a.modal() == Modal::Groups && a.modalCursor() == 0);
+	auto jump = [&](Btn b, int to) { f.press({b}); EQ(f.app->modalCursor(), to); };
+	jump(Btn::R, 9); jump(Btn::R, 10); jump(Btn::R, 11); jump(Btn::R, 12); jump(Btn::R, 12);
+	jump(Btn::L, 11); jump(Btn::L, 10); jump(Btn::L, 9); jump(Btn::L, 0); jump(Btn::L, 0);
+	jump(Btn::R, 9); jump(Btn::R, 10); jump(Btn::R, 11);
+	f.press({Btn::A});
+	CHECK(a.modal() == Modal::None && a.rows().size() == 2 && a.groupName() == "South Korea");
+	f.press({Btn::Y});
+	EQ(a.modalCursor(), 11);
+	f.press({Btn::Up, Btn::Up, Btn::Up, Btn::Up, Btn::A});
+	EQ(a.groupName(), std::string("News"));
+	CHECK(a.rows().size() == 2 && f.cursorId() == "tv:Alpha.kr@SD");
+	f.press({Btn::Y, Btn::R, Btn::R, Btn::R, Btn::A, Btn::Down, Btn::X, Btn::A});
+	CHECK(f.player.url == "https://a.invalid/2.m3u8" && a.orderCount() == 2 && a.orderIndex() == 1);
+	f.playing();
+	f.press({Btn::L});
+	CHECK(f.player.url == "https://a.invalid/1.m3u8" && a.orderIndex() == 0);
+	f.playing();
+	a.shutdown();
+
+	// 다시 켜면 인터넷 없이 그대로 보인다
+	f.launch();
+	App& b = *f.app;
+	CHECK(b.channels().size() == 10 && b.groupName() == "South Korea" && b.favorite("tv:Beta.kr@HD") && f.net.started == 1);
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::A});	// 목록 다시 읽기는 사용자의 파일만 읽는다
+	CHECK(b.channels().size() == 10 && b.modal() == Modal::None && f.net.started == 1);
+	int id = b.lists()[0].id;
+
+	// 새로 받기: 실패하면 전의 것을 쓰고, 성공하면 바꾼다
+	struct { Err err; S text; } bad[] = {{Err::Network, S::ListFailed}, {Err::Timeout, S::ListFailed}, {Err::Denied, S::ListDenied}, {Err::NotFound, S::ListNotFound}, {Err::Tls, S::ErrTls}};
+	for (auto& x : bad)
+	{
+		CHECK(b.importList(Kind::TV, url, "", f.now));
+		f.net.fail(x.err);
+		f.run(100);
+		CHECK(!b.imported().ok && b.toast() == tr(x.text) && b.channels().size() == 10 && read(f.storage.path("list-1.m3u")) == worldList());
+	}
+	for (const char* text : {"", "<!DOCTYPE html><html><body>404</body></html>", "#EXTM3U\n#EXT-X-TARGETDURATION:5\n#EXTINF:5,\na.ts\n", "#EXTM3U\n"})
+	{
+		CHECK(b.importList(Kind::TV, url, "", f.now));
+		f.net.answer(text);
+		f.run(100);
+		CHECK(!b.imported().ok && b.toast() == tr(S::ListNone) && b.channels().size() == 10 && read(f.storage.path("list-1.m3u")) == worldList());
+	}
+	CHECK(b.importList(Kind::TV, url, "", f.now));
+	IFetcher::Result big;
+	big.tooBig = true;
+	f.net.q.push_back({big, ""});
+	f.run(100);
+	CHECK(b.toast() == tr(S::ListTooBig, 12) && b.lists().size() == 1);
+	CHECK(b.importList(Kind::TV, url, "", f.now));
+	f.net.answer(entry("Alpha.kr@SD", "News", "새 이름", "https://a.invalid/new.m3u8") + entry("t1", "x", "겹침", "https://a.invalid/dup"));
+	f.run(100);
+	CHECK(b.lists().size() == 1 && b.lists()[0].id == id && b.channels().size() == 6 && b.find("tv:Alpha.kr@SD")->name == "새 이름");
+	EQ(b.find("tv:t1")->url, std::string("https://example.invalid/t1"));		// 사용자의 파일이 앞선다
+	EQ(b.playback().channel().url, std::string("https://a.invalid/new.m3u8"));
+	EQ(names(), std::string("All groups:4 그룹1:2 그룹0:1 News:1 South Korea:1 "));
+
+	// 받는 중에 그만두기, 덮개 닫기, 앱 끄기
+	CHECK(b.importList(Kind::TV, "http://b.invalid/x.m3u", "", f.now));
+	b.cancelImport(f.now);
+	CHECK(!b.importing() && f.net.stopped == 1 && b.lists().size() == 1);
+	CHECK(b.importList(Kind::TV, "http://b.invalid/x.m3u", "", f.now));
+	b.suspend(f.now);
+	CHECK(!b.importing() && f.net.stopped == 2);
+	CHECK(b.importList(Kind::TV, "http://b.invalid/x.m3u", "거실", f.now));
+	f.net.answer(entry("Z.kr@SD", "", "Z", "https://z.invalid/z"));
+	f.run(100);
+	CHECK(b.lists().size() == 2 && b.lists()[1].id == 2 && b.lists()[1].label() == "거실" && access(f.storage.path("list-2.m3u").c_str(), F_OK) == 0);
+
+	// 지우기. 즐겨찾기는 남겨 두어 다시 받으면 돌아온다
+	f.press({Btn::A});
+	CHECK(b.dropList(1, f.now) && !b.dropList(1, f.now) && b.lists().size() == 1 && !b.find("tv:Alpha.kr@SD"));
+	CHECK(access(f.storage.path("list-1.m3u").c_str(), F_OK) != 0 && read(f.storage.path("lists.json")).find("index.m3u") == std::string::npos);
+	CHECK(b.importList(Kind::TV, url, "", f.now));
+	f.net.answer(worldList());
+	f.run(100);
+	CHECK(b.lists().size() == 2 && b.lists()[1].id == 3 && b.favorite("tv:Beta.kr@HD") && b.find("tv:Beta.kr@HD"));
+	b.shutdown();
+
+	// 망가진 lists.json은 남겨 두고 시작한다. 목록 파일이 없어진 목록은 0개로 보이고 새로 받을 수 있다
+	unlink(f.storage.path("list-3.m3u").c_str());
+	f.launch();
+	CHECK(f.app->lists().size() == 2 && f.app->listSize(3) == 0 && f.app->listSize(2) == 1);
+	write(f.storage.path("lists.json"), "{\"lists\": [");
+	f.launch();
+	CHECK(f.app->lists().empty() && f.app->channels().size() == 5 && read(f.storage.path("lists.broken-1.json")) == "{\"lists\": [");
+
+	// 쓸 수 없는 카드
+	chmod(f.storage.dir.c_str(), 0555);
+	if (access(f.storage.dir.c_str(), W_OK) != 0)
+	{
+		CHECK(f.app->importList(Kind::TV, url, "", f.now));
+		f.net.answer(worldList());
+		f.run(100);
+		CHECK(!f.app->imported().ok && f.app->toast() == tr(S::PhoneCantSave) && f.app->lists().empty() && f.app->channels().size() == 5);
+		f.launch();
+		int before = f.net.started;
+		CHECK(!f.app->importList(Kind::TV, url, "", f.now) && f.net.started == before);
+	}
+	chmod(f.storage.dir.c_str(), 0755);
+
+	// 너무 많은 목록
+	f.launch();
+	for (size_t i = 0; i <= MaxLists; i++)
+	{
+		bool ok = f.app->importList(Kind::Radio, "http://b.invalid/" + std::to_string(i) + ".m3u", "", f.now);
+		EQ(ok, i < MaxLists);
+		if (!ok) break;
+		f.net.answer(entry("n" + std::to_string(i), "", "N", "http://n.invalid/" + std::to_string(i)));
+		f.run(50);
+	}
+	CHECK(f.app->lists().size() == MaxLists && f.app->toast() == tr(S::ListsFull));
+	CHECK(f.app->importList(Kind::Radio, "http://b.invalid/0.m3u", "", f.now));		// 새로 받는 것은 된다
+}
+
+static void testListDialogs()
+{
+	// 빈 카드에서 버튼만으로: 채널 추가 → 나라 고르기 → 대한민국
+	Fixture f(0, 0);
+	App& a = *f.app;
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Left, Btn::B});
+	EQ((int)lang(), (int)Lang::Ko);
+	f.press({Btn::A, Btn::Down, Btn::A});
+	CHECK(a.modal() == Modal::Countries && a.modalCursor() == 1 && a.modalItems()[0] == tr(S::AllCountries) && a.modalItems()[1] == "대한민국" && a.modalCount() > 150);
+	f.press({Btn::R});
+	EQ(a.modalItems()[a.modalCursor()], std::string("가나"));
+	f.press({Btn::R});
+	EQ(a.modalItems()[a.modalCursor()], std::string("나미비아"));
+	CHECK(a.modalTop() == a.modalCursor());
+	f.press({Btn::L, Btn::L, Btn::A});
+	CHECK(f.net.url == "https://iptv-org.github.io/iptv/countries/kr.m3u" && a.modal() == Modal::Add && a.modalCursor() == 1 && a.modalCount() == 3);
+	f.net.got = 5 << 10;
+	f.run(600);
+	EQ(a.modalItems()[2], std::string("iptv-org · 대한민국\t5 KB"));
+	CHECK(a.toast().empty());		// 이 창에서는 그 줄에 나온다
+	f.press({Btn::Down, Btn::A});
+	CHECK(a.modal() == Modal::List && a.modalCount() == 1 && a.modalItems()[0] == tr(S::ListStop) && a.picked());
+	f.net.answer(entry("Alpha.kr@SD", "News", "알파", "https://a.invalid/1.m3u8") + entry("Beta.kr@SD", "News", "베타", "https://a.invalid/2.m3u8"));
+	f.run(100);
+	CHECK(a.modal() == Modal::List && a.modalCount() == 2 && a.modalItems()[0] == tr(S::Refresh) && a.picked() && a.picked()->id == 1);
+	f.press({Btn::B});
+	CHECK(a.modal() == Modal::Add && a.modalCursor() == 2);
+	EQ(a.modalItems()[2], "iptv-org · 대한민국\t" + tr(S::ChannelCount, 2));
+	f.press({Btn::B});
+	CHECK(a.modal() == Modal::None && a.rows().size() == 2 && f.cursorId() == "tv:Alpha.kr@SD");
+	CHECK(a.groups().size() == 2);		// 한 나라뿐이면 나라 항목은 없다
+
+	// 새로 받기를 그만두기
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::A, Btn::A});
+	CHECK(a.importing() && a.modal() == Modal::Add && a.modalCursor() == 2);
+	f.press({Btn::A, Btn::A});
+	CHECK(!a.importing() && a.lists().size() == 1 && a.toast() == tr(S::ListStopped) && a.modal() == Modal::Add);
+	// 받는 동안 다른 나라를 고르면 창을 닫지 않고 알려 준다
+	f.press({Btn::A, Btn::A, Btn::Up, Btn::A, Btn::Down, Btn::A});
+	CHECK(a.importing() && a.modal() == Modal::Countries && a.toast() == tr(S::ListBusy));
+	f.net.fail(Err::Network);
+	f.run(100);
+	CHECK(!a.importing() && a.toast() == tr(S::ListFailed) && a.modal() == Modal::Countries && a.channels().size() == 2);
+	f.press({Btn::B});
+	CHECK(a.modal() == Modal::Add && a.modalCursor() == 1);
+	// 새 목록을 받다가 실패하면 그 목록의 창에서 나온다
+	f.press({Btn::A, Btn::Up, Btn::A, Btn::Down, Btn::Down, Btn::A});
+	CHECK(a.modal() == Modal::List && a.picked() && a.modalCount() == 1);
+	f.net.fail(Err::Network);
+	f.run(100);
+	CHECK(a.modal() == Modal::Add && a.toast() == tr(S::ListFailed));
+
+	// 지우기: 취소에 초점, 터치로도
+	f.press({Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::A});
+	CHECK(a.modal() == Modal::DropList && a.asking() && a.modalCursor() == 0);
+	f.press({Btn::A});
+	CHECK(a.modal() == Modal::Add && a.modalCursor() == 2 && a.lists().size() == 1);
+	f.tapRect(lay::modalRow(2));
+	f.tapRect(lay::modalRow(1));
+	CHECK(a.modal() == Modal::DropList);
+	f.tapRect(lay::confirm(1));
+	CHECK(a.lists().empty() && a.emptyLibrary() && a.modal() == Modal::Add && a.modalCount() == 2);
+	f.tapRect(lay::modalClose());
+	CHECK(a.modal() == Modal::None);
+	f.tapRect(lay::empty(0));
+	f.tapRect(lay::modalRow(1));
+	f.tapRect(lay::modalClose());		// 한 단계씩 돌아간다
+	CHECK(a.modal() == Modal::Add);
+	f.press({Btn::B});
+	setLang(Lang::En);
+}
+
+static void testListsByPhone()
+{
+	Fixture f(2, 0);
+	App& a = *f.app;
+	PhonePage page;
+	const std::string code = "abcd2345", url = "https://iptv-org.github.io/iptv/index.m3u";
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::A});
+	auto get = [&] { HttpRequest r; r.method = "GET"; r.path = "/" + code; f.now += 50; return page.answer(a, code, r, f.now); };
+	auto send = [&](const char* what, std::initializer_list<std::pair<const char*, std::string>> v) {
+		HttpRequest r;
+		r.method = "POST"; r.path = "/" + code + "/" + what; r.type = "multipart/form-data; boundary=XX";
+		for (auto& p : v) r.body += std::string("--XX\r\nContent-Disposition: form-data; name=\"") + p.first + "\"\r\n\r\n" + p.second + "\r\n";
+		r.body += "--XX--\r\n";
+		f.now += 50;
+		return page.answer(a, code, r, f.now);
+	};
+	auto has = [](const HttpReply& r, const std::string& s) { return r.body.find(s) != std::string::npos; };
+
+	// 사용자가 넣은 바로 그 주소. 라디오를 골랐어도 TV로 넣는다
+	EQ(send("add", {{"kind", "radio"}, {"url", " " + url + "\n"}, {"name", ""}, {"group", ""}}).status, 303);
+	CHECK(a.importing() && f.net.url == url);
+	f.net.got = 2 << 20;
+	HttpReply r = get();
+	CHECK(has(r, "http-equiv=\"refresh\"") && has(r, "2.0 MB") && !has(r, "<textarea") && has(r, "/stop\""));
+	CHECK(has(get(), "http-equiv=\"refresh\""));
+	f.net.answer(worldList());
+	f.run(100);
+	r = get();
+	CHECK(!has(r, "http-equiv=\"refresh\"") && has(r, htmlText(tr(S::ListDone, "5", a.lists()[0].label()))) && has(r, htmlText(tr(S::WebSkipped, 1))) && !has(r, "note bad"));
+	CHECK(has(r, htmlText(tr(S::WebLists, 1))) && !has(r, "Echo") && has(r, htmlText(tr(S::WebCard, 2))) && !has(r, url));
+	CHECK(!has(get(), "class=\"note"));		// 결과는 한 번만
+	EQ(a.channels().size(), (size_t)7);
+
+	// 받지 못하면 적은 것을 돌려준다
+	EQ(send("add", {{"kind", "tv"}, {"url", "http://b.invalid/my.m3u"}, {"name", "거실 목록"}}).status, 303);
+	f.net.fail(Err::NotFound);
+	f.run(100);
+	r = get();
+	CHECK(has(r, "note bad") && has(r, htmlText(tr(S::ListNotFound))) && has(r, "http://b.invalid/my.m3u") && has(r, "거실 목록"));
+	CHECK(!has(get(), "거실 목록"));
+
+	// 방송 하나의 .m3u는 지금까지처럼 채널 하나로 넣는다. 글이 아니라 방송이 바로 와도 그렇다
+	send("add", {{"kind", "radio"}, {"url", "http://b.invalid/fm.m3u"}, {"name", "바나나 FM"}});
+	f.net.answer("#EXTM3U\n#EXTINF:-1,FM\nhttp://b.invalid/1\n#EXTINF:-1,FM\nhttp://b.invalid/2\n");
+	f.run(100);
+	r = get();
+	CHECK(has(r, htmlText(tr(S::PhoneAdded, "바나나 FM"))) && !has(r, "note bad") && a.lists().size() == 1 && a.channels().size() == 8);
+	CHECK(read(f.storage.path("phone-radio.m3u")).find("http://b.invalid/fm.m3u") != std::string::npos);
+	send("add", {{"kind", "radio"}, {"url", "http://b.invalid/raw.m3u"}, {"name", "Raw"}});
+	IFetcher::Result raw;
+	raw.binary = true;
+	f.net.q.push_back({raw, ""});
+	f.run(100);
+	CHECK(has(get(), htmlText(tr(S::PhoneAdded, "Raw"))) && a.channels().size() == 9);
+	send("add", {{"kind", "radio"}, {"url", "http://b.invalid/raw.m3u"}});
+	f.net.answer("http://b.invalid/1");
+	f.run(100);
+	CHECK(has(get(), htmlText(tr(S::WebDup, "Raw"))) && a.channels().size() == 9);
+
+	// 소개 페이지의 주소, 목록 칸에 붙여넣은 주소
+	send("add", {{"kind", "tv"}, {"url", "https://github.com/iptv-org/iptv"}});
+	CHECK(a.importing() && f.net.url == url && a.incoming().id == 1);
+	send("stop", {});
+	CHECK(!a.importing() && has(get(), htmlText(tr(S::ListStopped))));
+	EQ(send("list", {{"kind", "tv"}, {"text", "https://iptv-org.github.io/iptv/countries/jp.m3u"}}).status, 303);
+	CHECK(a.importing() && f.net.url == "https://iptv-org.github.io/iptv/countries/jp.m3u");
+	CHECK(has(send("add", {{"kind", "tv"}, {"url", "http://b.invalid/other.m3u"}}), htmlText(tr(S::ListBusy))));
+	f.net.answer(entry("Gamma.jp@SD", "Kids", "ガンマ", "https://a.invalid/3.m3u8"));
+	f.run(100);
+	get();
+	CHECK(a.lists().size() == 2 && a.channels().size() == 9);		// 이미 있는 채널은 한 번만 보인다
+
+	// 새로 받기와 지우기
+	EQ(send("refresh", {{"id", "2"}}).status, 303);
+	CHECK(a.importing() && a.incoming().id == 2);
+	f.net.answer(entry("Gamma.jp@SD", "Kids", "ガンマ", "https://a.invalid/3.m3u8") + entry("New.jp@SD", "Kids", "新", "https://a.invalid/9.m3u8"));
+	f.run(100);
+	CHECK(has(get(), "note") && a.channels().size() == 10);
+	std::string gone = a.lists()[1].label();
+	send("drop", {{"id", "2"}});
+	CHECK(has(get(), htmlText(tr(S::ListDeleted, gone))) && a.lists().size() == 1 && a.channels().size() == 9);
+	for (const char* id : {"2", "", "x", "-1"}) { send("drop", {{"id", id}}); send("refresh", {{"id", id}}); }
+	CHECK(a.lists().size() == 1 && !a.importing());
+	// 기기에서 창을 닫으면 방금 넣은 것이 보인다
+	f.press({Btn::B});
+	CHECK(a.modal() == Modal::None && a.channels().size() == 9);
+}
+
+static void testListPlayed()
+{
+	// 목록의 주소를 채널 하나로 넣어 두었던 경우: 재생하면 목록으로 바뀐다
+	Fixture f(2, 0);
+	App* a = f.app.get();
+	const std::string url = "https://iptv-org.github.io/iptv/index.m3u";
+	auto put = [&] { Channel c; c.url = url; c.id = channelId(c.kind, "", url); f.app->addChannels({c}, f.now); return c.id; };
+	std::string id = put();
+	f.press({Btn::Down, Btn::Down, Btn::X, Btn::A});
+	EQ(f.player.opened.back().second, id);
+	f.player.push(PlayerEvent::Error, f.player.last(), Err::List);
+	f.run(100);
+	CHECK(f.st() == PlayState::Failed && a->playback().retry() == 0 && a->importing() && f.net.url == url && a->screen() == Screen::Player);
+	EQ(a->status(), std::string(tr(S::ErrList)));
+	f.net.answer(worldList());
+	f.run(100);
+	CHECK(f.st() == PlayState::Idle && a->screen() == Screen::List && a->channels().size() == 7 && !a->find(id) && a->lists().size() == 1);
+	CHECK(f.cursorId() == "tv:Alpha.kr@SD" && a->state().favorites.empty() && read(f.storage.path("phone-tv.m3u")) == "#EXTM3U\n");
+	f.press({Btn::A});
+	EQ(f.player.url, std::string("https://a.invalid/1.m3u8"));
+	f.playing();
+
+	// 그사이 다른 방송을 고르면 그 방송을 방해하지 않는다. 사용자의 파일에 적힌 것은 파일을 바꾸지 않는다
+	write(f.storage.path("tv.m3u"), list("t", 2) + "#EXTINF:-1,목록\n" + url + "\n");
+	f.launch();
+	a = f.app.get();
+	const std::string mine = read(f.storage.path("tv.m3u"));
+	f.press({Btn::Up, Btn::Up, Btn::Up, Btn::Up, Btn::Up, Btn::Up, Btn::Up, Btn::Down, Btn::Down, Btn::A});
+	EQ(f.player.opened.back().second, id);
+	f.player.push(PlayerEvent::Error, f.player.last(), Err::List);
+	f.run(100);
+	CHECK(a->importing() && a->incoming().id == 1);
+	f.press({Btn::Select, Btn::Up, Btn::A});
+	f.playing();
+	f.net.answer(worldList());
+	f.run(100);
+	CHECK(f.st() == PlayState::Playing && a->playback().channel().id == "tv:t2" && a->screen() == Screen::Player && a->lists().size() == 1);
+	EQ(read(f.storage.path("tv.m3u")), mine);
+	// 받지 못하면 실패한 채로 이유를 보여 준다
+	f.press({Btn::R});
+	EQ(f.player.opened.back().second, id);
+	f.player.push(PlayerEvent::Error, f.player.last(), Err::List);
+	f.run(50);
+	f.net.fail(Err::Network);
+	f.run(100);
+	CHECK(f.st() == PlayState::Failed && a->toast() == tr(S::ListFailed) && a->find(id));
+}
+
+// 목록을 받는 동안 사용자가 다른 일을 하는 경우
+static void testListMeanwhile()
+{
+	const std::string url = "https://iptv-org.github.io/iptv/index.m3u";
+	Fixture f(3, 2);
+	App& a = *f.app;
+	auto begin = [&](const std::string& u) { CHECK(a.importList(Kind::TV, u, "", f.now)); };
+	auto end = [&](const std::string& text) { f.net.answer(text); f.run(100); };
+	begin(url);
+	end(worldList());
+	EQ(a.channels().size(), (size_t)10);
+
+	// 검색과 그룹 창이 열려 있으면 닫은 뒤에 바꾼다. 줄이 가리키는 채널이 그사이 달라지지 않는다
+	f.press({Btn::Start, Btn::A});
+	f.tapRect(lay::findKey(a.modalRows(), (int)a.finder().keys().find(U'E')));
+	CHECK(a.modal() == Modal::Search && a.finder().text() == "E" && !a.finder().found().empty());
+	size_t hits = a.finder().found().size();
+	begin(url);
+	end(entry("Only.kr@SD", "Solo", "Only", "https://a.invalid/only"));
+	CHECK(a.importing() && a.channels().size() == 10 && a.finder().found().size() == hits);
+	f.press({Btn::B});
+	f.run(100);
+	CHECK(!a.importing() && a.modal() == Modal::None && a.channels().size() == 6 && a.lists().size() == 1);
+	f.press({Btn::Y, Btn::Down});
+	std::string group = a.groupName();
+	begin(url);
+	end(worldList());
+	CHECK(a.importing() && a.modal() == Modal::Groups && a.channels().size() == 6);
+	f.press({Btn::A});
+	f.run(100);
+	CHECK(!a.importing() && a.channels().size() == 10 && a.groupName() != group && a.groupName() == a.groups()[1].name && a.modal() == Modal::None);
+
+	// 새로 받은 뒤 창을 닫아도 보던 탭, 그룹, 커서가 그대로다
+	std::string at = f.cursorId();
+	group = a.groupName();
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::A, Btn::A});
+	CHECK(a.importing() && a.modal() == Modal::Add);
+	end(worldList());
+	CHECK(!a.importing());
+	f.press({Btn::B});
+	CHECK(a.modal() == Modal::None && f.cursorId() == at && a.groupName() == group);
+
+	// 새 목록의 줄에 커서가 있는데 받지 못하면 있는 줄로 돌아온다
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::A, Btn::Down, Btn::A, Btn::Down, Btn::Down});
+	CHECK(a.importing() && a.modal() == Modal::Add && a.modalCursor() == 3 && a.modalCount() == 4);
+	f.net.fail(Err::Network);
+	f.run(100);
+	CHECK(a.modal() == Modal::Add && a.modalCursor() == 2 && a.modalCount() == 3);
+	f.press({Btn::Up, Btn::A, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::A});
+	CHECK(a.modal() == Modal::List && a.picked() && a.importing());
+	a.suspend(f.now);
+	CHECK(!a.importing() && a.modal() == Modal::Add && a.modalCursor() == 2);
+	f.press({Btn::A});
+	CHECK(a.modal() == Modal::List && a.picked() && a.picked()->id == 1);
+	f.press({Btn::B, Btn::B});
+
+	// 재생하다 목록인 것을 안 뒤 다른 탭을 보고 있으면 그 자리를 지킨다
+	Channel c;
+	c.url = "http://b.invalid/more.m3u";
+	c.id = channelId(c.kind, "", c.url);
+	a.addChannels({c}, f.now);
+	f.press({Btn::Start, Btn::B, Btn::A});		// 창을 닫으면 방금 넣은 채널에 커서가 간다
+	EQ(f.player.opened.back().second, c.id);
+	f.player.push(PlayerEvent::Error, f.player.last(), Err::List);
+	f.run(100);
+	CHECK(a.importingCurrent());
+	f.press({Btn::Select, Btn::R, Btn::Down});
+	CHECK(a.tab() == Tab::Radio && f.cursorId() == "radio:r2");
+	end(entry("Zed.fr@SD", "News", "Zed", "https://z.invalid/z") + entry("Yot.fr@SD", "News", "Yot", "https://z.invalid/y"));
+	CHECK(!a.importing() && !a.importingCurrent() && a.tab() == Tab::Radio && f.cursorId() == "radio:r2" && a.find("tv:Zed.fr@SD") && !a.find(c.id) && !a.playback().hasChannel());
+
+	// 휴대폰에서: 추가를 두 번 눌러도 기다리는 페이지로 간다. 창을 닫은 뒤에 들어온 방송 하나는 커서를 옮기지 않는다
+	PhonePage page;
+	auto post = [&](const char* what, std::initializer_list<std::pair<const char*, std::string>> v) {
+		HttpRequest r;
+		r.method = "POST"; r.path = std::string("/abcd2345/") + what; r.type = "multipart/form-data; boundary=XX";
+		for (auto& p : v) r.body += std::string("--XX\r\nContent-Disposition: form-data; name=\"") + p.first + "\"\r\n\r\n" + p.second + "\r\n";
+		r.body += "--XX--\r\n";
+		return page.answer(a, "abcd2345", r, f.now += 50);
+	};
+	auto get = [&] { HttpRequest r; r.method = "GET"; r.path = "/abcd2345"; return page.answer(a, "abcd2345", r, f.now += 50).body; };
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::A});
+	int started = f.net.started;
+	for (int i = 0; i < 2; i++) EQ(post("add", {{"kind", "tv"}, {"url", "http://b.invalid/two.m3u"}}).status, 303);
+	CHECK(f.net.started == started + 1 && get().find("note bad") == std::string::npos);
+	// 이름이 UTF-8이 아닌 채널도 넣고, 뺐다고 말하지 않는다
+	end("#EXTINF:-1 tvg-id=\"K.kr@SD\" group-title=\"G\",\xB9\xD9\nhttp://b.invalid/k\n#EXTINF:-1 tvg-id=\"L.kr@SD\" group-title=\"G\",L\nrtmp://b.invalid/l\n" + entry("M.kr@SD", "G", "M", "http://b.invalid/m1") + entry("M.kr@SD", "G", "M HD", "http://b.invalid/m2"));
+	std::string body = get();
+	CHECK(a.find("tv:K.kr@SD") && body.find(htmlText(tr(S::WebSkipped, 1))) != std::string::npos && body.find(htmlText(tr(S::BadUtf8))) != std::string::npos && body.find(htmlText(tr(S::WebRepeat, 1))) != std::string::npos);
+	post("add", {{"kind", "radio"}, {"url", "http://b.invalid/one.m3u"}, {"name", "One"}});
+	f.press({Btn::B});
+	CHECK(a.importing() && a.modal() == Modal::None && a.tab() == Tab::TV);
+	end("http://b.invalid/stream");
+	CHECK(!a.importing() && a.find(channelId(Kind::Radio, "", "http://b.invalid/one.m3u")));
+	f.press({Btn::Y, Btn::Down, Btn::A});
+	CHECK(a.tab() == Tab::TV);
+
+	// 받은 목록에 있는 채널을 직접 넣으면 사용자의 것이 되고, 그 목록을 지워도 남는다
+	Channel mine;
+	mine.url = "https://mine.invalid/alpha";
+	mine.name = "내 알파";
+	mine.id = "tv:Alpha.kr@SD";
+	App::Added r = a.addChannels({mine}, f.now);
+	CHECK(r.added == 1 && a.find(mine.id)->url == mine.url && a.isAdded(*a.find(mine.id)));
+	Channel same;
+	same.url = "https://a.invalid/5.m3u8";
+	same.id = channelId(same.kind, "", same.url);
+	r = a.addChannels({same}, f.now);
+	CHECK(r.added == 1 && a.find("tv:Echo.us@SD")->name == "Echo" && a.isAdded(*a.find("tv:Echo.us@SD")));
+	r = a.addChannels({same}, f.now);
+	CHECK(r.added == 0 && r.same == 1);
+	while (!a.lists().empty()) CHECK(a.dropList(a.lists()[0].id, f.now));
+	CHECK(a.find("tv:Echo.us@SD") && a.find(mine.id)->name == "내 알파" && !a.find("tv:Beta.kr@HD"));
+}
+
+static void testBigList()
+{
+	// 만 개가 넘는 목록에서도 버튼 하나에 걸리는 시간이 짧아야 한다
+	static const char* const lands[] = {"us", "in", "ru", "kr", "jp", "cn", "fr", "de", "br", "uk"};
+	std::string text = "#EXTM3U\n";
+	for (int i = 0; i < 11500; i++)
+		text += entry("Channel" + std::to_string(i) + "." + lands[i % 10] + "@SD", (i % 3 ? "News;G" : "G") + std::to_string(i % 97), "Channel " + std::to_string(i) + " (720p)", "https://cdn" + std::to_string(i % 50) + ".invalid/live/" + std::to_string(i) + "/index.m3u8");
+	Fixture f(5, 3);
+	auto clock = [] { timespec t; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return t.tv_sec * 1000.0 + t.tv_nsec / 1e6; };
+	std::string said;
+	double worst = 0;
+	auto time = [&](const char* what, bool button, const std::function<void()>& go) {
+		double t = clock();
+		go();
+		t = clock() - t;
+		char s[80];
+		snprintf(s, sizeof s, "%s%s %.1f", said.empty() ? "" : ", ", what, t);
+		said += s;
+		if (button) worst = std::max(worst, t);
+	};
+	CHECK(f.app->importList(Kind::TV, "http://b.invalid/big.m3u", "", f.now));
+	f.net.answer(text);
+	time("읽고 저장", false, [&] { f.run(50); });
+	EQ(f.app->rows().size(), (size_t)11505);
+	time("그룹 창", true, [&] { f.press({Btn::Y}); f.app->modalItems(); });
+	time("나라 고르기", true, [&] { f.press({Btn::R, Btn::A}); });
+	EQ(f.app->rows().size(), (size_t)1150);
+	f.press({Btn::Y, Btn::Left, Btn::Left, Btn::Left, Btn::Left, Btn::Left, Btn::Left, Btn::Left, Btn::Left, Btn::Left, Btn::Left, Btn::Left, Btn::Left, Btn::Left, Btn::Left, Btn::Left, Btn::Left, Btn::Left, Btn::A});
+	EQ(f.app->rows().size(), (size_t)11505);
+	time("재생", true, [&] { f.press({Btn::Right, Btn::A}); });
+	time("첫 출력", true, [&] { f.playing(); f.app->canStep(); f.app->orderIndex(); });
+	time("다음 채널", true, [&] { f.press({Btn::R}); f.app->canStep(); });
+	time("즐겨찾기", true, [&] { f.press({Btn::X}); });
+	time("검색 열기", true, [&] { f.press({Btn::Start, Btn::A}); });
+	time("검색 한 글자", true, [&] { f.press({Btn::A}); });
+	f.app->shutdown();
+	time("다시 켜기", false, [&] { f.launch(); });
+	EQ(f.app->rows().size(), (size_t)11505);
+	printf("채널 11508개(ms): %s\n", said.c_str());
+	CHECK(worst < 1500);
 }
 
 static void testSuspendAndScreenOff()
@@ -1763,7 +2414,7 @@ static void testSleep()
 	open();
 	f.press({Btn::Right, Btn::B});
 	from = f.now - 50;
-	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A});
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::A});
 	CHECK(f.app->modal() == Modal::Phone);
 	at(15 * Minute);
 	CHECK(f.app->panelsOff() == PanelsOff::Both && f.app->modal() == Modal::None);
@@ -1794,6 +2445,13 @@ int main()
 	testSleep();
 	testHttp();
 	testPhone();
+	testListText();
+	testLists();
+	testListDialogs();
+	testListsByPhone();
+	testListPlayed();
+	testListMeanwhile();
+	testBigList();
 	testSuspendAndScreenOff();
 	printf("%d개 확인, %d개 실패\n", checks, fails);
 	return fails ? 1 : 0;

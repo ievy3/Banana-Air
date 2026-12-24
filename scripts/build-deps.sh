@@ -41,6 +41,10 @@ patch_src tls.h '{ .i64 = 1 }, 0, 1, .flags = TLS_OPTFL }, \' '/"tls_verify"/s/{
 patch_src tls_mbedtls.c 'if (!shr->listen) {' 's/if (!shr->listen && !shr->numerichost) {/if (!shr->listen) {/'
 # 리디렉션도 http, https만 따라간다. 원래는 ftp:// 같은 주소도 HTTP로 바꿔 연다
 patch_src http.c 'return AVERROR(EPERM); /* banana-air */' '/if (redirects++ >= MAX_REDIRECTS)/i\        if (strncmp(s->new_location, "http://", 7) \&\& strncmp(s->new_location, "https://", 8))\n            return AVERROR(EPERM); /* banana-air */'
+# 나누어 보내는(chunked) 응답이 도중에 끊기면 오류로 알린다. 원래는 끝까지 받은 것과 구별되지 않아 반쪽 목록을 다 받은 것으로 안다.
+# 길이를 알려 주지 않고 연결을 닫아 끝내는 응답은 거꾸로 정상으로 끝낸다
+patch_src http.c 'return err == AVERROR_EOF ? AVERROR(EIO) : err;' '/char line\[32\];/,/skip CR LF from last chunk/s/return err;/return err == AVERROR_EOF ? AVERROR(EIO) : err;/'
+patch_src http.c '(s->chunksize != UINT64_MAX || target_end != UINT64_MAX) && s->off < target_end' '/if ((!len || len == AVERROR_EOF) &&/{n;s/(!s->willclose || s->chunksize == UINT64_MAX)/(s->chunksize != UINT64_MAX || target_end != UINT64_MAX)/}'
 # 이전 연결을 정리하는 동안 새 연결을 열 수 있어서 스레드 잠금이 필요하다
 python3 "$B/src/mbedtls/scripts/config.py" -f "$B/src/mbedtls/include/mbedtls/mbedtls_config.h" set MBEDTLS_THREADING_C
 python3 "$B/src/mbedtls/scripts/config.py" -f "$B/src/mbedtls/include/mbedtls/mbedtls_config.h" set MBEDTLS_THREADING_PTHREAD

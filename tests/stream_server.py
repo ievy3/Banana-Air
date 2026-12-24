@@ -61,6 +61,16 @@ def live(name, prefix="", key=""):
     return "\n".join(out) + "\n"
 
 
+def channels(name, n=2):
+    """채널 목록. 앞의 둘은 정해진 Referer와 User-Agent를 보내야 열린다"""
+    at = f"http://localhost:{HTTP}/c/{name}/need/"
+    out = ["#EXTM3U", '#EXTINF:-1 tvg-id="One.kr@SD" http-referrer="https://ref.invalid/" http-user-agent="Banana Test, 1.0" group-title="News;Music",하나 (720p)', at + "tv360/live.m3u8",
+           '#EXTINF:-1 tvg-id="Two.jp@SD" group-title="Undefined",둘', "#EXTVLCOPT:http-referrer=https://ref.invalid/", "#EXTVLCOPT:http-user-agent=Banana Test, 1.0", at + "tv.ts"]
+    for i in range(2, n):
+        out += [f'#EXTINF:-1 tvg-id="Ch{i}.{("us", "in", "kr", "fr")[i % 4]}@SD" tvg-logo="https://logo.invalid/{i}.png" group-title="G{i % 30}",채널 {i} (1080p) [Not 24/7]', f"https://cdn{i % 90}.example.invalid/live/channel{i}/playlist.m3u8"]
+    return "\n".join(out) + "\n"
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -129,10 +139,69 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def route(self, port, path, hit):
         m3u, ts = "application/vnd.apple.mpegurl", "video/mp2t"
         parts = path.strip("/").split("/")
+        name = parts[1] if parts[0] == "c" else ""
         # /<영상>/live.m3u8, /<영상>/000.ts. 앞에 /c/<아무 이름>을 붙이면 시험별로 기록이 나뉜다
         if parts[0] == "c":
             parts = parts[2:]
         base = parts[0]
+        if base == "need":          # 정해진 머리글이 없으면 거부한다
+            if (self.headers.get("Referer"), self.headers.get("User-Agent")) != ("https://ref.invalid/", "Banana Test, 1.0"):
+                return self.body("no", "text/plain", 403)
+            parts = parts[1:]
+            base = parts[0]
+        # 채널 목록. 재생기가 먼저 열어 목록인 것을 알고, 그다음 요청이 목록을 받는 것이다
+        if base == "list.m3u" or base.startswith("list-") and hit == 1:
+            return self.body(channels(name), "audio/x-mpegurl")
+        if base == "big.m3u":
+            return self.body(channels(name, 11500), "audio/x-mpegurl")
+        if base == "list-cut":
+            data = channels(name, 500).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data[:len(data) // 2])
+            self.close_connection = True
+            return
+        if base in ("list-chunk", "list-part", "list-half", "list-open"):   # 나누어 보내기: 끝까지, 조각 사이에서 끊김, 조각 안에서 끊김. open은 길이 없이 보내고 닫기
+            data = channels(name, 500).encode()
+            self.send_response(200)
+            self.send_header("Connection", "close")
+            if base != "list-open":
+                self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            self.close_connection = True
+            if base == "list-open":
+                return self.wfile.write(data)
+            for i in range(0, len(data) if base == "list-chunk" else len(data) // 2, 4000):
+                piece = data[i:i + 4000]
+                self.wfile.write(b"%x\r\n%s\r\n" % (len(piece), piece))
+            self.wfile.write(b"0\r\n\r\n" if base == "list-chunk" else b"fa0\r\n#EXTINF:-1,Half" if base == "list-half" else b"")
+            return
+        if base == "list-huge":     # 길이를 알려 주지 않고 13MB
+            self.send_response(200)
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+            for _ in range(13):
+                self.wfile.write(b"# " + b"x" * ((1 << 20) - 3) + b"\n")
+            return
+        if base == "list-slow":
+            data = channels(name, 5000).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            for i in range(0, len(data), 2000):
+                self.wfile.write(data[i:i + 2000])
+                time.sleep(0.1)
+            return
+        if base == "list-https":
+            return self.go(f"https://localhost:{GOOD}/c/{name}/list.m3u")
+        if base == "list-tls":
+            return self.go(f"https://localhost:{SELF}/c/{name}/list.m3u")
+        if base == "list-file":
+            return self.go("file:///etc/passwd")
+        if base == "list-403":
+            return self.body("no", "text/plain", 403)
         if base in SEGS and len(parts) == 2:
             if parts[1] == "live.m3u8":
                 return self.body(live(base), m3u)

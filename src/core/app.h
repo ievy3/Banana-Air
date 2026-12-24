@@ -1,18 +1,21 @@
 // 앱의 상태와 조작. 화면을 그리는 코드와 SDL을 모르고, 시각은 밖에서 받는다.
 #pragma once
 #include "cue.h"
+#include "fetcher.h"
 #include "layout.h"
+#include "lists.h"
 #include "playback.h"
 #include "search.h"
 #include "state.h"
 #include <functional>
+#include <memory>
 #include <unordered_map>
 
 namespace ba
 {
 	enum class Btn { None, A, B, X, Y, L, R, Up, Down, Left, Right, Start, Select };
 	enum class Screen { List, Player };
-	enum class Modal { None, Menu, Groups, Detail, Settings, Report, Exit, Phone, Delete, Credits, Search };
+	enum class Modal { None, Menu, Groups, Detail, Settings, Report, Exit, Phone, Delete, Credits, Search, Add, Countries, List, DropList };
 	enum class Touch { Down, Move, Up };
 	enum class PanelsOff { None, Bottom, Both };
 
@@ -21,7 +24,7 @@ namespace ba
 	class App
 	{
 	public:
-		App(IPlayer& player, Storage& storage);
+		App(IPlayer& player, Storage& storage, IFetcher* fetcher = nullptr);	// fetcher가 없으면 목록을 받지 않는다
 
 		void start(int64_t now);
 		void button(Btn b, int64_t now);
@@ -48,14 +51,17 @@ namespace ba
 		Tab tab() const { return st.tab; }
 		const std::string& group() const { return st.tabs[(int)st.tab].group; }	// 빈 값은 전체
 		std::string groupName() const { return group().empty() ? tr(S::GroupAll) : groupLabel(group()); }
-		std::vector<Group> groups() const;		// 첫 항목은 전체
+		const std::vector<Group>& groups() const;		// 첫 항목은 전체. 나라가 여럿이면 나라별 항목이 뒤에 이어진다
+		bool chosen(const Group& g) const;				// 지금 거르고 있는 그룹인지
 		bool favorite(const std::string& id) const;
 		bool isCurrent(const Channel& c) const { return pb.hasChannel() && pb.channel().id == c.id; }
 		const Playback& playback() const { return pb; }
 		bool canStep() const;
-		int orderIndex() const, orderCount() const;
+		int orderIndex() const { countOrder(); return orderAt; }
+		int orderCount() const { countOrder(); return orderN; }
 		Screen screen() const { return scr; }
 		Modal modal() const { return mod; }
+		bool asking() const { return mod == Modal::Exit || mod == Modal::Delete || mod == Modal::DropList; }	// 할지 말지 묻는 창
 		int modalCursor() const { return modCur; }
 		int modalTop() const { return modTop; }
 		std::vector<std::string> modalItems() const;	// 검색 결과는 finder()에 있다
@@ -64,6 +70,7 @@ namespace ba
 		const Search& finder() const { return look; }
 		int letter() const { return keysOn ? keyCur : -1; }		// 검색 자판의 커서. 결과에 있으면 -1
 		const Channel* detail() const { return detailSet ? &detailCh : nullptr; }
+		std::string sourceName(const Channel& c) const;		// 어느 목록에서 왔는지
 		const std::vector<Issue>& issues() const { return problems; }
 		const State& state() const { return st; }
 		const std::string& toast() const { return toastText; }
@@ -96,6 +103,23 @@ namespace ba
 		bool deleteAdded(std::string id, int64_t now);	// 목록 안의 글을 넘겨도 되게 값으로 받는다
 		bool clearAdded(int64_t now);
 		bool isAdded(const Channel& c) const;	// 지금 목록에서 휴대폰 파일에 있는 채널인지
+
+		// ---- 주소로 받은 목록. 받은 글을 카드에 두므로 인터넷 없이도 보이고, 새로 받다가 실패하면 전의 것을 그대로 쓴다
+		const std::vector<LinkedList>& lists() const { return links; }
+		int listSize(int id) const;							// 그 목록의 채널 수
+		const LinkedList* picked() const;					// 창에서 고른 목록
+		// 받기 시작한다. 같은 주소의 목록이 있으면 새로 받는 것이다. one이 있으면, 받아 보니 목록이 아닐 때 채널 하나로 넣는다
+		bool importList(Kind kind, const std::string& url, const std::string& name, int64_t now, const Channel* one = nullptr);
+		void cancelImport(int64_t now);
+		bool dropList(int id, int64_t now);
+		bool importing() const { return coming.on; }
+		const LinkedList& incoming() const { return coming.list; }
+		bool importingCurrent() const { return coming.on && pb.hasChannel() && coming.from == pb.channel().id; }	// 재생하려던 주소가 목록이어서 받는 중
+		std::string progress() const;						// 지금까지 받은 양
+		struct Imported { bool ok = true; std::string text; };
+		const Imported& imported() const { return arrived; }	// 마지막으로 받은 결과
+		std::function<void(int id, Err e, int channels)> onList;	// 기록용
+		static constexpr int AddRows = 2;		// 채널 추가 창에서 목록보다 앞에 있는 줄
 		// 휴대폰으로 열 주소. 기기가 Wi-Fi에 연결되어 있지 않으면 빈 값
 		void setPhone(const std::string& url) { if (url != phoneUrl) { phoneUrl = url; rev++; } }
 		const std::string& phone() const { return phoneUrl; }
@@ -107,8 +131,30 @@ namespace ba
 	private:
 		static constexpr int SoundStep = 20;	// 메뉴 소리 음량의 한 칸
 		static constexpr int Files = 4;		// tv.m3u, phone-tv.m3u, radio.m3u, phone-radio.m3u
+		struct Got { ParseResult list; bool good = false, saved = false; };		// 받은 스레드가 채운다
+		struct Coming
+		{
+			bool on = false, single = false;
+			LinkedList list;			// 번호가 0이면 새 목록
+			Channel one;				// single이면 목록이 아닐 때 넣을 채널
+			std::string from, said;		// 재생하다 목록인 것을 안 채널의 ID, 진행 안내로 띄운 글
+			int64_t sayAt = 0;
+			std::shared_ptr<Got> got;
+		};
 		void adopt(bool first);				// 파일마다 읽은 결과를 한 목록으로 합친다
+		void loadLists();
+		void pollImport(int64_t now);
+		void finishImport(const IFetcher::Result& r, int64_t now);
+		void settle(int64_t now);
+		void ended(bool ok, const std::string& text, int64_t now, const std::string& brief = "");
+		bool saveLists(const std::vector<LinkedList>& v) { return storage.write("lists.json", listsJson(v)); }
+		void countOrder() const;
+		int section(int i) const;			// 그룹과 나라 창에서 L / R로 건너뛰는 묶음
+		void jump(int dir);
+		void moveModal(int to);
+		void leave(int64_t now);
 		bool savePhone(int file, const std::string& text);
+		bool takeOut(const std::string& id);	// 휴대폰 파일에서 채널 하나를 뺀다. 이어서 adopt를 부른다
 		void focus(const std::string& id);	// 그 채널이 있는 탭과 행으로
 		void rebuild();						// 필터와 정렬을 다시 계산하고 커서를 ID로 되돌린다
 		void remember();					// 현재 탭의 커서를 저장할 상태로 옮긴다
@@ -144,14 +190,24 @@ namespace ba
 
 		Storage& storage;
 		IPlayer& player;
+		IFetcher* fetcher;
 		Playback pb;
 		State st;
 		ParseResult parts[Files];
 		std::vector<Channel> all;
 		std::unordered_map<std::string, int> byId;
 		std::vector<Issue> problems;
+		std::vector<LinkedList> links;
+		std::vector<ParseResult> linked;	// links와 같은 순서
+		Coming coming;
+		Imported arrived;
+		std::vector<std::string> codes;		// 나라 창의 순서
+		int pickedList = 0;
+		// 채널이 만 개를 넘기도 해서, 그릴 때마다 세지 않고 목록이나 순서가 바뀔 때만 다시 센다
+		mutable std::vector<Group> groupList;
+		mutable int groupTab = -1, orderN = -1, orderAt = -1;
 		std::string phoneUrl;
-		std::vector<std::string> phoneNew;	// 이번에 넣은 채널. 목록을 넣었으면 그 첫 채널만
+		std::vector<std::string> phoneNew;	// 창을 연 뒤에 넣은 채널. 목록을 넣었으면 그 첫 채널만
 		bool orderAll = false;				// 그룹으로 거르지 않은 목록에서 시작한 방송인지
 		std::vector<int> view[TabCount];
 		int cur[TabCount] = {};

@@ -38,5 +38,10 @@ QR Code generator library 1.8.0 (compiled into the program), unmodified
   Source: https://www.nayuki.io/page/qr-code-generator-library
   QR-Code-generator-LICENSE.txt
 
+Unicode CLDR 48 (names of countries and regions, compiled into the program), some names shortened
+  Copyright (c) 2004-2025 Unicode, Inc. Unicode License v3
+  Source: https://cldr.unicode.org
+  Unicode-LICENSE.txt
+
 SDL2 and FreeType are not included: the app uses the ones installed in BananaOS.
 The GCC runtime (libstdc++, libgcc) is linked statically into the program under the GCC Runtime Library Exception.

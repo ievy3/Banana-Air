@@ -5,7 +5,7 @@ namespace ba
 {
 	const char* errKey(Err e)
 	{
-		static const char* k[] = {"none", "network", "timeout", "stalled", "ended", "denied", "not-found", "unsupported", "bad-address", "tls", "audio"};
+		static const char* k[] = {"none", "network", "timeout", "stalled", "ended", "denied", "not-found", "unsupported", "bad-address", "tls", "audio", "list"};
 		return k[(int)e];
 	}
 
@@ -22,6 +22,7 @@ namespace ba
 		case Err::BadAddress: return S::ErrBadAddress;
 		case Err::Tls: return S::ErrTls;
 		case Err::Audio: return S::ErrAudio;
+		case Err::List: return S::ErrList;
 		default: return S::ErrNetwork;
 		}
 	}
@@ -34,6 +35,7 @@ namespace ba
 		case Err::NotFound: case Err::BadAddress: return S::FixAddress;
 		case Err::Tls: return S::FixClock;
 		case Err::Audio: return S::FixAudio;
+		case Err::List: return S::FixList;
 		default: return S::FixWifi;
 		}
 	}
@@ -78,6 +80,14 @@ namespace ba
 		nowTitle.clear();
 		lastErr = Err::None;
 		retries = 0;
+	}
+
+	void Playback::clear()
+	{
+		stop();
+		st = PlayState::Idle;
+		ch = Channel();
+		order.clear();
 	}
 
 	void Playback::fail(Err e, int64_t now)

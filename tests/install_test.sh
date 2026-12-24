@@ -55,7 +55,7 @@ ok "메뉴에서 끝낼 때(TERM) ${MS}ms 안에 저장하고 종료" '[ $MS -lt
 ok "기록에 방송 주소가 없음" '! grep -rq "http" "$A/log.txt" "$A/log-old.txt" "$A/state.json"'
 
 # 휴대폰 대신 curl로 채널 추가 화면에 접속한다
-SCRIPT="wait:500,Start,Down,Down,A,wait:500,state,wait:8000,B,wait:300,state" HOME=$C SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy bash "$C/store/tiles/Banana Air.sh" & L=$!
+SCRIPT="wait:500,Start,Down,Down,A,A,wait:500,state,wait:8000,B,wait:300,state" HOME=$C SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy bash "$C/store/tiles/Banana Air.sh" & L=$!
 for i in $(seq 100); do U=$(grep -o 'phone=http[^ ]*' "$A/log.txt" 2>/dev/null | cut -d= -f2-); [ -n "$U" ] && break; sleep 0.2; done
 R=$(curl -s -m 10 -o /dev/null -w '%{http_code}' --form-string kind=radio --form-string url=http://localhost:8690/c/i/new.mp3 --form-string name=새방송 "$U/add"; curl -s -m 10 "$U" | grep -c 새방송; curl -s -m 10 -o /dev/null -w '%{http_code}' "${U%?}")
 wait $L

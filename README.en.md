@@ -12,9 +12,9 @@ Banana Air plays internet TV and radio on BananaOS handhelds (RG DS and RG DS Pl
 
 ## Installation
 
-1. Unzip `Banana-Air-v0.9.2-rgds.zip` into the top folder of the SD card that holds BananaOS (the folder with `roms` and `banana` in it). You should now see `Banana Air.sh` inside `store/tiles` and a `bananaair` folder inside `store/apps`.
+1. Unzip `Banana-Air-v0.10.0-rgds.zip` into the top folder of the SD card that holds BananaOS (the folder with `roms` and `banana` in it). You should now see `Banana Air.sh` inside `store/tiles` and a `bananaair` folder inside `store/apps`.
 2. Start **Banana Air** from **Apps** in BananaOS.
-3. On the first screen, press A to add channels from your phone. You can also copy channel files to the card yourself.
+3. On the first screen, press A to add channels. You can send an address from your phone or pick a country from the iptv-org lists. You can also copy channel files to the card yourself.
 
 To update, unzip the new version over the old one. Your channel files, favorites and settings are kept separately in `banana/air`, so they stay as they are.
 
@@ -42,18 +42,30 @@ Moving the cursor or pressing a button plays a short sound. Open **START → Set
 
 ## Adding channels from your phone
 
-1. On the device, open **START → Add channels**. A QR code appears.
+1. On the device, open **START → Add channels → Use your phone**. A QR code appears.
 2. With your phone on the same Wi-Fi, scan the QR code with its camera and open the link. You don't need to install anything on the phone.
-3. On the page that opens, choose TV or Radio, then paste a stream address or upload an M3U file.
+3. On the page that opens, choose TV or Radio, then paste a stream address or upload an M3U file. If you enter the address of a channel list (.m3u), every channel in it is added.
 4. Press B on the device to close the screen. The cursor will be on the channel you just added, so press A to play it.
 
 - Added channels are saved in `phone-tv.m3u` and `phone-radio.m3u` in `banana/air`. Your own `tv.m3u` and `radio.m3u` are never changed.
 - The page also lists the names of the channels already on the card. If you add one you already have, it tells you which one and does not add it twice.
 - If the address of a channel you added from your phone changes, upload the new list with the same `tvg-id`. The address is replaced and the channel stays in your favorites. Channels in `tv.m3u` or `radio.m3u` are not changed this way, so edit those files yourself.
 - To delete a channel you added, tap **Delete** under it on the phone page, then tap the **Delete** that appears next to **Cancel**. On the device, select the channel, open START → **Channel details** and press X.
-- The page works only while the Add channels screen is open on the device, and the code in its address changes every time. The connection is not encrypted, so don't use it on public Wi-Fi.
+- The page works only while the QR code is shown on the device, and the code in its address changes every time. The connection is not encrypted, so don't use it on public Wi-Fi.
 - Enter the whole stream address, starting with `https://` or `http://`. If that part is missing, the page fills it in and shows the address again, so check it and tap the button once more.
 - If the page doesn't open, check that the phone and the device are on the same Wi-Fi. Guest networks often block connections between devices.
+
+## Add a whole channel list by address
+
+If a list with many channels (.m3u) is on the internet, the app can download and save it. For [iptv-org](https://github.com/iptv-org/iptv), a public collection of lists, you only pick a country.
+
+- **Pick a country**: on the device, open **START → Add channels → Pick a country from iptv-org**. Choose with ↑ ↓ and press A to load that country's TV list. L / R jumps to the next letter.
+- **Enter an address**: put the address of the list in the address box of the phone page. Large lists work too, such as `https://iptv-org.github.io/iptv/index.m3u` with over 10,000 channels from every country. A large list takes a while to load, and you can keep watching or browsing meanwhile.
+- **Find channels**: press Y in the list to show one category or country. L / R jumps there as well. To find a channel by name, use **Search channels**.
+- **Refresh or delete**: select the list under **START → Add channels**, or use the phone page. Lists are saved on the card, so they are not downloaded again at the next start. If more and more channels stop working, refresh the list. Favorites are remembered after you delete a list and come back when the same channel does.
+- A list can be up to 12 MB, and you can keep up to 30 lists. Channels whose address isn't `http` or `https` are left out, and the phone page shows how many.
+
+iptv-org is not a broadcaster. It collects addresses found by its users. Some channels don't play or only open in their own country, and for some it isn't clear whether the broadcaster allows the address. The app does not contain these lists. It downloads one from iptv-org when you choose it. Watch only what you are allowed to use.
 
 ## Channel files
 
@@ -124,6 +136,7 @@ The timer does not switch the device off.
 | This format isn't supported | The app can't decode this format, or the stream is protected by DRM |
 | Stream not found · The stream address isn't valid | Check the address of the channel. If you added it from your phone, delete it and add it again |
 | Secure connection not verified | The server's certificate is not valid, or the date on your device is wrong |
+| This is a channel list | The channel's address is the address of a list. The app downloads that list right away and adds its channels. If that fails, enter the address again under Add channels |
 | Audio output isn't available | Check your headphones or Bluetooth connection |
 
 The log is saved in `banana/air/log.txt`. It records the app and OS versions, the device name, channel IDs, playback states and error types, but never stream addresses. If the top and bottom screens are swapped, try adding `export BANANA_AIR_TOP_DISPLAY=1` below the second line of `Banana Air.sh`. If nothing changes, use `0` instead of `1`.
