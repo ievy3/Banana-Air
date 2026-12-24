@@ -27,13 +27,15 @@ namespace ba
 		~Fonts();
 		bool load(const std::string& dir);
 		struct Glyph { int w = 0, h = 0, left = 0, top = 0, advance = 0; std::vector<uint8_t> bits; };
-		const Glyph& glyph(Font f, uint32_t cp);
+		const Glyph& glyph(Font f, uint32_t cp, int size = 0);
 		int above(Font f) const { return mid[file(f)][0]; }	// 기준 글자('가', '国')의 위쪽 끝(기준선에서)
 		int height(Font f) const { return mid[file(f)][1]; }
 		Font pick(const std::string& s, Font f);	// 이 글에 맞는 글꼴
-		bool has(Font f, uint32_t cp) const;
+		bool has(Font f, uint32_t cp, bool smooth = false) const;
 	private:
 		FT_Library lib = nullptr;
+		FT_Face sans = nullptr;
+		std::unordered_map<int, std::unordered_map<uint32_t, Glyph>> scaled;
 		static constexpr int Files = 4;
 		static int file(Font f) { return f < Font::Han ? (int)f : 3; }
 		FT_Face face[Files] = {};
@@ -49,12 +51,14 @@ namespace ba
 		bool ok() const { return ren != nullptr; }
 		bool loadImage(const std::string& name, const std::string& path);
 
+		void setModern(bool on) { modern = on; }
 		void begin(Color bg);
 		void end();
 		bool capture(const std::string& path);	// end 전에 부른다. BMP로 저장
 		void clip(const Rect* r);
 
 		void fill(Rect r, Color c);
+		void roundRect(Rect r, Color c, int radius);
 		void box(Rect r, Color c);					// 모서리를 한 칸 비운 면
 		void steps(Rect r, Color c);				// 모서리를 4씩 두 단으로 깎은 면. 높이 16 이상
 		void dashes(Rect r, Color c);				// 가로 점선
@@ -63,7 +67,7 @@ namespace ba
 		int text(const std::string& s, int x, int cy, Font f, Color c, Align a = Align::Left, int maxW = 0);
 		std::string fit(const std::string& s, Font f, int maxW);
 		// 여러 줄로 나눈 글을 한 글꼴로 그리려면 나누기 전에 이것으로 정해 둔다
-		Font pick(const std::string& s, Font f) { return fonts.pick(s, f); }
+		Font pick(const std::string& s, Font f) { return modern ? f : fonts.pick(s, f); }
 		std::vector<std::string> wrap(const std::string& s, Font f, int maxW, int maxLines);
 		// '#'이 칠하는 칸인 픽셀 그림. 가운데 좌표를 받는다
 		void pixels(const char* const* rows, int cx, int cy, Color c, int scale = 1);
@@ -74,7 +78,9 @@ namespace ba
 
 	private:
 		SDL_Rect px(Rect r) const;
-		int unitOf(Font f) const { return f == Font::HanTitle ? unit * 3 / 2 : unit; }	// 글꼴 한 칸의 픽셀 수
+		bool modern = false;
+		const Fonts::Glyph& glyph(Font f, uint32_t cp);
+		int unitOf(Font f) const { return modern ? 1 : f == Font::HanTitle ? unit * 3 / 2 : unit; }	// 글꼴 한 칸의 픽셀 수
 		SDL_Texture* textTexture(const std::string& s, Font f, int& w, int& h);
 
 		SDL_Window* win;

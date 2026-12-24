@@ -28,6 +28,11 @@ Fusion Pixel Font 2026.10.16, 12px proportional zh_hans (share/fonts), unmodifie
   Source: https://github.com/TakWolf/fusion-pixel-font
   fusion-pixel-licenses/
 
+Noto Sans CJK KR 2.004 Medium (share/fonts), unmodified
+  Copyright (c) 2014-2021 Adobe. SIL Open Font License 1.1
+  Source: https://github.com/notofonts/noto-cjk/releases/tag/Sans2.004
+  NotoSansCJK-LICENSE.txt
+
 QR Code generator library 1.8.0 (compiled into the program), unmodified
   Copyright (c) Project Nayuki. MIT License
   Source: https://www.nayuki.io/page/qr-code-generator-library

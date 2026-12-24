@@ -1,4 +1,5 @@
 #include "canvas.h"
+#include "art.h"
 #include "core/text.h"
 #include <algorithm>
 #include <cmath>
@@ -11,6 +12,7 @@ namespace ba
 	Fonts::~Fonts()
 	{
 		for (auto f : face) if (f) FT_Done_Face(f);
+		if (sans) FT_Done_Face(sans);
 		if (lib) FT_Done_FreeType(lib);
 	}
 
@@ -18,6 +20,11 @@ namespace ba
 	{
 		static const char* files[Files] = {"Galmuri9Bitmap-Regular.ttf", "Galmuri11Bitmap-Regular.ttf", "Galmuri14Bitmap-Regular.ttf", "fusion-pixel-12px-proportional-zh_hans.ttf"};
 		if (FT_Init_FreeType(&lib)) return false;
+		if (FT_New_Face(lib, (dir + "/NotoSansCJKkr-Medium.otf").c_str(), 0, &sans))
+		{
+			SDL_Log("font: NotoSansCJKkr-Medium.otf");
+			return false;
+		}
 		for (int i = 0; i < Files; i++)
 		{
 			// 갈무리는 파일에 든 비트맵을 쓰고, 중국어 글꼴은 12픽셀 격자에 맞춘 윤곽선이라 그 크기로만 그린다
@@ -36,7 +43,7 @@ namespace ba
 
 	static bool isHan(uint32_t c) { return (c >= 0x3400 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0x20000 && c <= 0x3FFFF); }
 
-	bool Fonts::has(Font f, uint32_t cp) const { return FT_Get_Char_Index(face[file(f)], cp) != 0; }
+	bool Fonts::has(Font f, uint32_t cp, bool smooth) const { return FT_Get_Char_Index(smooth ? sans : face[file(f)], cp) != 0; }
 
 	Font Fonts::pick(const std::string& s, Font f)
 	{
@@ -53,17 +60,19 @@ namespace ba
 		return missing || (han && lang() == Lang::Zh) ? (f == Font::Title ? Font::HanTitle : Font::Han) : f;
 	}
 
-	const Fonts::Glyph& Fonts::glyph(Font f, uint32_t cp)
+	const Fonts::Glyph& Fonts::glyph(Font f, uint32_t cp, int size)
 	{
-		auto& c = cache[file(f)];
+		// 픽셀 글꼴은 원본 한 벌, 윤곽선 글꼴은 패널에서 실제로 그릴 크기마다 저장한다.
+		auto& c = size ? scaled[size] : cache[file(f)];
 		auto it = c.find(cp);
 		if (it != c.end()) return it->second;
 		Glyph g;
-		FT_Face fc = face[file(f)];
+		FT_Face fc = size ? sans : face[file(f)];
+		if (size && FT_Set_Pixel_Sizes(fc, 0, size)) return c[cp] = g;
 		FT_UInt gi = FT_Get_Char_Index(fc, cp);
-		if (!gi && f >= Font::Han) return c[cp] = glyph(Font::Body, cp);
+		if (!gi && !size && f >= Font::Han) return c[cp] = glyph(Font::Body, cp);
 		if (!gi) gi = FT_Get_Char_Index(fc, 0x25A1);	// □
-		int how = f >= Font::Han ? FT_LOAD_RENDER | FT_LOAD_TARGET_MONO | FT_LOAD_NO_HINTING : FT_LOAD_DEFAULT;
+		int how = size ? FT_LOAD_RENDER | FT_LOAD_TARGET_LIGHT : f >= Font::Han ? FT_LOAD_RENDER | FT_LOAD_TARGET_MONO | FT_LOAD_NO_HINTING : FT_LOAD_DEFAULT;
 		if (!FT_Load_Glyph(fc, gi, how) && fc->glyph->format == FT_GLYPH_FORMAT_BITMAP)
 		{
 			FT_GlyphSlot s = fc->glyph;
@@ -77,7 +86,7 @@ namespace ba
 				for (int x = 0; x < g.w; x++)
 				{
 					const uint8_t* row = s->bitmap.buffer + y * s->bitmap.pitch;
-					g.bits[y * g.w + x] = s->bitmap.pixel_mode == FT_PIXEL_MODE_MONO ? row[x / 8] >> (7 - x % 8) & 1 : row[x] > 127;
+					g.bits[y * g.w + x] = s->bitmap.pixel_mode == FT_PIXEL_MODE_MONO ? 255 * ((row[x / 8] >> (7 - x % 8)) & 1) : size ? row[x] : 255 * (row[x] > 127);
 				}
 		}
 		return c[cp] = std::move(g);
@@ -175,8 +184,36 @@ namespace ba
 		SDL_RenderFillRect(ren, &p);
 	}
 
+	// 원 한 장의 네 귀퉁이만 확대·축소한다. 자주 그리는 버튼도 별도 텍스처가 필요 없다.
+	void Canvas::roundRect(Rect r, Color c, int radius)
+	{
+		SDL_Rect p = px(r);
+		int n = std::min({(int)std::lround(radius * scale), p.w / 2, p.h / 2});
+		auto it = images.find("modern");
+		if (n <= 0 || it == images.end()) { fill(r, c); return; }
+		SDL_Texture* t = it->second.t;
+		SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear);
+		SDL_SetTextureColorMod(t, c.r, c.g, c.b);
+		SDL_SetTextureAlphaMod(t, c.a);
+		for (int i : {0, 1}) for (int j : {0, 1})
+		{
+			SDL_Rect src{19 * 80 + i * 40, j * 40, 40, 40};
+			SDL_Rect dst{p.x + i * (p.w - n), p.y + j * (p.h - n), n, n};
+			SDL_RenderCopy(ren, t, &src, &dst);
+		}
+		SDL_SetRenderDrawColor(ren, c.r, c.g, c.b, c.a);
+		SDL_Rect middle{p.x + n, p.y, p.w - n * 2, p.h};
+		if (middle.w > 0) SDL_RenderFillRect(ren, &middle);
+		if (p.h > n * 2)
+		{
+			SDL_Rect edges[] = {{p.x, p.y + n, n, p.h - n * 2}, {p.x + p.w - n, p.y + n, n, p.h - n * 2}};
+			SDL_RenderFillRects(ren, edges, 2);
+		}
+	}
+
 	void Canvas::box(Rect r, Color c)
 	{
+		if (modern) { roundRect(r, c, 10); return; }
 		SDL_Rect p = px(r);
 		int u = unit;
 		SDL_Rect a[3] = {{p.x + u, p.y, p.w - 2 * u, u}, {p.x, p.y + u, p.w, p.h - 2 * u}, {p.x + u, p.y + p.h - u, p.w - 2 * u, u}};
@@ -202,11 +239,17 @@ namespace ba
 		SDL_RenderFillRects(ren, a.data(), (int)a.size());
 	}
 
+	const Fonts::Glyph& Canvas::glyph(Font f, uint32_t cp)
+	{
+		int size = f == Font::Small ? 17 : f == Font::Title ? 30 : 21;
+		return fonts.glyph(f, cp, modern ? (int)std::lround(size * scale) : 0);
+	}
+
 	int Canvas::width(const std::string& s, Font f)
 	{
 		int w = 0;
 		f = pick(s, f);
-		for (size_t i = 0; i < s.size();) w += fonts.glyph(f, nextCodepoint(s, i)).advance;
+		for (size_t i = 0; i < s.size();) w += glyph(f, nextCodepoint(s, i)).advance;
 		return (int)std::ceil(w * unitOf(f) / scale);
 	}
 
@@ -219,7 +262,7 @@ namespace ba
 		for (size_t i = 0; i < s.size();)
 		{
 			size_t before = i;
-			w += fonts.glyph(f, nextCodepoint(s, i)).advance;
+			w += glyph(f, nextCodepoint(s, i)).advance;
 			if (w * unitOf(f) / scale > maxW - dots) { end = before; break; }
 			end = i;
 		}
@@ -240,7 +283,7 @@ namespace ba
 			{
 				size_t before = i;
 				uint32_t c = nextCodepoint(s, i);
-				w += fonts.glyph(f, c).advance;
+				w += glyph(f, c).advance;
 				if (w * unitOf(f) / scale > maxW) { end = space > start ? space : std::max(before, start + 1); break; }
 				if (c == ' ' || isHan(c)) space = i;	// 한자는 글자 사이 어디서나 줄을 바꾼다
 			}
@@ -252,7 +295,7 @@ namespace ba
 
 	SDL_Texture* Canvas::textTexture(const std::string& s, Font f, int& w, int& h)
 	{
-		std::string key = std::string(1, (char)('0' + (int)f)) + s;
+		std::string key = std::string(1, (char)((modern ? 'a' : '0') + (int)f)) + s;
 		auto it = texts.find(key);
 		if (it != texts.end())
 		{
@@ -261,20 +304,23 @@ namespace ba
 			return it->second.t;
 		}
 		// 위아래로 넉넉한 칸: 한글 윗선에서 6칸 위부터 아래 6칸까지
-		int pad = 6, gh = fonts.height(f) + pad * 2, gw = 2;
-		for (size_t i = 0; i < s.size();) gw += fonts.glyph(f, nextCodepoint(s, i)).advance;
+		int pad = modern ? (int)std::ceil(10 * scale) : 6;
+		int above = modern ? glyph(f, 0xAC00).top : fonts.above(f);
+		int gh = (modern ? glyph(f, 0xAC00).h : fonts.height(f)) + pad * 2, gw = modern ? 6 : 2;
+		for (size_t i = 0; i < s.size();) gw += glyph(f, nextCodepoint(s, i)).advance;
 		gw = std::min(gw, 2000);
 		std::vector<uint32_t> bits(gw * gh, 0);
 		int x = 0;
 		for (size_t i = 0; i < s.size();)
 		{
-			const Fonts::Glyph& g = fonts.glyph(f, nextCodepoint(s, i));
-			int top = pad + fonts.above(f) - g.top;
+			const Fonts::Glyph& g = glyph(f, nextCodepoint(s, i));
+			int top = pad + above - g.top;
 			for (int gy = 0; gy < g.h; gy++)
 				for (int gx = 0; gx < g.w; gx++)
 				{
 					int X = x + g.left + gx, Y = top + gy;
-					if (g.bits[gy * g.w + gx] && X >= 0 && X < gw && Y >= 0 && Y < gh) bits[Y * gw + X] = 0xFFFFFFFF;
+					if (g.bits[gy * g.w + gx] && X >= 0 && X < gw && Y >= 0 && Y < gh)
+						bits[Y * gw + X] = 0x00FFFFFFu | ((uint32_t)g.bits[gy * g.w + gx] << 24);
 				}
 			x += g.advance;
 		}
@@ -307,6 +353,28 @@ namespace ba
 
 	void Canvas::pixels(const char* const* rows, int cx, int cy, Color c, int k)
 	{
+		if (modern)
+		{
+			// design/modern/art.py의 그림 순서. 원래 픽셀 그림과 같은 중심에 둔다.
+			static const char* const* const shapes[] = {
+				art::play, art::back, art::stop, art::menu, art::down, art::up, art::starOn, art::starOff,
+				art::arrowL, art::arrowR, art::check, art::erase, art::moon, art::dot, art::wifi3, art::wifi2,
+				art::wifi1, art::battery, art::bolt
+			};
+			auto it = images.find("modern");
+			auto pos = std::find(std::begin(shapes), std::end(shapes), rows);
+			if (pos != std::end(shapes) && it != images.end())
+			{
+				SDL_Texture* t = it->second.t;
+				SDL_Rect src{(int)(pos - shapes) * 80, 0, 80, 80};
+				SDL_Rect dst = px({cx - 20*k, cy - 20*k, 40*k, 40*k});
+				SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear);
+				SDL_SetTextureColorMod(t, c.r, c.g, c.b);
+				SDL_SetTextureAlphaMod(t, c.a);
+				SDL_RenderCopy(ren, t, &src, &dst);
+				return;
+			}
+		}
 		int n = 0, w = 0, u = unit * k;
 		while (rows[n]) { w = std::max(w, (int)strlen(rows[n])); n++; }
 		int x0 = offX + (int)std::lround(cx * scale) - w * u / 2, y0 = offY + (int)std::lround(cy * scale) - n * u / 2;
@@ -371,7 +439,9 @@ namespace ba
 		{
 			int k = mirror ? n - 1 - i : i, h = 8 + k * 7;
 			bool lit = level * n > k;
-			fill({x + i * 14, base - h, 8, h}, lit ? on : off);
+			Rect r{x + i * 14, base - h, 8, h};
+			if (modern) roundRect(r, lit ? on : off, 4);
+			else fill(r, lit ? on : off);
 		}
 	}
 }

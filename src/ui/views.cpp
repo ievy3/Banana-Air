@@ -459,8 +459,8 @@ namespace ba
 			{
 				const Credit& k = credits[i];
 				Rect r = lay::creditRow(i);
-				c.text(k.name, r.x + 12, r.y + 13, Font::Small, t.Cream);
-				c.text(k.by ? k.by : tr(S::CreditsFromOs), r.x + 12, r.y + 35, Font::Small, t.Gray);
+				c.text(k.name, r.x + 12, r.y + 11, Font::Small, t.Cream);
+				c.text(k.by ? k.by : tr(S::CreditsFromOs), r.x + 12, r.y + 32, Font::Small, t.Gray);
 				c.text(k.license, r.x + r.w - 12, r.y + r.h / 2, Font::Small, t.Key, Align::Right);
 			}
 			if (!a.toast().empty()) toastLine(c, t, a, {24, 440, 592, 34});

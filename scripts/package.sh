@@ -43,7 +43,7 @@ echo "$VERSION" > "$G/VERSION"
 F=$B/src/ffmpeg
 cp "$ROOT/packaging/licenses/NOTICE.txt" "$G/licenses/"
 cp "$ROOT/LICENSE" "$G/licenses/Banana-Air-LICENSE.txt"
-cp -r "$ROOT/assets/fonts/Galmuri-LICENSE.txt" "$ROOT/assets/fonts/fusion-pixel-licenses" "$G/licenses/"
+cp -r "$ROOT/assets/fonts/NotoSansCJK-LICENSE.txt" "$ROOT/assets/fonts/Galmuri-LICENSE.txt" "$ROOT/assets/fonts/fusion-pixel-licenses" "$G/licenses/"
 cp "$F/COPYING.LGPLv3" "$G/licenses/FFmpeg-COPYING.LGPLv3.txt"
 cp "$F/COPYING.GPLv3" "$G/licenses/FFmpeg-COPYING.GPLv3.txt"
 cp "$B/src/mbedtls/LICENSE" "$G/licenses/MbedTLS-LICENSE.txt"

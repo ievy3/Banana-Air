@@ -13,6 +13,7 @@ namespace ba
 		{"Mbed TLS 3.6.8", "The Mbed TLS Contributors", "Apache 2.0"},
 		{"Galmuri 2.40.4", "Lee Minseo", "OFL 1.1"},
 		{"Fusion Pixel Font 2026.10.16", "TakWolf · Ark Pixel, Cubic 11, Galmuri", "OFL 1.1"},
+		{"Noto Sans CJK KR 2.004", "Adobe", "OFL 1.1"},
 		{"QR Code generator library 1.8.0", "Project Nayuki", "MIT"},
 		{"SDL2 · FreeType", nullptr, "zlib · FTL"},
 	};

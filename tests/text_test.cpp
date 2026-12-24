@@ -129,10 +129,11 @@ int main(int argc, char** argv)
 	int checks = 0, fails = 0;
 	auto fail = [&](Lang l, const char* name, const std::string& why) { fails++; printf("실패 %s %s: %s\n", langKey(l), name, why.c_str()); };
 	const int sizes[2][2] = {{640, 480}, {1024, 768}};
-	for (auto& z : sizes)
+	for (auto& z : sizes) for (bool modern : {false, true})
 	{
 		Canvas c(SDL_CreateWindow("text", 0, 0, z[0], z[1], 0), fonts, false);
 		if (!c.ok()) return 2;
+		c.setModern(modern);
 		for (int k = 0; k < LangCount; k++)
 		{
 			Lang l = (Lang)k;
@@ -145,7 +146,7 @@ int main(int argc, char** argv)
 				for (size_t i = 0; i < s.size();)
 				{
 					uint32_t cp = nextCodepoint(s, i);
-					if (!fonts.has(f, cp)) { char b[64]; snprintf(b, sizeof b, "글꼴에 없는 글자 U+%04X", (unsigned)cp); fail(l, name, b); }
+					if (!fonts.has(f, cp, modern)) { char b[64]; snprintf(b, sizeof b, "글꼴에 없는 글자 U+%04X", (unsigned)cp); fail(l, name, b); }
 				}
 			};
 			for (auto& i : items)
