@@ -12,11 +12,13 @@ Banana Air plays internet TV and radio on BananaOS handhelds (RG DS and RG DS Pl
 
 ## Installation
 
-1. Unzip `Banana-Air-v0.9.1-rgds.zip` into the top folder of your SD card. You should now see `Banana Air.sh` and a `BananaAir` folder inside `roms/ports`.
-2. Start **Banana Air** from **Ports** in BananaOS.
+1. Unzip `Banana-Air-v0.9.2-rgds.zip` into the top folder of the SD card that holds BananaOS (the folder with `roms` and `banana` in it). You should now see `Banana Air.sh` inside `store/tiles` and a `bananaair` folder inside `store/apps`.
+2. Start **Banana Air** from **Apps** in BananaOS.
 3. On the first screen, press A to add channels from your phone. You can also copy channel files to the card yourself.
 
 To update, unzip the new version over the old one. Your channel files, favorites and settings are kept separately in `banana/air`, so they stay as they are.
+
+Versions up to 0.9.1 were installed in Ports. If you have one of those, unzip the new version and then delete `Banana Air.sh`, the `BananaAir` folder and `media/box/Banana Air.png` from `roms/ports`. Otherwise the old version stays in Ports as well.
 
 ## Changing the language
 
@@ -63,7 +65,7 @@ List TV channels in `banana/air/tv.m3u` and radio stations in `banana/air/radio.
 https://example.invalid/live/index.m3u8
 ```
 
-- Save the files as UTF-8. The address above only shows the format and does not play. You can find files in the same format in `roms/ports/BananaAir/samples`.
+- Save the files as UTF-8. The address above only shows the format and does not play. You can find files in the same format in `store/apps/bananaair/samples`.
 - If you set a `tvg-id`, the channel stays in your favorites even if you later change its address or the order of the list.
 - Only `http` and `https` addresses work.
 - If you change a file while the app is running, press START → **Reload lists**. If any lines could not be read, the app shows their line numbers and the reasons.
@@ -130,9 +132,9 @@ The log is saved in `banana/air/log.txt`. It records the app and OS versions, th
 
 Delete these three items from the card:
 
-- `roms/ports/Banana Air.sh`
-- `roms/ports/BananaAir`
-- `roms/ports/media/box/Banana Air.png`
+- `store/tiles/Banana Air.sh`
+- `store/apps/bananaair`
+- `store/tiles/media/box/Banana Air.png`
 
 To remove your channel files and favorites as well, delete `banana/air` too.
 

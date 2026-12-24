@@ -8,11 +8,12 @@ APP=$B/aarch64/app
 VERSION=$(cat "$ROOT/VERSION")
 STAGE=$(mktemp -d /tmp/banana-air-package-XXXXXX)
 trap 'rm -rf "$STAGE"' EXIT
-P=$STAGE/roms/ports
-G=$P/BananaAir
+P=$STAGE/store/tiles		# 앱 메뉴의 항목. 다른 앱과 함께 쓰는 gamelist.xml은 덮어쓰지 않게 넣지 않는다
+G=$STAGE/store/apps/bananaair
 mkdir -p "$G"/{bin,lib,samples,licenses} "$P/media/box"
 
-cp "$ROOT/packaging/ports/Banana Air.sh" "$P/"
+cp "$ROOT/packaging/store/Banana Air.sh" "$P/"
+cp "$ROOT/packaging/store/launch.sh" "$G/"
 cp "$APP/bin/banana-air" "$G/bin/"
 for l in libavformat.so.61 libavcodec.so.61 libavutil.so.59 libswresample.so.5 libswscale.so.8; do cp "$ROOT/.deps/aarch64/lib/$l" "$G/lib/"; done
 aarch64-linux-gnu-strip --strip-unneeded "$G/bin/banana-air" "$G"/lib/*

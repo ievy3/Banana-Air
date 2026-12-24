@@ -12,11 +12,13 @@ Banana Air 是一款在 BananaOS（RG DS、RG DS Plus）上看网络电视、听
 
 ## 安装
 
-1. 把 `Banana-Air-v0.9.1-rgds.zip` 解压到 SD 卡的根目录。`roms/ports` 里出现 `Banana Air.sh` 和 `BananaAir` 文件夹就对了。
-2. 在 BananaOS 的 **Ports** 中运行 **Banana Air**。
+1. 把 `Banana-Air-v0.9.2-rgds.zip` 解压到装有 BananaOS 的 SD 卡的根目录（有 `roms` 和 `banana` 文件夹的位置）。`store/tiles` 里出现 `Banana Air.sh`，`store/apps` 里出现 `bananaair` 文件夹就对了。
+2. 在 BananaOS 的 **Apps** 中运行 **Banana Air**。
 3. 在首个画面按 A，用手机添加频道。也可以自己把频道文件放到卡上。
 
 更新时，把新版本解压到同一位置并覆盖即可。频道文件、收藏和设置单独保存在 `banana/air` 中，不受影响。
+
+0.9.1 及更早的版本安装在 Ports 中。如果您用过这些版本，请在解压新版本后，从 `roms/ports` 中删除 `Banana Air.sh`、`BananaAir` 文件夹和 `media/box/Banana Air.png`，否则旧版本仍会留在 Ports 里。
 
 ## 切换语言
 
@@ -63,7 +65,7 @@ Banana Air 是一款在 BananaOS（RG DS、RG DS Plus）上看网络电视、听
 https://example.invalid/live/index.m3u8
 ```
 
-- 请用 UTF-8 编码保存。上面的地址只用来说明格式，无法播放。`roms/ports/BananaAir/samples` 中有相同格式的文件。
+- 请用 UTF-8 编码保存。上面的地址只用来说明格式，无法播放。`store/apps/bananaair/samples` 中有相同格式的文件。
 - 写上 `tvg-id`，以后即使更换地址或调整顺序，收藏也会保留。
 - 只能使用 `http` 和 `https` 地址。
 - 在应用运行期间改了文件时，请按 START → **刷新列表**。如果有读取不了的行，会显示行号和原因。
@@ -130,9 +132,9 @@ https://example.invalid/live/index.m3u8
 
 从卡上删除以下三项。
 
-- `roms/ports/Banana Air.sh`
-- `roms/ports/BananaAir`
-- `roms/ports/media/box/Banana Air.png`
+- `store/tiles/Banana Air.sh`
+- `store/apps/bananaair`
+- `store/tiles/media/box/Banana Air.png`
 
 如果连频道文件和收藏也要删除，请把 `banana/air` 一起删掉。
 

@@ -76,7 +76,7 @@ STR(TitleReport, Title, 470, "Channel file problems", "频道文件检查结果"
 STR(TitleCredits, Title, 440, "Credits", "鸣谢", "크레딧")
 STR(CreditsMadeBy, Small, 500, "Made by {0}", "制作：{0}", "만든 사람: {0}")
 STR(CreditsFromOs, Small, 420, "Included in BananaOS", "BananaOS 自带", "BananaOS에 들어 있는 것을 씁니다")
-STR(CreditsNote, Small, 584, "Full licenses: roms/ports/BananaAir/licenses", "许可证全文：roms/ports/BananaAir/licenses", "라이선스 전문: roms/ports/BananaAir/licenses")
+STR(CreditsNote, Small, 584, "Full licenses: store/apps/bananaair/licenses", "许可证全文：store/apps/bananaair/licenses", "라이선스 전문: store/apps/bananaair/licenses")
 STR(Close, Small, 62, "Close", "关闭", "닫기")
 STR(Kind, Small, 124, "Type", "类型", "종류")
 STR(ListFile, Small, 124, "File", "频道文件", "목록 파일")

@@ -12,11 +12,13 @@ BananaOS(RG DS, RG DS Plus)에서 인터넷 TV와 라디오를 듣고 보는 앱
 
 ## 설치
 
-1. `Banana-Air-v0.9.1-rgds.zip`을 SD 카드의 맨 위 폴더에 풉니다. `roms/ports` 안에 `Banana Air.sh`와 `BananaAir` 폴더가 생기면 됩니다.
-2. BananaOS의 **Ports**에서 **Banana Air**를 실행합니다.
+1. `Banana-Air-v0.9.2-rgds.zip`을 BananaOS가 든 SD 카드의 맨 위 폴더(`roms`와 `banana` 폴더가 있는 곳)에 풉니다. `store/tiles` 안에 `Banana Air.sh`가, `store/apps` 안에 `bananaair` 폴더가 생기면 됩니다.
+2. BananaOS의 **Apps**에서 **Banana Air**를 실행합니다.
 3. 첫 화면에서 A를 눌러 휴대폰으로 채널을 추가합니다. 채널 파일을 카드에 직접 넣어도 됩니다.
 
 새 버전도 같은 자리에 덮어쓰면 됩니다. 채널 파일, 즐겨찾기, 설정은 `banana/air`에 따로 있어서 바뀌지 않습니다.
+
+0.9.1까지는 Ports에 설치했습니다. 그 버전을 쓰고 있었다면 새 버전을 푼 뒤 `roms/ports`에서 `Banana Air.sh`, `BananaAir` 폴더, `media/box/Banana Air.png`를 지웁니다. 그대로 두면 Ports에도 예전 버전이 남습니다.
 
 ## 언어 바꾸기
 
@@ -63,7 +65,7 @@ BananaOS(RG DS, RG DS Plus)에서 인터넷 TV와 라디오를 듣고 보는 앱
 https://example.invalid/live/index.m3u8
 ```
 
-- UTF-8로 저장합니다. 위 주소는 형식을 보여 주는 예시라 재생되지 않습니다. 같은 형식의 파일이 `roms/ports/BananaAir/samples`에 있습니다.
+- UTF-8로 저장합니다. 위 주소는 형식을 보여 주는 예시라 재생되지 않습니다. 같은 형식의 파일이 `store/apps/bananaair/samples`에 있습니다.
 - `tvg-id`를 적어 두면 나중에 주소나 순서를 바꿔도 즐겨찾기가 유지됩니다.
 - `http`와 `https` 주소만 쓸 수 있습니다.
 - 앱을 켜 둔 채 파일을 바꿨다면 START → **목록 다시 읽기**를 누르세요. 읽지 못한 줄이 있으면 행 번호와 이유가 나옵니다.
@@ -130,9 +132,9 @@ https://example.invalid/live/index.m3u8
 
 카드에서 다음 세 개를 지웁니다.
 
-- `roms/ports/Banana Air.sh`
-- `roms/ports/BananaAir`
-- `roms/ports/media/box/Banana Air.png`
+- `store/tiles/Banana Air.sh`
+- `store/apps/bananaair`
+- `store/tiles/media/box/Banana Air.png`
 
 채널 파일과 즐겨찾기까지 지우려면 `banana/air`도 지웁니다.
 
