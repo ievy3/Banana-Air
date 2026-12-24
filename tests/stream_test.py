@@ -81,7 +81,10 @@ class Run:
         return [m[1] + (":" + m[3] if m[3] else "") for m in self.moves]
 
     def requests(self, part=""):
-        with open(os.path.join(WORK, "server", "requests.log"), encoding="utf-8") as f:
+        path = os.path.join(WORK, "server", "requests.log")
+        if not os.path.exists(path):    # 아직 아무 요청도 받지 않음
+            return []
+        with open(path, encoding="utf-8") as f:
             return [l.split(" ", 1)[0:2] for l in f.read().splitlines() if f"/c/{self.name}/" in l and part in l]
 
 
@@ -387,10 +390,10 @@ failure("html_page", "html", "unsupported", tv=False)
 failure("nested_403", "nested-403.m3u8", "denied", count=None, wait=9000)
 failure("refused_port", "http://localhost:8399/c/{n}/x", "network", count=0, wait=11000)
 failure("server_503", "503", "network", count=3, wait=11000)
-failure("tls_wrong_name", f"https://localhost:8392/c/{{n}}/radio.mp3", "tls", count=0, tv=False)
-failure("tls_unknown_ca", f"https://localhost:8393/c/{{n}}/radio.mp3", "tls", count=0, tv=False)
-failure("tls_expired", f"https://localhost:8394/c/{{n}}/radio.mp3", "tls", count=0, tv=False)
-failure("tls_ip_host", f"https://127.0.0.1:8391/c/{{n}}/radio.mp3", "tls", count=0, tv=False)
+failure("tls_wrong_name", f"https://localhost:8392/c/{{n}}/radio.mp3", "tls", count=0, tv=False, wait=6000)
+failure("tls_unknown_ca", f"https://localhost:8393/c/{{n}}/radio.mp3", "tls", count=0, tv=False, wait=6000)
+failure("tls_expired", f"https://localhost:8394/c/{{n}}/radio.mp3", "tls", count=0, tv=False, wait=6000)
+failure("tls_ip_host", f"https://127.0.0.1:8391/c/{{n}}/radio.mp3", "tls", count=0, tv=False, wait=6000)
 failure("redirect_file", "to-file.mp3", "bad-address", count=1, tv=False)
 failure("redirect_ftp", "to-ftp.mp3", "bad-address", count=1, tv=False)
 failure("nested_file", "nested-file.m3u8", "bad-address", count=1)
