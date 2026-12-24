@@ -8,7 +8,7 @@ Banana Air plays internet TV and radio on BananaOS handhelds (RG DS and RG DS Pl
 
 ![The five themes, captured on a PC with simulated channels: Night Voyage radio, Coffeehouse Dial radio, Wave Club favorites, Black radio, White channel list](docs/screens-en.png)
 
-> **On an RG DS Plus, the screens, themes, buttons and Add channels page have been checked, but playback has not. It has not been run on an RG DS yet.** Details are in the [test results](docs/TEST-RESULTS.md) (in Korean).
+> **On an RG DS Plus, the screens, themes, buttons, Add channels page and playback of a few real streams have been checked. Those were short runs at volume 0, so the sound itself and long playback have not been checked. It has not been run on an RG DS yet.** Details are in the [test results](docs/TEST-RESULTS.md) (in Korean).
 
 ## Installation
 
