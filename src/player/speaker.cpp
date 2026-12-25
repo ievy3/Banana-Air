@@ -143,6 +143,28 @@ namespace ba
 		cv.notify_all();
 	}
 
+	void Speaker::listen(bool on)
+	{
+		std::lock_guard<std::mutex> l(earLock);
+		listening = on;
+		ear.clear();
+	}
+
+	void Speaker::hear(const int16_t* pcm, int frames)
+	{
+		std::lock_guard<std::mutex> l(earLock);
+		if (!listening) return;
+		ear.insert(ear.end(), pcm, pcm + frames * 2);
+		if (ear.size() > EarFrames * 2) ear.erase(ear.begin(), ear.end() - EarFrames * 2);
+	}
+
+	void Speaker::heard(std::vector<int16_t>& out)
+	{
+		out.clear();
+		std::lock_guard<std::mutex> l(earLock);
+		out.swap(ear);
+	}
+
 	void Speaker::release()
 	{
 		{ std::lock_guard<std::mutex> l(m); quietAt = {}; }

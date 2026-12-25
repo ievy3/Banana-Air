@@ -452,6 +452,15 @@ namespace ba
 		SDL_RenderCopy(ren, it->second.t, nullptr, &d);
 	}
 
+	bool Canvas::live(Rect r)
+	{
+		if (!liveOn) return false;
+		fill(r, {0, 0, 0});
+		SDL_Rect d = px(r);
+		if (liveTex) SDL_RenderCopyEx(ren, liveTex, &livePart, &d, 0, nullptr, SDL_FLIP_VERTICAL);	// OpenGL's first row is the lowest
+		return true;
+	}
+
 	void Canvas::icon(int cx, int cy, int size)
 	{
 		// 전용 원본 중에서 정수배로 목표 크기에 가장 가깝게 들어가는 것. 같은 크기면 배율이 작은 원본

@@ -15,7 +15,7 @@ mkdir -p "$G"/{bin,lib,samples,licenses} "$P/media/box"
 cp "$ROOT/packaging/store/Banana Air.sh" "$P/"
 cp "$ROOT/packaging/store/"{launch,run,put}.sh "$G/"
 cp "$APP/bin/banana-air" "$G/bin/"
-for l in libavformat.so.61 libavcodec.so.61 libavutil.so.59 libswresample.so.5 libswscale.so.8; do cp "$ROOT/.deps/aarch64/lib/$l" "$G/lib/"; done
+for l in libavformat.so.61 libavcodec.so.61 libavutil.so.59 libswresample.so.5 libswscale.so.8 libprojectM-4.so.4; do cp "$ROOT/.deps/aarch64/lib/$l" "$G/lib/"; done
 aarch64-linux-gnu-strip --strip-unneeded "$G/bin/banana-air" "$G"/lib/*
 cp -r "$APP/share" "$G/share"
 rm -f "$G/share/.stamp"
@@ -45,6 +45,8 @@ cp "$ROOT/packaging/licenses/NOTICE.txt" "$G/licenses/"
 cp "$ROOT/LICENSE" "$G/licenses/Banana-Air-LICENSE.txt"
 cp "$ROOT/packaging/licenses/Unicode-LICENSE.txt" "$G/licenses/"
 cp -r "$ROOT/assets/fonts/NotoSansCJK-LICENSE.txt" "$ROOT/assets/fonts/Galmuri-LICENSE.txt" "$ROOT/assets/fonts/fusion-pixel-licenses" "$G/licenses/"
+cp "$B/src/projectm/LICENSE.txt" "$G/licenses/projectM-LICENSE.txt"
+cp "$ROOT/packaging/projectm-fbo.patch" "$G/licenses/projectM-changes.patch"
 cp "$F/COPYING.LGPLv3" "$G/licenses/FFmpeg-COPYING.LGPLv3.txt"
 cp "$F/COPYING.GPLv3" "$G/licenses/FFmpeg-COPYING.GPLv3.txt"
 cp "$B/src/mbedtls/LICENSE" "$G/licenses/MbedTLS-LICENSE.txt"
@@ -63,7 +65,7 @@ need=$(aarch64-linux-gnu-readelf -d "$G/bin/banana-air" "$G"/lib/* | sed -n 's/.
 grep -qx 'libz.so.1' <<< "$need" || { echo "zlib 없이 빌드한 FFmpeg. scripts/build-deps.sh aarch64를 먼저 실행" >&2; exit 1; }
 for n in $need; do
 	[ -f "$G/lib/$n" ] && continue
-	case $n in libc.so.6|libm.so.6|ld-linux-aarch64.so.1|libSDL2-2.0.so.0|libfreetype.so.6|libz.so.1) ;; *) echo "예상하지 않은 라이브러리: $n"; exit 1 ;; esac
+	case $n in libc.so.6|libm.so.6|ld-linux-aarch64.so.1|libSDL2-2.0.so.0|libfreetype.so.6|libz.so.1|libEGL.so.1|libGLESv2.so.2) ;; *) echo "예상하지 않은 라이브러리: $n"; exit 1 ;; esac
 done
 
 mkdir -p "$ROOT/dist"

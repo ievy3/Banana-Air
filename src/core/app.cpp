@@ -1077,7 +1077,7 @@ namespace ba
 		case Modal::Settings:
 			v = {std::string(tr(S::SetLanguage)) + "\t" + langName(st.lang),
 				std::string(tr(S::SetStartTab)) + "\t" + tr(st.startTab < 0 ? S::LastTab : tabName(st.startTab)),
-				std::string(tr(S::SetWaves)) + "\t" + tr(st.waves ? S::On : S::Off),
+				std::string(tr(S::SetWaves)) + "\t" + tr(!st.waves ? S::RadioStill : st.visuals && onNextVisual ? S::RadioVisuals : S::RadioPicture),
 				std::string(tr(S::SetTheme)) + "\t" + tr(themeName(st.theme)),
 				std::string(tr(S::SetSounds)) + "\t" + (st.menuSounds ? std::to_string(st.menuSounds) + "%" : tr(S::Off)),
 				std::string(tr(S::SetSleep)) + "\t" + (sleepStep ? tr(S::Minutes, SleepMinutes[sleepStep]) : tr(S::Off)),
@@ -1245,7 +1245,14 @@ namespace ba
 			rebuild();	// 그룹이 없는 채널을 묶는 이름이 바뀐다
 		}
 		else if (i == 1) st.startTab = (st.startTab + 1 + dir + TabCount + 1) % (TabCount + 1) - 1;
-		else if (i == 2) st.waves = !st.waves;
+		else if (i == 2)
+		{
+			// Visuals, picture, still picture. Without visuals only the last two
+			int first = onNextVisual ? 0 : 1, n = 3 - first, at = !st.waves ? 2 : st.visuals && onNextVisual ? 0 : 1;
+			at = first + (at - first + dir + n) % n;
+			st.waves = at != 2;
+			if (onNextVisual) st.visuals = at == 0;
+		}
 		else if (i == 3) st.theme = (ThemeId)(((int)st.theme + dir + ThemeCount) % ThemeCount);
 		else if (i == SoundsRow)
 		{
@@ -1263,6 +1270,14 @@ namespace ba
 		}
 		else return;
 		heard = Cue::Ok;
+		dirty(now);
+	}
+
+	void App::toggleVisualFull(int64_t now)
+	{
+		st.visualFull = !st.visualFull;
+		heard = Cue::Ok;
+		rev++;
 		dirty(now);
 	}
 
@@ -1492,7 +1507,7 @@ namespace ba
 
 	void App::button(Btn b, int64_t now, bool again)
 	{
-		if (again && b == Btn::Up && scr == Screen::Player && mod == Modal::None) return;	// 그림 크기가 깜빡이지 않게
+		if (again && (b == Btn::Up || b == Btn::Down) && scr == Screen::Player && mod == Modal::None) return;	// 그림 크기가 깜빡이지 않게
 		bool onAir = pb.active();
 		heard = Cue::None;
 		press(b, now);
@@ -1531,7 +1546,11 @@ namespace ba
 			case Btn::A: toggle(now); break;
 			case Btn::L: step(-1, now); break;
 			case Btn::R: step(1, now); break;
-			case Btn::Up: if (canFill()) toggleFill(now); break;
+			case Btn::Up:
+				if (canFill()) toggleFill(now);
+				else if (canSkipVisual()) { onNextVisual(); rev++; }
+				break;
+			case Btn::Down: if (canSkipVisual()) toggleVisualFull(now); break;
 			case Btn::Left: setVolume(st.volume - 5, now); break;
 			case Btn::Right: setVolume(st.volume + 5, now); break;
 			case Btn::X: if (pb.hasChannel()) toggleFavorite(pb.channel().id, now); break;
@@ -1588,6 +1607,7 @@ namespace ba
 			for (int i = 0; i < 10; i++) if (key(i).has(x, y)) return HKey + i;
 			for (int i = 0; i < 3; i++) if (foot(i).has(x, y)) return HFoot + i;
 			if (canFill() && lay::fill.has(x, y)) return HFill;
+			if (canSkipVisual()) for (int i = 0; i < 2; i++) if (visual(i).has(x, y)) return HVisual + i;
 			return HNone;
 		}
 		if (all.empty())
@@ -1703,7 +1723,8 @@ namespace ba
 		if (h >= HLetter) { keyCur = h - HLetter; keysOn = true; typeLetter(keyCur); return; }
 		if (h == HErase) { eraseLetter(); return; }
 		if (h == HDelete) { openModal(Modal::Delete, now); return; }
-		if (h == HFill) { press(Btn::Up, now); return; }
+		if (h == HFill || h == HVisual) { press(Btn::Up, now); return; }
+		if (h == HVisual + 1) { press(Btn::Down, now); return; }
 		if (h >= HFoot)
 		{
 			if (h == HFoot) openModal(Modal::Detail, now);

@@ -29,7 +29,7 @@ add_test(NAME core COMMAND core-test)
 if(EXISTS ${BA_DEPS}/lib)
 	set(THEMES src/ui/theme.cpp src/ui/theme_dial.cpp src/ui/theme_night.cpp src/ui/theme_wave.cpp src/ui/theme_black.cpp src/ui/theme_white.cpp)
 	add_executable(banana-air src/main.cpp src/platform/phone_server.cpp src/platform/platform.cpp src/player/fetcher.cpp src/player/ffplayer.cpp src/player/mockplayer.cpp src/player/net.cpp src/player/speaker.cpp src/player/updater.cpp src/third_party/qrcodegen.cpp src/ui/canvas.cpp
-		${THEMES} src/ui/views.cpp)
+		${THEMES} src/ui/views.cpp src/ui/visualizer.cpp)
 	set_source_files_properties(src/ui/views.cpp src/player/net.cpp src/player/updater.cpp PROPERTIES COMPILE_DEFINITIONS BA_VERSION="${BA_VERSION}")
 	target_include_directories(banana-air PRIVATE ${BA_DEPS}/include ${BA_DEPS}/include/SDL2 /usr/include/freetype2)
 	# 이름 뒤 숫자는 ABI 버전이다. SDL2와 FreeType은 BananaOS의 것을, FFmpeg은 함께 넣은 것을 쓴다
@@ -40,7 +40,7 @@ if(EXISTS ${BA_DEPS}/lib)
 		find_library(BA_FREETYPE NAMES freetype libfreetype.so.6 REQUIRED)
 	endif()
 	target_link_libraries(banana-air core ${BA_DEPS}/lib/libavformat.so.61 ${BA_DEPS}/lib/libavcodec.so.61 ${BA_DEPS}/lib/libswscale.so.8
-		${BA_DEPS}/lib/libswresample.so.5 ${BA_DEPS}/lib/libavutil.so.59 ${BA_SDL} ${BA_FREETYPE} Threads::Threads)
+		${BA_DEPS}/lib/libswresample.so.5 ${BA_DEPS}/lib/libavutil.so.59 ${BA_DEPS}/lib/libprojectM-4.so.4 EGL GLESv2 ${BA_SDL} ${BA_FREETYPE} Threads::Threads)
 	target_link_options(banana-air PRIVATE -static-libstdc++ -static-libgcc -Wl,--allow-shlib-undefined)
 	set_target_properties(banana-air PROPERTIES BUILD_RPATH "${BA_DEPS}/lib" RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
@@ -54,6 +54,8 @@ if(EXISTS ${BA_DEPS}/lib)
 
 	set(IMG)
 	set(ART)
+	file(GLOB PRESETS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/assets/presets/*)
+	file(GENERATE OUTPUT ${CMAKE_BINARY_DIR}/presets.txt CONTENT "${PRESETS}")	# rewritten only when the list changes, so a removed preset is noticed too
 	file(GLOB_RECURSE FONTS ${CMAKE_SOURCE_DIR}/assets/fonts/*)
 	foreach(n 16 32 64 128 256)
 		list(APPEND IMG icon${n}=${CMAKE_SOURCE_DIR}/assets/icons/graphite-${n}.png)
@@ -69,9 +71,11 @@ if(EXISTS ${BA_DEPS}/lib)
 		COMMAND ${CMAKE_COMMAND} -E rm -rf ${CMAKE_BINARY_DIR}/share/images
 		COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/share/images
 		COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/assets/fonts ${CMAKE_BINARY_DIR}/share/fonts
+		COMMAND ${CMAKE_COMMAND} -E rm -rf ${CMAKE_BINARY_DIR}/share/presets
+		COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/assets/presets ${CMAKE_BINARY_DIR}/share/presets
 		COMMAND ${PYTHON3} ${CMAKE_SOURCE_DIR}/tools/pack_assets.py ${CMAKE_BINARY_DIR}/share/images ${IMG}
 		COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_BINARY_DIR}/share/.stamp
-		DEPENDS tools/pack_assets.py ${ART} ${FONTS} VERBATIM)
+		DEPENDS tools/pack_assets.py ${ART} ${FONTS} ${PRESETS} ${CMAKE_BINARY_DIR}/presets.txt VERBATIM)
 	add_custom_target(assets ALL DEPENDS ${CMAKE_BINARY_DIR}/share/.stamp)
 	add_dependencies(banana-air assets)
 else()
