@@ -29,6 +29,9 @@ unpack() {
 unpack sdl2 SDL2-2.32.10.tar.gz
 unpack mbedtls mbedtls-3.6.8.tar.bz2
 unpack ffmpeg ffmpeg-7.1.3.tar.xz
+unpack projectm libprojectM-4.1.8.tar.gz
+# 4.1.8 always draws to the screen. This lets it draw into a texture, as 4.2 does
+grep -q projectm_opengl_render_frame_fbo "$B/src/projectm/src/libprojectM/ProjectMCWrapper.cpp" || patch -s -d "$B/src/projectm" -p1 < "$ROOT/packaging/projectm-fbo.patch"
 # 이미 고친 파일은 건드리지 않아야 다시 실행할 때 빌드가 되풀이되지 않는다
 patch_src() {	# 파일, 고친 뒤에 있어야 하는 글, sed 식
 	local f=$B/src/ffmpeg/libavformat/$1
@@ -90,6 +93,16 @@ if [ ! -f "$P/lib/libSDL2-2.0.so.0" ]; then
 fi
 echo "$ARCH sdl2 ok"
 
+# The MilkDrop visuals. It uses the OpenGL ES 3 of BananaOS
+if [ ! -f "$P/lib/libprojectM-4.so.4" ]; then
+	PM=()
+	[ "$ARCH" = aarch64 ] && PM+=(-DCMAKE_CXX_COMPILER=aarch64-linux-gnu-g++ -DCMAKE_CXX_FLAGS=-mcpu=cortex-a55)
+	cmake -S "$B/src/projectm" -B "$W/projectm" "${CM[@]}" "${PM[@]}" -DENABLE_GLES=ON -DENABLE_PLAYLIST=OFF -DENABLE_SYSTEM_PROJECTM_EVAL=OFF -DBUILD_SHARED_LIBS=ON \
+		-DCMAKE_SHARED_LINKER_FLAGS="-static-libstdc++ -static-libgcc" > "$W/projectm.log" 2>&1
+	ninja -C "$W/projectm" -j"$J" install >> "$W/projectm.log" 2>&1
+fi
+echo "$ARCH projectm ok"
+
 mkdir -p "$W/ffmpeg"
 cd "$W/ffmpeg"
 # 고르는 것이 바뀌면 다시 설정한다. 설정만 옛것으로 남으면 zlib이 빠진 채로 묶인다
@@ -113,6 +126,7 @@ cp -rL "$P/include" "$ROOT/.deps/$ARCH/"
 mkdir -p "$ROOT/.deps/$ARCH/lib"
 cp -L "$P"/lib/lib{avcodec,avformat,avutil,swresample,swscale}.so.*[0-9] "$ROOT/.deps/$ARCH/lib/" 2>/dev/null || true
 cp -L "$P"/lib/libSDL2-2.0.so.0 "$ROOT/.deps/$ARCH/lib/"
+cp -L "$P"/lib/libprojectM-4.so.4 "$ROOT/.deps/$ARCH/lib/"
 # 긴 버전 이름(libavcodec.so.61.19.101)의 사본은 필요 없다
 find "$ROOT/.deps/$ARCH/lib" -name '*.so.*.*.*' -delete
 cp "$W/ffmpeg/ffbuild/config.mak" "$ROOT/.deps/$ARCH/ffmpeg-config.mak"

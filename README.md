@@ -39,6 +39,7 @@ Pick a channel on the bottom screen and it plays on the top one. You can keep lo
 **Watching and listening**
 
 - **TV and radio in one app.** It plays HLS streams for TV, and MP3 and AAC stations for radio, with the song title when the station sends one.
+- **MilkDrop visuals for the radio**, drawn by [projectM](https://github.com/projectM-visualizer/projectm) and moving with the music. ↑ shows the next one and ↓ fills the whole top screen. If you prefer the picture of the theme, choose it in Settings.
 - **Fill screen.** Wide TV can fill the 4:3 screen without bands. The picture keeps its shape, and ↑ switches back.
 - **It reconnects by itself** when a stream drops, up to two times, and tells you why if it can't.
 - **Screen off and a sleep timer** for listening in bed.
@@ -72,7 +73,7 @@ To update, open **START → Settings → Updates and credits** in the app. Versi
 
 | Button | Channel list | Player |
 | --- | --- | --- |
-| ↑ ↓ | Move one row | ↑: fill the screen / original size |
+| ↑ ↓ | Move one row | TV: ↑ fills the screen / original size. Radio: ↑ next visual, ↓ visuals on the whole screen |
 | ← → | Move six rows | App volume |
 | A | Play the selected channel | Stop, or start again |
 | B | Quit (asks first) | Back to the list |
@@ -109,4 +110,4 @@ Something doesn't work? Please [open an issue](https://github.com/ievy3/Banana-A
 
 Banana Air is made by [Noctil Patchworks (@ievy3)](https://github.com/ievy3) and is under the [MIT License](LICENSE). You may use, change and share it as long as the copyright and license notice stays with it.
 
-It includes FFmpeg (LGPL 3.0 or later), Mbed TLS (Apache 2.0), a QR code generator (MIT), country names from Unicode CLDR (Unicode License v3), and the fonts Galmuri, Fusion Pixel and Noto Sans CJK KR (SIL Open Font License 1.1). Each keeps its own license: see the [list of included software and fonts](packaging/licenses/NOTICE.txt).
+It includes FFmpeg (LGPL 3.0 or later), projectM (LGPL 2.1), MilkDrop presets by their authors, Mbed TLS (Apache 2.0), a QR code generator (MIT), country names from Unicode CLDR (Unicode License v3), and the fonts Galmuri, Fusion Pixel and Noto Sans CJK KR (SIL Open Font License 1.1). Each keeps its own license: see the [list of included software and fonts](packaging/licenses/NOTICE.txt).

@@ -39,6 +39,7 @@
 **观看和收听**
 
 - **电视和电台合为一个应用。** 电视支持 HLS，电台支持 MP3 和 AAC。电台发送歌曲名时会一并显示。
+- **电台的 MilkDrop 动态视效。** 由 [projectM](https://github.com/projectM-visualizer/projectm) 绘制，随音乐变化。↑ 换一个视效，↓ 占满上屏。如果更喜欢主题的图片，可以在设置中选择。
 - **铺满屏幕。** 宽屏节目可以铺满 4:3 屏幕，不留空白。画面比例不变，按 ↑ 可恢复原始大小。
 - **自动重连。** 信号中断时最多自动重连两次，连不上时会说明原因。
 - **关闭屏幕和睡眠定时**，适合躺着听。
@@ -74,7 +75,7 @@
 
 | 按键 | 列表 | 播放界面 |
 | --- | --- | --- |
-| ↑ ↓ | 移动一行 | ↑：铺满屏幕 / 原始大小 |
+| ↑ ↓ | 移动一行 | 电视：↑ 铺满屏幕 / 原始大小。电台：↑ 换一个视效，↓ 视效占满上屏 |
 | ← → | 移动 6 行 | 调节应用音量 |
 | A | 播放选中的频道 | 停止、重新播放 |
 | B | 询问是否退出 | 返回列表 |
@@ -111,4 +112,4 @@
 
 Banana Air 由 [Noctil Patchworks (@ievy3)](https://github.com/ievy3) 制作，采用 [MIT 许可证](LICENSE)。只要保留版权声明和许可声明，任何人都可以使用、修改和分发。
 
-应用包含 FFmpeg（LGPL 3.0 或更高版本）、Mbed TLS（Apache 2.0）、二维码生成库（MIT）、Unicode CLDR 的国家/地区名称（Unicode License v3），以及 Galmuri、Fusion Pixel 和 Noto Sans CJK KR 字体（SIL Open Font License 1.1）。它们各自遵循自己的许可证，详见[内含的库和字体](packaging/licenses/NOTICE.txt)。
+应用包含 FFmpeg（LGPL 3.0 或更高版本）、projectM（LGPL 2.1）、各位作者的 MilkDrop 预设、Mbed TLS（Apache 2.0）、二维码生成库（MIT）、Unicode CLDR 的国家/地区名称（Unicode License v3），以及 Galmuri、Fusion Pixel 和 Noto Sans CJK KR 字体（SIL Open Font License 1.1）。它们各自遵循自己的许可证，详见[内含的库和字体](packaging/licenses/NOTICE.txt)。

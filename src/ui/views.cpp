@@ -160,6 +160,18 @@ namespace ba
 			return;
 		}
 
+		if (p.state() == PlayState::Playing && p.channel().kind == Kind::Radio && a.state().visualFull && c.hasLive())
+		{
+			c.begin(Black);
+			c.live({0, 0, 640, 480});
+			if (now - a.startedAt() < NameShown)
+			{
+				header(c, t, sys, true, a.sleepLeft());
+				footer(c, t, a, true);
+			}
+			return;
+		}
+
 		c.begin(t.Bg);
 		header(c, t, sys, false, a.sleepLeft());
 		if (a.emptyLibrary() && !p.hasChannel())
@@ -171,7 +183,7 @@ namespace ba
 		}
 		if (p.state() == PlayState::Playing && p.channel().kind == Kind::Radio)
 		{
-			c.image(std::string("radio-") + themeKey(a.state().theme), {0, 48, 640, 320});
+			if (!c.live({0, 48, 640, 320})) c.image(std::string("radio-") + themeKey(a.state().theme), {0, 48, 640, 320});
 			c.fill({0, 368, 640, 112}, t.radioBg);
 			bool song = !p.title().empty();
 			c.text(p.channel().label(), 320, 404, Font::Title, t.Cream, Align::Center, 420);
@@ -386,6 +398,13 @@ namespace ba
 				t.button(c, r, Face::Foot, a.pressed() == App::HFoot + i);
 				c.text(tr(foot[i]), r.x + r.w / 2, r.y + r.h / 2, Font::Small, t.Gray, Align::Center);
 			}
+			if (a.canSkipVisual())
+				for (int i = 0; i < 2; i++)
+				{
+					Rect r = lay::visual(i);
+					t.button(c, r, Face::Foot, a.pressed() == App::HVisual + i);
+					keyed(c, i ? "↓" : "↑", std::string(" ") + tr(!i ? S::NextVisual : a.state().visualFull ? S::VisualWide : S::VisualWhole), r.x + r.w / 2, r.y + r.h / 2, Font::Small, t.Cream, t.Gray);
+				}
 			if (!a.canFill()) return;
 			Rect r = lay::fill;
 			t.button(c, r, Face::Foot, a.pressed() == App::HFill);
