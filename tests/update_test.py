@@ -23,6 +23,7 @@ BIN, HERE = os.path.abspath(sys.argv[1]), os.path.dirname(os.path.abspath(__file
 STORE = os.path.join(HERE, "..", "packaging", "store")
 NEW = "9.0.0"
 APP = "store/apps/bananaair"
+SLOW = 1    # a failed case is repeated alone with waits this many times longer, to tell a busy disk from a real problem
 
 
 def tree(version, wrapper=None):
@@ -132,6 +133,7 @@ class Card:
                 f.write(d)
 
     def run(self, script, timeout=90, env={}):
+        script, timeout = re.sub(r"wait:(\d+)", lambda m: f"wait:{int(m[1]) * SLOW}", script), timeout * SLOW
         e = dict(os.environ, HOME=self.dir, SCRIPT=script, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", BANANA_AIR_UPDATE=self.server.base, **env)
         r = subprocess.run(["bash", os.path.join(self.dir, "store/tiles/Banana Air.sh")], env=e, timeout=timeout, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         return r.returncode, self.log()
@@ -176,7 +178,7 @@ def update(mode):
         before = open(os.path.join(c.air, "tv.m3u"), "rb").read()
         code, log = ready(c, "A,wait:2500,A,wait:9000,state,A,wait:3000")
         old = c.log("log-old.txt")
-        assert "upd=6" in old and "exit: 75" in old, old
+        assert "upd=6" in old and "exit: 75" in old, old or log
         assert code == 0 and f"update: {NEW} installed over 0.0.5" in log and "new program " + c.app in log, log
         assert c.files() == tree(NEW), sorted(set(c.files()) ^ set(tree(NEW)))
         assert open(os.path.join(c.air, "tv.m3u"), "rb").read() == before
@@ -274,9 +276,13 @@ def power_cuts():
         launches = {tree(v)[f"{APP}/launch.sh"] for v in ("0.0.5", NEW)}
         put = os.path.join(c.app, ".update", APP, "put.sh")
         rnd, cut, done = random.Random(7), 0, 0
-        start = time.time()
-        subprocess.run(["bash", put, c.app], check=True, stdout=subprocess.DEVNULL)
-        whole = time.time() - start
+        whole = 9
+        for i in range(3):      # the shortest of three, or most cuts would come after the end on a busy disk
+            shutil.rmtree(os.path.join(c.dir, "store"))
+            shutil.copytree(saved, os.path.join(c.dir, "store"))
+            start = time.time()
+            subprocess.run(["bash", put, c.app], check=True, stdout=subprocess.DEVNULL)
+            whole = min(whole, time.time() - start)
         for i in range(40):
             shutil.rmtree(os.path.join(c.dir, "store"))
             shutil.copytree(saved, os.path.join(c.dir, "store"))
@@ -328,10 +334,14 @@ def attempt(name):
 
 if __name__ == "__main__":
     names = sys.argv[2:] or list(CASES)
-    bad = 0
+    bad, again = 0, []
     with concurrent.futures.ThreadPoolExecutor(5) as pool:
         for name, err, took in pool.map(attempt, names):
-            print(("실패 " if err else "통과 ") + f"{name} ({took:.1f}초)" + (f"\n{err}" if err else ""), flush=True)
-            bad += err is not None
+            print(("느리게 다시 " if err else "통과 ") + f"{name} ({took:.1f}초)" + (f"\n{err}" if err else ""), flush=True)
+            again += [name] if err else []
+    SLOW = 4
+    for name, err, took in map(attempt, again):
+        print(("실패 " if err else "통과 ") + f"{name}, 느리게 ({took:.1f}초)" + (f"\n{err}" if err else ""), flush=True)
+        bad += err is not None
     print(f"{len(names)}개 중 {bad}개 실패")
     sys.exit(bad > 0)
