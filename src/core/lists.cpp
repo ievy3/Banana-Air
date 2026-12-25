@@ -28,6 +28,18 @@ namespace ba
 		}
 
 		const char* const Stations = "/m3u/stations/";
+		const char* const Free = "https://raw.githubusercontent.com/Free-TV/IPTV/master/";
+		const struct { const char *code, *name; } freeTv[] = {
+#define FREETV(code, name) {code, name},
+#include "freetv.inc"
+#undef FREETV
+		};
+
+		std::string freeTvCode(const std::string& name)
+		{
+			for (auto& f : freeTv) if (name == f.name) return f.code;
+			return "";
+		}
 
 		bool endsWith(const std::string& s, const char* e) { std::string x = e; return s.size() >= x.size() && s.compare(s.size() - x.size(), x.size(), x) == 0; }
 	}
@@ -40,6 +52,7 @@ namespace ba
 		std::string dir = p.substr(0, at), file = p.substr(at + 1);
 		if (isIptvOrg(url) && endsWith(dir, "/countries") && endsWith(file, ".m3u")) c = file.substr(0, file.size() - 4);
 		else if (isRadioBrowser(url) && endsWith(dir, "/bycountrycodeexact")) c = file;
+		else if (isFreeTv(url) && startsWith(file, "playlist_") && endsWith(file, ".m3u8")) return freeTvCode(file.substr(9, file.size() - 14));
 		if (c.size() != 2 || c[0] < 'a' || c[0] > 'z' || c[1] < 'a' || c[1] > 'z') return "";
 		return c == "gb" ? "uk" : c;
 	}
@@ -55,6 +68,12 @@ namespace ba
 			std::string stem = file.substr(0, file.rfind('.'));
 			if (stem == "index") return std::string("iptv-org · ") + tr(S::AllCountries);
 			return "iptv-org · " + (country.empty() ? stem : countryName(country));
+		}
+		if (isFreeTv(url))
+		{
+			std::string stem = file.substr(0, file.rfind('.'));
+			if (stem == "playlist") return std::string("Free-TV · ") + tr(S::AllCountries);
+			return "Free-TV · " + (!country.empty() ? countryName(country) : startsWith(stem, "playlist_") ? stem.substr(9) : stem);
 		}
 		return endsWith(lower(file), ".m3u") || endsWith(lower(file), ".m3u8") ? p.host + " · " + file : p.host;
 	}
@@ -100,10 +119,48 @@ namespace ba
 
 	bool isRadioBrowser(const std::string& url) { return endsWith("." + split(url).host, ".api.radio-browser.info"); }
 
+	std::string freeTvList(const std::string& country)
+	{
+		for (auto& f : freeTv) if (country == f.code) return std::string(Free) + "playlists/playlist_" + f.name + ".m3u8";
+		return std::string(Free) + "playlist.m3u8";
+	}
+
+	bool isFreeTv(const std::string& url)
+	{
+		Parts p = split(url);
+		return p.host == "raw.githubusercontent.com" && startsWith(lower(p.path), "/free-tv/iptv/");
+	}
+
+	std::vector<std::string> freeTvCountries()
+	{
+		std::vector<std::string> v;
+		for (auto& f : freeTv) v.push_back(f.code);
+		std::sort(v.begin(), v.end(), countryBefore);
+		return v;
+	}
+
+	void tidyFreeTv(Channel& c)
+	{
+		// "Hong Kong" -> hong_kong, "日本 / Japan" -> japan
+		size_t slash = c.group.rfind("/ ");
+		std::string name = lower(slash == std::string::npos ? c.group : c.group.substr(slash + 2));
+		std::replace(name.begin(), name.end(), ' ', '_');
+		std::string code = freeTvCode(name);
+		if (!code.empty()) { c.land = code; c.group.clear(); }
+		// U+24B6 to U+24CF: G is for channels that only open in their own country. iptv-org writes that out, so do the same
+		bool local = false;
+		for (size_t n; (n = c.name.size()) >= 3 && c.name[n - 3] == '\xE2' && (c.name[n - 2] == '\x92' || c.name[n - 2] == '\x93');)
+		{
+			local |= c.name.compare(n - 3, 3, "Ⓖ") == 0;
+			c.name = trim(c.name.substr(0, n - 3));
+		}
+		if (local) c.name += " [Geo-blocked]";
+	}
+
 	bool mayBeList(const std::string& url)
 	{
 		Parts p = split(url);
-		return (isRadioBrowser(url) && startsWith(p.path, Stations)) || endsWith(lower(p.path), ".m3u") || lower(p.query).find("type=m3u") != std::string::npos;
+		return (isRadioBrowser(url) && startsWith(p.path, Stations)) || (isFreeTv(url) && endsWith(lower(p.path), ".m3u8")) || endsWith(lower(p.path), ".m3u") || lower(p.query).find("type=m3u") != std::string::npos;
 	}
 
 	std::string listAddress(const std::string& url)
@@ -113,8 +170,9 @@ namespace ba
 		while (!path.empty() && path.back() == '/') path.pop_back();
 		if (p.host == "www.github.com") p.host = "github.com";
 		if ((p.host == "github.com" && lower(path) == "/iptv-org/iptv") || (p.host == "iptv-org.github.io" && (path.empty() || path == "/iptv"))) return iptvOrgList("");
+		if (p.host == "github.com" && lower(path) == "/free-tv/iptv") return freeTvList("");
 		size_t blob = path.find("/blob/");
-		if (p.host == "github.com" && blob != std::string::npos && endsWith(lower(path), ".m3u")) return "https://raw.githubusercontent.com" + path.substr(0, blob) + path.substr(blob + 5);
+		if (p.host == "github.com" && blob != std::string::npos && (endsWith(lower(path), ".m3u") || endsWith(lower(path), ".m3u8"))) return "https://raw.githubusercontent.com" + path.substr(0, blob) + path.substr(blob + 5);
 		return url;
 	}
 

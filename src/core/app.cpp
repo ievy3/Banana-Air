@@ -98,11 +98,94 @@ namespace ba
 			std::string want;
 		};
 
+		void unique(std::vector<std::string>& v)
+		{
+			std::unordered_set<std::string> seen;
+			v.erase(std::remove_if(v.begin(), v.end(), [&](const std::string& id) { return !seen.insert(id).second; }), v.end());
+		}
+
+		// "Canale 7 (480p) [Not 24/7]" -> "canale7". A plus sign stays: Inter+ is not Inter
+		std::string plainName(const std::string& name)
+		{
+			std::string s;
+			for (size_t i = 0; i < name.size(); i++)
+			{
+				const char c = name[i];
+				size_t end = c == '[' ? name.find(']', i) : c == '(' ? name.find(')', i) : std::string::npos;
+				if (c == '(' && end != std::string::npos)		// only the picture size. "(Bari)" may tell two stations apart
+				{
+					size_t n = i + 1;
+					while (n < end && name[n] >= '0' && name[n] <= '9') n++;
+					if (n == i + 1 || n + 1 != end || (name[n] != 'p' && name[n] != 'i')) end = std::string::npos;
+				}
+				if (end != std::string::npos) { i = end; continue; }
+				if ((unsigned char)c >= 0x80 || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || c == '+') s += c;
+				else if (c >= 'A' && c <= 'Z') s += (char)(c + 32);
+			}
+			return s;
+		}
+
+		// Finds a channel that an earlier list already has: the same address, the same ID, or, when one of the two has no ID, the same name
+		// in the same country. iptv-org writes the feed after the ID ("YTN.kr@SD") and other lists don't, so an ID without a feed stands
+		// for all of them. Two different feeds are two channels
+		class Twins
+		{
+		public:
+			void read(const Channel& c)
+			{
+				size_t s = c.url.find("://"), e = c.url.size();
+				while (e > s + 3 && c.url[e - 1] == '/') e--;
+				address = (c.kind == Kind::TV ? "t" : "r") + c.url.substr(s + 3, e - s - 3);
+				feed = !countryOf(c.id).empty();
+				station = c.id.find(":#") != std::string::npos ? "" : lower(feed ? c.id.substr(0, c.id.rfind('@')) : c.id);
+				station.erase(std::remove(station.begin(), station.end(), '.'), station.end());		// "Canale.5.it" and "Canale5.it"
+				name = c.land.empty() ? "" : plainName(c.name);
+				if (!name.empty()) name = address[0] + c.land + name;
+			}
+
+			int find(int start) const	// only in the lists before the one that starts there
+			{
+				auto a = byAddress.find(address);
+				if (a != byAddress.end() && a->second < start) return a->second;
+				auto look = [start](const Index& in, const std::string& key) {
+					auto it = key.empty() ? in.end() : in.find(key);
+					return it != in.end() && it->second < start ? it->second : -1;
+				};
+				int at = look(feed ? whole : any, station);
+				return at >= 0 ? at : look(station.empty() ? named : nameless, name);
+			}
+
+			void add(int at)
+			{
+				byAddress.emplace(address, at);
+				if (!name.empty()) named.emplace(name, at);
+				if (!name.empty() && station.empty()) nameless.emplace(name, at);
+				if (!station.empty()) any.emplace(station, at);
+				if (!station.empty() && !feed) whole.emplace(station, at);
+			}
+
+		private:
+			using Index = std::unordered_map<std::string, int>;
+			std::string address, station, name;
+			bool feed = false;
+			Index byAddress, any, whole, named, nameless;		// whole: IDs without a feed. nameless: names of channels without an ID
+		};
+
+		void spare(Channel& kept, const Channel& c)
+		{
+			constexpr size_t MaxSpare = 3;
+			if (kept.spare.size() >= MaxSpare || c.url == kept.url) return;
+			for (auto& w : kept.spare) if (w.url == c.url) return;
+			kept.spare.push_back({c.url, c.referrer, c.agent});
+		}
+
 		void belong(ParseResult& p, const LinkedList& l)
 		{
 			const std::string land = l.land();
+			const bool free = isFreeTv(l.url);
 			for (auto& c : p.channels)
 			{
+				if (free) tidyFreeTv(c);
 				c.list = l.id;
 				c.file = l.file();
 				if (c.land.empty()) c.land = land;		// Radio Browser의 목록에는 나라가 적혀 있지 않다
@@ -121,7 +204,7 @@ namespace ba
 		for (auto& l : links)
 		{
 			linked.emplace_back();
-			if (readFile(storage.path(l.file()), text, MaxListBytes) == ReadResult::Ok) linked.back() = parseM3u(text, l.kind, "");
+			if (readFile(storage.path(l.file()), text, MaxListBytes) == ReadResult::Ok) linked.back() = parseM3u(text, l.kind, "", true);
 			belong(linked.back(), l);
 		}
 	}
@@ -185,27 +268,44 @@ namespace ba
 		int count[2] = {};
 		all.clear();
 		byId.clear();
-		std::vector<const ParseResult*> from;		// 사용자가 적은 것이 받은 목록보다 앞선다
-		for (auto& p : parts) from.push_back(&p);
-		for (auto& p : linked) from.push_back(&p);
-		size_t total = 0;
-		for (auto* p : from) total += p->channels.size();
+		auto before = std::move(same);
+		same.clear();
+		hidden.assign(linked.size(), 0);
+		std::vector<const ParseResult*> sheets;		// 사용자가 적은 것이 받은 목록보다 앞선다
+		for (auto& p : parts) sheets.push_back(&p);
+		for (auto& p : linked) sheets.push_back(&p);
+		size_t total = 0, used = 0;
+		for (auto* p : sheets) { total += p->channels.size(); used += !p->channels.empty(); }
 		all.reserve(total);
 		byId.reserve(total);
-		for (auto* p : from)
-			for (auto& c : p->channels)
+		Twins twins;
+		for (size_t s = 0; s < sheets.size(); s++)
+		{
+			const int start = (int)all.size();
+			for (auto& c : sheets[s]->channels)
 			{
 				// 휴대폰에서 넣은 뒤 tv.m3u에도 적은 채널은 앞의 것만 쓴다
-				auto it = byId.emplace(c.id, (int)all.size());
-				if (!it.second)
+				auto it = byId.find(c.id);
+				int twin = it != byId.end() ? it->second : -1;
+				if (used > 1)
 				{
-					Channel& kept = all[it.first->second];
+					twins.read(c);
+					if (twin < 0 && c.list) twin = twins.find(start);
+				}
+				if (twin >= 0)
+				{
+					Channel& kept = all[twin];
 					if (kept.land.empty()) kept.land = c.land;		// 나라는 뒤의 목록에만 적혀 있기도 하다
+					if (kept.id != c.id) same.emplace(c.id, kept.id);
+					if (c.list) { hidden[s - Files]++; spare(kept, c); }
 					continue;
 				}
+				if (used > 1) twins.add((int)all.size());
+				byId.emplace(c.id, (int)all.size());
 				all.push_back(c);
 				all.back().number = ++count[(int)c.kind];
 			}
+		}
 		// 처음 읽거나 빈 상태에서 채널이 생겼을 때, 한쪽 목록만 있으면 그 탭을 연다
 		if (first || !was)
 		{
@@ -213,10 +313,42 @@ namespace ba
 			else if (st.tab == Tab::Radio && !count[1] && count[0]) st.tab = Tab::TV;
 		}
 		if (first) renameSaved();
+		follow(before);
 		// 나오고 있는 방송은 끊지 않고, 다시 연결할 때 새 주소를 쓰게 한다
 		if (const Channel* c = pb.hasChannel() ? find(pb.channel().id) : nullptr) pb.update(*c);
 		rebuild();
 		rev++;
+	}
+
+	int App::hiddenIn(int id) const
+	{
+		for (size_t i = 0; i < links.size() && i < hidden.size(); i++) if (links[i].id == id) return hidden[i];
+		return 0;
+	}
+
+	// A favorite may point to a channel that is now hidden behind another list's copy, or to one that was shown until its list was deleted
+	void App::follow(const std::unordered_map<std::string, std::string>& was)
+	{
+		if (same.empty() && was.empty()) return;
+		std::unordered_map<std::string, std::string> back;
+		for (auto& w : was) if (!find(w.second) && find(w.first)) back.emplace(w.second, w.first);
+		auto move = [&](std::string& id) {
+			if (id.empty() || find(id)) return false;
+			auto a = same.find(id);
+			if (a != same.end()) { id = a->second; return true; }
+			auto b = back.find(id);
+			if (b == back.end()) return false;
+			id = b->second;
+			return true;
+		};
+		for (auto* v : {&st.favorites, &st.recent})
+		{
+			bool moved = false;
+			for (auto& id : *v) moved |= move(id);
+			if (moved) unique(*v);
+		}
+		for (auto& t : st.tabs) move(t.id);
+		move(st.last);
 	}
 
 	// 0.0.15까지는 Radio Browser의 번호를 읽지 않고 주소로 ID를 만들었다. 그렇게 저장해 둔 것을 같은 주소의 채널로 잇는다
@@ -235,11 +367,8 @@ namespace ba
 			auto it = ids.find(*id);
 			if (it != ids.end()) *id = it->second;
 		}
-		for (auto* v : {&st.favorites, &st.recent})
-		{
-			std::unordered_set<std::string> seen;
-			v->erase(std::remove_if(v->begin(), v->end(), [&](const std::string& id) { return !seen.insert(id).second; }), v->end());
-		}
+		unique(st.favorites);
+		unique(st.recent);
 	}
 
 	// ---- 휴대폰에서 넣은 채널
@@ -413,9 +542,9 @@ namespace ba
 	{
 		if (!fetcher) return false;
 		LinkedList l;
-		if (isIptvOrg(url)) kind = Kind::TV;
+		if (isIptvOrg(url) || isFreeTv(url)) kind = Kind::TV;
 		else if (isRadioBrowser(url)) kind = Kind::Radio;
-		if (isIptvOrg(url) || isRadioBrowser(url)) one = nullptr;		// 목록만 있는 곳이다. 비어 있어도 그 주소를 방송으로 넣지 않는다
+		if (isIptvOrg(url) || isFreeTv(url) || isRadioBrowser(url)) one = nullptr;		// 목록만 있는 곳이다. 비어 있어도 그 주소를 방송으로 넣지 않는다
 		l.kind = kind;
 		l.url = url;
 		l.name = name;
@@ -432,7 +561,7 @@ namespace ba
 		// 만 개가 넘는 목록을 읽고 카드에 쓰는 동안 화면이 멈추지 않게, 받은 스레드에서 한다
 		fetcher->start(url, MaxListBytes, [got, kind, sure, store = storage](const std::string& text) {
 			if (!sure && !isChannelList(text, kind)) return;
-			got->list = parseM3u(text, kind, "");
+			got->list = parseM3u(text, kind, "", true);
 			got->good = !got->list.channels.empty();
 			if (got->good) got->saved = store.write(NewList, text);
 		});
@@ -521,7 +650,16 @@ namespace ba
 		const Channel* was = w.from.empty() ? nullptr : find(w.from);
 		if (was && isAdded(*was)) takeOut(w.from);
 		adopt(false);
+		auto shown = same.find(first);
+		if (shown != same.end()) first = shown->second;
 		std::string label = w.list.label(), brief = tr(S::ListDone, std::to_string(n), label);
+		std::string report = brief;		// with everything, for the phone page. The toast has room for one of the two
+		if (hidden[at])
+		{
+			std::string twins = tr(S::ListTwins, hidden[at]);
+			report += " · " + twins;
+			brief = tr(S::ListDone, std::to_string(n), twins);
+		}
 		if (mod == Modal::List && !pickedList) pickedList = w.list.id;
 		if (!w.from.empty() && pb.hasChannel() && pb.channel().id == w.from && !pb.active())
 		{
@@ -534,7 +672,7 @@ namespace ba
 			if (waiting) focus(first);
 		}
 		if (adding && (fresh || !w.from.empty())) phoneNew.push_back(first);
-		ended(true, brief + (left ? " · " + tr(S::WebSkipped, left) : "") + (broken ? std::string(" · ") + tr(S::BadUtf8) : "")
+		ended(true, report + (left ? " · " + tr(S::WebSkipped, left) : "") + (broken ? std::string(" · ") + tr(S::BadUtf8) : "")
 			+ (linked[at].duplicates ? " · " + tr(S::WebRepeat, linked[at].duplicates) : ""), now, brief);
 		dirty(now);
 	}
@@ -768,7 +906,7 @@ namespace ba
 		if (rows().empty()) return;
 		const Channel& c = all[rows()[cursor()]];
 		// 이미 나오고 있는 방송이면 다시 연결하지 않고 재생 화면으로만 간다. 아직 안 나오는데 주소가 바뀌었으면 새 주소로 연결한다
-		if (!(isCurrent(c) && pb.active() && (pb.state() == PlayState::Playing || pb.opened() == c.url))) startPlaying(c, now);
+		if (!(isCurrent(c) && pb.active() && (pb.state() == PlayState::Playing || pb.opened(c)))) startPlaying(c, now);
 		scr = Screen::Player;
 		heard = Cue::Ok;
 		rev++;
@@ -1097,13 +1235,13 @@ namespace ba
 			v.push_back(tr(S::TitleCredits));
 			break;
 		case Modal::Add:
-			v = {tr(S::AddPhone), tr(S::AddTv), tr(S::AddRadio)};
+			v = {tr(S::AddPhone), tr(S::AddTv), tr(S::AddFree), tr(S::AddRadio)};
 			for (size_t i = 0; i < links.size(); i++)
 				v.push_back(links[i].label() + "\t" + (coming.on && coming.list.id == links[i].id ? progress() : tr(S::ChannelCount, (int)linked[i].channels.size())));
 			if (coming.on && !coming.list.id) v.push_back(coming.list.label() + "\t" + progress());
 			break;
 		case Modal::Countries:
-			if (landKind == Kind::TV) v = {tr(S::AllCountries)};
+			if (landLead()) v = {tr(S::AllCountries)};
 			for (auto& c : codes) v.push_back(countryName(c));
 			break;
 		case Modal::List:
@@ -1137,7 +1275,7 @@ namespace ba
 			if (!canWrite) { say(tr(S::PhoneCantSave), now, 4000); closeModal(); heard = Cue::No; return; }
 			phoneUrl.clear();
 		}
-		if (m == Modal::Countries) codes = listedCountries(landKind);
+		if (m == Modal::Countries) codes = place == Shelf::FreeTv ? freeTvCountries() : listedCountries(shelfKind());
 		if (m == Modal::Search)
 		{
 			if (all.empty()) { say(tr(S::EmptyTitle), now, 1600); closeModal(); heard = Cue::No; return; }
@@ -1338,7 +1476,7 @@ namespace ba
 			if (i == 0) openModal(Modal::Phone, now);
 			else if (i < AddRows)
 			{
-				landKind = i == 1 ? Kind::TV : Kind::Radio;
+				place = (Shelf)(i - 1);
 				openModal(Modal::Countries, now);
 			}
 			else
@@ -1350,7 +1488,8 @@ namespace ba
 		case Modal::Countries:
 		{
 			std::string code = i < landLead() ? "" : codes[i - landLead()];
-			if (!importList(landKind, landKind == Kind::TV ? iptvOrgList(code) : radioBrowserList(code), "", now)) break;
+			std::string url = place == Shelf::IptvOrg ? iptvOrgList(code) : place == Shelf::FreeTv ? freeTvList(code) : radioBrowserList(code);
+			if (!importList(shelfKind(), url, "", now)) break;
 			leave(now);
 			heard = Cue::Ok;
 			break;

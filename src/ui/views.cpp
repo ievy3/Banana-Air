@@ -581,7 +581,7 @@ namespace ba
 			static const S titles[] = {S::None, S::Menu, S::TitleGroups, S::TitleDetail, S::TitleSettings, S::TitleReport, S::None, S::TitlePhone, S::None, S::TitleCredits, S::None, S::TitlePhone, S::TitleCountries, S::None, S::None, S::TitleAbout};
 			c.fill({0, 0, 640, 480}, t.Bg);
 			if (m == Modal::Search) drawSearch(c, t, a);
-			else c.text(m == Modal::List ? a.picked() ? a.picked()->label() : "" : tr(titles[(int)m]) + std::string(m == Modal::Countries ? std::string(" · ") + kindName(a.countriesOf()) : ""), 28, 37, Font::Title, t.Cream, Align::Left, 470);
+			else c.text(m == Modal::List ? a.picked() ? a.picked()->label() : "" : tr(titles[(int)m]) + std::string(m == Modal::Countries ? std::string(" · ") + (a.shelf() == App::Shelf::RadioBrowser ? kindName(Kind::Radio) : App::shelfName(a.shelf())) : ""), 28, 37, Font::Title, t.Cream, Align::Left, 470);
 			Rect x = lay::modalClose();
 			t.button(c, x, Face::Normal, a.pressed() == App::HModalClose);
 			keyed(c, "B", std::string(" ") + tr(S::Close), x.x + x.w / 2, x.y + x.h / 2, Font::Small, t.Key, t.Cream);
@@ -680,9 +680,13 @@ namespace ba
 			}
 			else if (m == Modal::About) note = a.modalCursor() == App::AutoItem ? tr(S::UpdAutoNote) : a.modalCursor() == App::UpdateItem ? tr(S::UpdFrom) : "";
 			else if (m == Modal::Menu && !a.writable()) note = tr(S::NotWritable);
-			else if (m == Modal::Add) note = tr(a.modalCursor() == 0 ? S::AddPhoneNote : a.modalCursor() == 1 ? S::AddTvNote : a.modalCursor() == 2 ? S::AddRadioNote : a.modalCursor() - App::AddRows < (int)a.lists().size() ? S::AddListNote : S::AddStopNote);
+			else if (m == Modal::Add) note = tr(a.modalCursor() == 0 ? S::AddPhoneNote : a.modalCursor() == 1 ? S::AddTvNote : a.modalCursor() == 2 ? S::AddFreeNote : a.modalCursor() == 3 ? S::AddRadioNote : a.modalCursor() - App::AddRows < (int)a.lists().size() ? S::AddListNote : S::AddStopNote);
 			else if (m == Modal::List && a.importing() && a.picked() && a.picked()->id == a.incoming().id) note = tr(S::ListGetting, a.progress());
-			else if (m == Modal::List && a.picked()) note = tr(S::ChannelCount, a.listSize(a.picked()->id));
+			else if (m == Modal::List && a.picked()) 
+			{
+				int id = a.picked()->id, twins = a.hiddenIn(id);
+				note = tr(S::ChannelCount, a.listSize(id)) + (twins ? " · " + tr(S::ListTwins, twins) : "");
+			}
 			else if (m == Modal::Countries || (m == Modal::Groups && isCountryGroup(groups.back().key))) note = tr(S::JumpNote);
 			if (!note.empty()) c.text(note, 28, 456, Font::Small, t.Gray, Align::Left, 584);
 		}

@@ -1692,25 +1692,25 @@ static void testRadioBrowser()
 	Fixture f(0, 0);
 	App& a = *f.app;
 	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Left, Btn::B});
-	f.press({Btn::A, Btn::Down, Btn::Down, Btn::A});
-	CHECK(a.modal() == Modal::Countries && a.countriesOf() == Kind::Radio && a.modalCursor() == 0 && a.modalItems()[0] == "대한민국" && a.modalItems()[1] == "가나" && a.modalCount() > 200);
+	f.press({Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::A});
+	CHECK(a.modal() == Modal::Countries && a.shelf() == App::Shelf::RadioBrowser && a.modalCursor() == 0 && a.modalItems()[0] == "대한민국" && a.modalItems()[1] == "가나" && a.modalCount() > 200);
 	f.press({Btn::R, Btn::R});
 	EQ(a.modalItems()[a.modalCursor()], std::string("나미비아"));
 	f.press({Btn::L, Btn::L});
 	EQ(a.modalCursor(), 0);
 	f.press({Btn::B});
-	CHECK(a.modal() == Modal::Add && a.modalCursor() == 2);
+	CHECK(a.modal() == Modal::Add && a.modalCursor() == 3);
 	f.press({Btn::A, Btn::A});
-	CHECK(f.net.url == kr && a.importing() && a.modal() == Modal::Add && a.modalCursor() == 2 && a.modalCount() == 4);
+	CHECK(f.net.url == kr && a.importing() && a.modal() == Modal::Add && a.modalCursor() == 3 && a.modalCount() == 5);
 	f.net.answer(text);
 	f.run(100);
-	EQ(a.modalItems()[3], "Radio Browser · 대한민국\t" + tr(S::ChannelCount, 2));
+	EQ(a.modalItems()[4], "Radio Browser · 대한민국\t" + tr(S::ChannelCount, 2));
 	f.press({Btn::B});
 	CHECK(a.modal() == Modal::None && a.tab() == Tab::Radio && a.rows().size() == 2 && f.cursorId() == "radio:c038a859-7be1-11e9-aa30-000000000001");
 	CHECK(a.channels()[0].kind == Kind::Radio && a.channels()[0].land == "kr" && a.channels()[0].groupLabel() == "대한민국" && a.channels()[0].inGroup(tr(S::GroupOther)));
 
 	// 다른 나라를 더하면 나라별로 볼 수 있고, 다시 켜도 그대로다
-	f.press({Btn::X, Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::A, Btn::R, Btn::A});
+	f.press({Btn::X, Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::R, Btn::A});
 	CHECK(f.net.url == radioBrowserList("gh"));
 	f.net.answer("#EXTM3U\n" + station(7, "Accra", "https://a.invalid/7"));
 	f.run(100);
@@ -1727,7 +1727,7 @@ static void testRadioBrowser()
 	CHECK(b.rows().size() == 3);
 
 	// 방송 주소가 바뀌어도 즐겨찾기가 남는다
-	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::A});
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::A});
 	CHECK(b.importing() && f.net.url == kr);
 	f.net.answer("#EXTM3U\n" + station(1, "새 이름", "https://b.invalid/new"));
 	f.run(100);
@@ -1771,17 +1771,17 @@ static void testRadioBrowser()
 	}
 
 	// 목록이 하나도 없을 때 받기를 그만두거나 실패하면, 고르던 쪽의 줄로 돌아간다
-	for (int radio : {0, 1}) for (int how : {0, 1, 2})
+	for (int row : {0, 1, 2}) for (int how : {0, 1, 2})
 	{
 		Fixture e(0, 0);
 		App& a = *e.app;
 		e.press({Btn::A, Btn::Down});
-		if (radio) e.press({Btn::Down});
-		e.press({Btn::A, Btn::Down, Btn::A, Btn::Down, Btn::Down});
-		CHECK(a.importing() && a.modalCursor() == 3);
+		for (int i = 0; i < row; i++) e.press({Btn::Down});
+		e.press({Btn::A, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down});
+		CHECK(a.importing() && a.modalCursor() == 4);
 		if (how) e.press({Btn::A});
 		if (how == 1) e.press({Btn::A}); else { e.net.fail(Err::Network); e.run(100); }
-		CHECK(!a.importing() && a.modal() == Modal::Add && a.modalCount() == 3 && a.modalCursor() == 1 + radio);
+		CHECK(!a.importing() && a.modal() == Modal::Add && a.modalCount() == 4 && a.modalCursor() == 1 + row);
 	}
 
 	// 나라를 모르는 목록이나 휴대폰에서 온 같은 방송국이 앞서도 나라를 잃지 않는다
@@ -1807,30 +1807,30 @@ static void testListDialogs()
 	EQ(a.modalItems()[a.modalCursor()], std::string("나미비아"));
 	CHECK(a.modalTop() == a.modalCursor());
 	f.press({Btn::L, Btn::L, Btn::A});
-	CHECK(f.net.url == "https://iptv-org.github.io/iptv/countries/kr.m3u" && a.modal() == Modal::Add && a.modalCursor() == 1 && a.modalCount() == 4);
+	CHECK(f.net.url == "https://iptv-org.github.io/iptv/countries/kr.m3u" && a.modal() == Modal::Add && a.modalCursor() == 1 && a.modalCount() == 5);
 	f.net.got = 5 << 10;
 	f.run(600);
-	EQ(a.modalItems()[3], std::string("iptv-org · 대한민국\t5 KB"));
+	EQ(a.modalItems()[4], std::string("iptv-org · 대한민국\t5 KB"));
 	CHECK(a.toast().empty());		// 이 창에서는 그 줄에 나온다
-	f.press({Btn::Down, Btn::Down, Btn::A});
+	f.press({Btn::Down, Btn::Down, Btn::Down, Btn::A});
 	CHECK(a.modal() == Modal::List && a.modalCount() == 1 && a.modalItems()[0] == tr(S::ListStop) && a.picked());
 	f.net.answer(entry("Alpha.kr@SD", "News", "알파", "https://a.invalid/1.m3u8") + entry("Beta.kr@SD", "News", "베타", "https://a.invalid/2.m3u8"));
 	f.run(100);
 	CHECK(a.modal() == Modal::List && a.modalCount() == 2 && a.modalItems()[0] == tr(S::Refresh) && a.picked() && a.picked()->id == 1);
 	f.press({Btn::B});
-	CHECK(a.modal() == Modal::Add && a.modalCursor() == 3);
-	EQ(a.modalItems()[3], "iptv-org · 대한민국\t" + tr(S::ChannelCount, 2));
+	CHECK(a.modal() == Modal::Add && a.modalCursor() == 4);
+	EQ(a.modalItems()[4], "iptv-org · 대한민국\t" + tr(S::ChannelCount, 2));
 	f.press({Btn::B});
 	CHECK(a.modal() == Modal::None && a.rows().size() == 2 && f.cursorId() == "tv:Alpha.kr@SD");
 	CHECK(a.groups().size() == 2);		// 한 나라뿐이면 나라 항목은 없다
 
 	// 새로 받기를 그만두기
-	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::A});
-	CHECK(a.importing() && a.modal() == Modal::Add && a.modalCursor() == 3);
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::A});
+	CHECK(a.importing() && a.modal() == Modal::Add && a.modalCursor() == 4);
 	f.press({Btn::A, Btn::A});
 	CHECK(!a.importing() && a.lists().size() == 1 && a.toast() == tr(S::ListStopped) && a.modal() == Modal::Add);
 	// 받는 동안 다른 나라를 고르면 창을 닫지 않고 알려 준다
-	f.press({Btn::A, Btn::A, Btn::Up, Btn::Up, Btn::A, Btn::Down, Btn::A});
+	f.press({Btn::A, Btn::A, Btn::Up, Btn::Up, Btn::Up, Btn::A, Btn::Down, Btn::A});
 	CHECK(a.importing() && a.modal() == Modal::Countries && a.toast() == tr(S::ListBusy));
 	f.net.fail(Err::Network);
 	f.run(100);
@@ -1838,7 +1838,7 @@ static void testListDialogs()
 	f.press({Btn::B});
 	CHECK(a.modal() == Modal::Add && a.modalCursor() == 1);
 	// 새 목록을 받다가 실패하면 그 목록의 창에서 나온다
-	f.press({Btn::A, Btn::Up, Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::A});
+	f.press({Btn::A, Btn::Up, Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A});
 	CHECK(a.modal() == Modal::List && a.picked() && a.modalCount() == 1);
 	f.net.fail(Err::Network);
 	f.run(100);
@@ -1848,12 +1848,12 @@ static void testListDialogs()
 	f.press({Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::A});
 	CHECK(a.modal() == Modal::DropList && a.asking() && a.modalCursor() == 0);
 	f.press({Btn::A});
-	CHECK(a.modal() == Modal::Add && a.modalCursor() == 3 && a.lists().size() == 1);
-	f.tapRect(lay::modalRow(3));
+	CHECK(a.modal() == Modal::Add && a.modalCursor() == 4 && a.lists().size() == 1);
+	f.tapRect(lay::modalRow(4));
 	f.tapRect(lay::modalRow(1));
 	CHECK(a.modal() == Modal::DropList);
 	f.tapRect(lay::confirm(1));
-	CHECK(a.lists().empty() && a.emptyLibrary() && a.modal() == Modal::Add && a.modalCount() == 3);
+	CHECK(a.lists().empty() && a.emptyLibrary() && a.modal() == Modal::Add && a.modalCount() == 4);
 	f.tapRect(lay::modalClose());
 	CHECK(a.modal() == Modal::None);
 	f.tapRect(lay::empty(0));
@@ -1862,6 +1862,218 @@ static void testListDialogs()
 	CHECK(a.modal() == Modal::Add);
 	f.press({Btn::B});
 	setLang(Lang::En);
+}
+
+// Free-TV writes the country as the group, no feed after the ID, and circled letters after the name
+static std::string free(const std::string& id, const std::string& name, const std::string& url, const std::string& group = "Korea")
+{
+	return "#EXTINF:-1 tvg-name=\"x\" tvg-logo=\"https://logo.invalid/a.png\" tvg-id=\"" + id + "\" tvg-country=\"KR\" group-title=\"" + group + "\"," + name + "\n" + url + "\n";
+}
+
+static void testFreeTv()
+{
+	setLang(Lang::Ko);
+	const std::string all = "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8", kr = "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_korea.m3u8";
+	for (const char* u : {"https://github.com/Free-TV/IPTV", "https://github.com/Free-TV/IPTV/", "https://www.github.com/free-tv/iptv?tab=readme-ov-file", "https://github.com/Free-TV/IPTV/blob/master/playlist.m3u8"}) EQ(listAddress(u), all);
+	EQ(freeTvList(""), all);
+	EQ(freeTvList("kr"), kr);
+	CHECK(mayBeList(all) && mayBeList(kr) && isFreeTv(kr) && !mayBeList("https://raw.githubusercontent.com/other/IPTV/master/playlist.m3u8"));
+	for (const char* u : {"https://raw.githubusercontent.com/Free-TV2/IPTV/master/a.m3u8", "https://raw.githubusercontent.com.evil.invalid/Free-TV/IPTV/a.m3u8", "http://a.invalid/?https://raw.githubusercontent.com/Free-TV/IPTV/", ""}) CHECK(!isFreeTv(u));
+	auto list = [](const std::string& url) { LinkedList l; l.url = url; return l; };
+	EQ(list(all).label(), std::string("Free-TV · 모든 나라"));
+	EQ(list(kr).label(), std::string("Free-TV · 대한민국"));
+	EQ(list("https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_zz_news_en.m3u8").label(), std::string("Free-TV · zz_news_en"));
+	auto lands = freeTvCountries();
+	CHECK(lands.size() > 80 && lands[0] == "kr" && std::is_sorted(lands.begin(), lands.end(), countryBefore));
+	for (auto& c : lands) { EQ(list(freeTvList(c)).land(), c); std::string up = c; for (char& x : up) x -= 32; CHECK(countryName(c) != up); }
+	EQ(list(all).land(), std::string());
+
+	auto tidy = [](const std::string& name, const std::string& group) { Channel c; c.name = name; c.group = group; tidyFreeTv(c); return c.name + "|" + c.group + "|" + c.land; };
+	EQ(tidy("EBS 1 Ⓢ", "Korea"), std::string("EBS 1||kr"));
+	EQ(tidy("L'Équipe ⒹⒼ", "France"), std::string("L'Équipe [Geo-blocked]||fr"));
+	EQ(tidy("NHK", "日本 / Japan"), std::string("NHK||jp"));
+	EQ(tidy("BBC", "United Arab Emirates") + tidy("Ⓢ", "UK"), std::string("BBC||ae||uk"));
+	EQ(tidy("Film", "VOD Italy") + tidy("한", ""), std::string("Film|VOD Italy|한||"));
+
+	// pages of video sites: left out of downloaded lists only
+	for (const char* u : {"https://www.youtube.com/@x/live", "https://youtu.be/x", "http://TWITCH.tv/x", "https://www.dailymotion.com/video/x"}) CHECK(isVideoPage(u));
+	for (const char* u : {"https://notyoutube.com/x", "https://a.invalid/youtube.com/x.m3u8", "youtube.com", "https://youtube.com.evil.invalid/", ""}) CHECK(!isVideoPage(u));
+	const std::string page = free("A.kr", "A Ⓨ", "https://www.youtube.com/@a/live") + free("A.kr", "A", "https://a.invalid/a.m3u8");
+	EQ(parseM3u(page, Kind::TV, "tv.m3u").channels[0].url, std::string("https://www.youtube.com/@a/live"));
+	ParseResult p = parseM3u(page, Kind::TV, "", true);
+	CHECK(p.channels.size() == 1 && p.channels[0].url == "https://a.invalid/a.m3u8" && p.errors == 1 && p.duplicates == 0);
+
+	// 버튼만으로: 채널 추가 → Free-TV → 대한민국
+	Fixture f(0, 0);
+	App& a = *f.app;
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Left, Btn::B});
+	f.press({Btn::A, Btn::Down, Btn::Down, Btn::A});
+	CHECK(a.modal() == Modal::Countries && a.shelf() == App::Shelf::FreeTv && a.modalCursor() == 1 && a.modalItems()[0] == tr(S::AllCountries) && a.modalItems()[1] == "대한민국" && a.modalCount() == (int)lands.size() + 1);
+	f.press({Btn::A});
+	CHECK(f.net.url == kr && a.modal() == Modal::Add && a.modalCursor() == 2);
+	f.net.answer(free("EBS1.kr", "EBS 1 Ⓢ", "https://a.invalid/1.m3u8") + free("", "KNN Ⓖ", "https://a.invalid/2.m3u8") + free("MBC.kr", "MBC Ⓨ", "https://www.youtube.com/@mbc/live"));
+	f.run(100);
+	CHECK(a.lists().size() == 1 && a.lists()[0].kind == Kind::TV && a.channels().size() == 2 && a.channels()[0].name == "EBS 1" && a.channels()[1].name == "KNN [Geo-blocked]");
+	CHECK(a.channels()[1].land == "kr" && a.channels()[1].groupLabel() == "대한민국" && a.imported().text.find(tr(S::WebSkipped, 1)) != std::string::npos);
+	f.press({Btn::B});
+	f.run(2000);
+	f.launch();		// the same after starting again
+	CHECK(f.app->channels().size() == 2 && f.app->channels()[0].name == "EBS 1" && f.app->channels()[0].land == "kr");
+	setLang(Lang::En);
+}
+
+// The same channel on two lists shows once, and the hidden copy's address is kept for when the first one doesn't open
+static void testTwins()
+{
+	const std::string org = iptvOrgList("kr"), fre = freeTvList("kr");
+	const std::string A = entry("Alpha.kr@SD", "News", "Alpha", "https://a.invalid/1.m3u8") + entry("Beta.kr@SD", "News", "Beta", "https://a.invalid/2.m3u8") + entry("Beta.kr@HD", "News", "Beta HD", "https://a.invalid/3.m3u8") + entry("Gamma.kr@SD", "News", "Gamma", "https://a.invalid/4.m3u8");
+	const std::string B = free("ALPHA.kr", "Alpha", "http://b.invalid/1.m3u8") + free("Other.kr", "Same address", "http://a.invalid/2.m3u8") + free("", "Same address, no ID", "https://a.invalid/4.m3u8/") + free("Delta.kr", "Delta", "https://b.invalid/5.m3u8");
+	auto get = [](Fixture& f, const std::string& url, const std::string& text) { CHECK(f.app->importList(Kind::TV, url, "", f.now)); f.net.answer(text); f.run(100); };
+	auto ids = [](Fixture& f) { std::string s; for (auto& c : f.app->channels()) s += c.id.substr(3, c.id[3] == '#' ? 1 : std::string::npos) + " "; return s; };
+
+	Fixture f(0, 0);
+	get(f, org, A);
+	EQ(ids(f), std::string("Alpha.kr@SD Beta.kr@SD Beta.kr@HD Gamma.kr@SD "));
+	CHECK(f.app->hiddenIn(1) == 0 && f.app->toast().find(tr(S::ListTwins, 3)) == std::string::npos);
+	get(f, fre, B);
+	EQ(ids(f), std::string("Alpha.kr@SD Beta.kr@SD Beta.kr@HD Gamma.kr@SD Delta.kr "));
+	CHECK(f.app->hiddenIn(1) == 0 && f.app->hiddenIn(2) == 3 && f.app->listSize(2) == 4 && f.app->toast().find(tr(S::ListTwins, 3)) != std::string::npos);
+	const Channel* alpha = f.app->find("tv:Alpha.kr@SD");
+	CHECK(alpha && alpha->spare.size() == 1 && alpha->spare[0].url == "http://b.invalid/1.m3u8" && f.app->find("tv:Gamma.kr@SD")->number == 4);
+
+	// the first list goes: its favorite moves to the other list's copy, and the cursor and the last channel with it
+	f.press({Btn::X, Btn::A});
+	f.playing();
+	f.press({Btn::Select});
+	CHECK(f.app->state().favorites == std::vector<std::string>({"tv:Alpha.kr@SD"}));
+	CHECK(f.app->dropList(1, f.now));
+	EQ(ids(f), std::string("ALPHA.kr Other.kr # Delta.kr "));
+	CHECK(f.app->favorite("tv:ALPHA.kr") && f.app->state().favorites.size() == 1 && f.app->state().last == "tv:ALPHA.kr" && f.cursorId() == "tv:ALPHA.kr" && f.app->hiddenIn(2) == 0);
+	CHECK(f.st() == PlayState::Playing);
+	// and comes back behind it: now the ID without a feed stands for every feed
+	get(f, org, A);
+	EQ(ids(f), std::string("ALPHA.kr Other.kr # Delta.kr Beta.kr@HD "));
+	CHECK(f.app->hiddenIn(3) == 3 && f.app->favorite("tv:ALPHA.kr"));
+	f.run(2000);
+	f.launch();
+	EQ(ids(f), std::string("ALPHA.kr Other.kr # Delta.kr Beta.kr@HD "));
+
+	// saved IDs of a copy that is hidden from the start, both of them in favorites
+	{
+		State s = f.app->state();
+		s.favorites = {"tv:Alpha.kr@SD", "tv:ALPHA.kr", "tv:gone"};
+		s.recent = {"tv:Gamma.kr@SD"};
+		f.storage.saveState(s);
+		f.launch();
+		CHECK(f.app->state().favorites == std::vector<std::string>({"tv:ALPHA.kr", "tv:gone"}) && f.app->state().recent.size() == 1 && f.app->find(f.app->state().recent[0]));
+	}
+
+	// The user's own channel always stays and hides the lists' copies. Two feeds of one station are two channels, and so are TV and radio
+	Fixture g(0, 0);
+	write(g.storage.path("tv.m3u"), entry("mine", "", "Mine", "https://a.invalid/1.m3u8") + entry("mine2", "", "Mine again", "https://a.invalid/1.m3u8") + entry("Beta.kr", "", "My Beta", "https://c.invalid/b.m3u8"));
+	write(g.storage.path("radio.m3u"), entry("Gamma.kr", "", "Radio", "https://a.invalid/4.m3u8"));
+	g.launch();
+	get(g, org, A);
+	EQ(ids(g), std::string("mine mine2 Beta.kr io:Gamma.kr Gamma.kr@SD "));
+	get(g, iptvOrgList(""), entry("Gamma.kr@HD", "", "Gamma HD", "https://a.invalid/44.m3u8") + entry("Gamma.kr@SD", "", "Gamma", "https://a.invalid/4.m3u8"));
+	EQ(ids(g), std::string("mine mine2 Beta.kr io:Gamma.kr Gamma.kr@SD Gamma.kr@HD "));
+	CHECK(g.app->hiddenIn(1) == 3 && g.app->hiddenIn(2) == 1 && g.app->find("tv:Gamma.kr@SD")->spare.empty() && g.app->find("tv:Beta.kr")->spare.size() == 2);
+}
+
+// Some channels of Free-TV have no ID. Then the same name in the same country is the same channel
+static void testTwinNames()
+{
+	Fixture f(0, 0);
+	auto get = [&](const std::string& url, const std::string& text) { CHECK(f.app->importList(Kind::TV, url, "", f.now)); f.net.answer(text); f.run(100); };
+	get(iptvOrgList(""), entry("Canale7.it@SD", "", "Canale 7 (480p) [Not 24/7]", "https://a.invalid/1") + entry("InterPlus.it@SD", "", "Inter+ (720p)", "https://a.invalid/2") + entry("Bari.it@SD", "", "Rete (Bari)", "https://a.invalid/3")
+		+ entry("Canale7.kr@SD", "", "Canale 9", "https://a.invalid/4") + entry("Canale5.it@SD", "", "Canale 5", "https://a.invalid/5") + entry("KBS.kr@SD", "", "한국방송 (1080p)", "https://a.invalid/6"));
+	const std::string it = "Italy";
+	get(freeTvList(""), free("", "Canale 7 Ⓖ", "https://b.invalid/1", it) + free("", "Inter", "https://b.invalid/2", it) + free("", "Rete", "https://b.invalid/3", it) + free("", "Canale 9", "https://b.invalid/4", it)
+		+ free("Canale.5.it", "Canale Cinque", "https://b.invalid/5", it) + free("Other.it", "Canale 7", "https://b.invalid/6", it) + free("", "한국방송", "https://b.invalid/7") + free("", "+", "https://b.invalid/8", it) + free("", "...", "https://b.invalid/9", it) + free("", "???", "https://b.invalid/10", it));
+	std::string s;
+	for (auto& c : f.app->channels()) if (c.list == 2) s += c.name + "|";
+	EQ(s, std::string("Inter|Rete|Canale 9|Canale 7|+|...|???|"));
+	CHECK(f.app->hiddenIn(2) == 3 && f.app->find("tv:Canale7.it@SD")->spare[0].url == "https://b.invalid/1");
+	// the other way around: a channel with an ID behind one without
+	CHECK(f.app->dropList(1, f.now));
+	get(iptvOrgList(""), entry("Canale7.it@SD", "", "Canale 7 (480p)", "https://a.invalid/1") + entry("Rai.it@SD", "", "Rai", "https://a.invalid/2"));
+	CHECK(f.app->hiddenIn(3) == 1 && f.app->find("tv:Rai.it@SD") && !f.app->find("tv:Canale7.it@SD"));
+}
+
+static void testSpareAddress()
+{
+	Fixture f(0, 0);
+	auto get = [&](const std::string& url, const std::string& text) { CHECK(f.app->importList(Kind::TV, url, "", f.now)); f.net.answer(text); f.run(100); };
+	get(iptvOrgList("kr"), "#EXTINF:-1 tvg-id=\"A.kr@SD\" http-referrer=\"https://r.invalid/\",A\nhttps://a.invalid/1\n" + entry("B.kr@SD", "", "B", "https://a.invalid/2"));
+	get(freeTvList("kr"), free("A.kr", "A", "https://b.invalid/1"));
+	const Playback& p = f.app->playback();
+	auto fail = [&](Err e) { f.player.push(PlayerEvent::Error, f.player.last(), e); f.run(50); };
+	auto opened = [&] { return f.player.opened.size(); };
+
+	// refused: the other address at once, and the channel stays the same one
+	f.press({Btn::A});
+	EQ(f.player.url, std::string("https://a.invalid/1"));
+	fail(Err::Denied);
+	CHECK(f.st() == PlayState::Connecting && f.player.url == "https://b.invalid/1" && p.channel().id == "tv:A.kr@SD" && f.app->screen() == Screen::Player);
+	size_t n = opened();
+	f.press({Btn::Select, Btn::A});		// choosing the same channel while it connects doesn't start over
+	EQ(opened(), n);
+	f.playing();
+	CHECK(f.st() == PlayState::Playing && f.app->state().recent[0] == "tv:A.kr@SD");
+	f.press({Btn::Select, Btn::A});
+	EQ(opened(), n);
+	// it stalls after playing: the address that worked is tried again
+	f.run(10100);
+	CHECK(f.st() == PlayState::Waiting);
+	f.run(2000);
+	CHECK(f.st() == PlayState::Connecting && f.player.url == "https://b.invalid/1" && p.retry() == 1);
+	f.playing();
+	// asked for again by the user: from the first address
+	f.press({Btn::A, Btn::A});
+	EQ(f.player.url, std::string("https://a.invalid/1"));
+
+	// no answer: 12 seconds, then the other one, and only that one is repeated
+	f.run(12100);
+	CHECK(f.st() == PlayState::Connecting && f.player.url == "https://b.invalid/1");
+	n = opened();
+	fail(Err::Network); f.run(2100); fail(Err::Network); f.run(5100); fail(Err::Network);
+	CHECK(f.st() == PlayState::Failed && p.error() == Err::Network && opened() == n + 2 && f.player.url == "https://b.invalid/1");
+	f.run(20000);
+	EQ(opened(), n + 2);
+
+	// played, then the first address is gone for good: its retries come first
+	f.press({Btn::A});
+	f.playing();
+	fail(Err::Ended); f.run(2100);
+	EQ(f.player.url, std::string("https://a.invalid/1"));
+	fail(Err::Network); f.run(5100);
+	EQ(f.player.url, std::string("https://a.invalid/1"));
+	fail(Err::Network);
+	CHECK(f.st() == PlayState::Connecting && f.player.url == "https://b.invalid/1");
+
+	// a speaker problem is not the address's fault, and cancelling ends it
+	f.press({Btn::B, Btn::A});
+	EQ(f.player.url, std::string("https://a.invalid/1"));
+	n = opened();
+	fail(Err::Audio);
+	f.run(8000);
+	CHECK(f.st() == PlayState::Failed && opened() == n);
+	f.press({Btn::A});
+	f.press({Btn::B});
+	f.run(20000);
+	CHECK(f.st() == PlayState::Stopped && opened() == n + 1);
+
+	// the channel without another address behaves as before, and a list that is deleted takes its address along
+	f.press({Btn::A});
+	f.press({Btn::R});
+	EQ(f.player.url, std::string("https://a.invalid/2"));
+	fail(Err::NotFound);
+	CHECK(f.st() == PlayState::Failed);
+	CHECK(f.app->dropList(2, f.now));
+	f.press({Btn::L});
+	EQ(f.player.url, std::string("https://a.invalid/1"));
+	fail(Err::NotFound);
+	CHECK(f.st() == PlayState::Failed);
 }
 
 static void testListsByPhone()
@@ -2035,7 +2247,7 @@ static void testListMeanwhile()
 	// 새로 받은 뒤 창을 닫아도 보던 탭, 그룹, 커서가 그대로다
 	std::string at = f.cursorId();
 	group = a.groupName();
-	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::A});
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::A});
 	CHECK(a.importing() && a.modal() == Modal::Add);
 	end(worldList());
 	CHECK(!a.importing());
@@ -2043,15 +2255,15 @@ static void testListMeanwhile()
 	CHECK(a.modal() == Modal::None && f.cursorId() == at && a.groupName() == group);
 
 	// 새 목록의 줄에 커서가 있는데 받지 못하면 있는 줄로 돌아온다
-	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::A, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down});
-	CHECK(a.importing() && a.modal() == Modal::Add && a.modalCursor() == 4 && a.modalCount() == 5);
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::A, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::Down});
+	CHECK(a.importing() && a.modal() == Modal::Add && a.modalCursor() == 5 && a.modalCount() == 6);
 	f.net.fail(Err::Network);
 	f.run(100);
-	CHECK(a.modal() == Modal::Add && a.modalCursor() == 3 && a.modalCount() == 4);
-	f.press({Btn::Up, Btn::Up, Btn::A, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::A});
+	CHECK(a.modal() == Modal::Add && a.modalCursor() == 4 && a.modalCount() == 5);
+	f.press({Btn::Up, Btn::Up, Btn::Up, Btn::A, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A});
 	CHECK(a.modal() == Modal::List && a.picked() && a.importing());
 	a.suspend(f.now);
-	CHECK(!a.importing() && a.modal() == Modal::Add && a.modalCursor() == 3);
+	CHECK(!a.importing() && a.modal() == Modal::Add && a.modalCursor() == 4);
 	f.press({Btn::A});
 	CHECK(a.modal() == Modal::List && a.picked() && a.picked()->id == 1);
 	f.press({Btn::B, Btn::B});
@@ -2799,6 +3011,10 @@ int main()
 	testListText();
 	testLists();
 	testListDialogs();
+	testFreeTv();
+	testTwins();
+	testTwinNames();
+	testSpareAddress();
 	testRadioBrowser();
 	testListsByPhone();
 	testListPlayed();

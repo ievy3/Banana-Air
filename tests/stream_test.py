@@ -28,7 +28,7 @@ TESTS = []
 
 class Run:
     """앱을 한 번 실행한 결과"""
-    def __init__(self, name, tv=(), radio=(), script="", audio="dummy", env=(), kill=0, args=(), menu=0, etc=None):
+    def __init__(self, name, tv=(), radio=(), script="", audio="dummy", env=(), kill=0, args=(), menu=0, etc=None, files=None):
         self.name = name
         self.dir = os.path.join(WORK, name)
         os.makedirs(self.dir)
@@ -36,6 +36,9 @@ class Run:
             if items:
                 with open(os.path.join(self.dir, f), "w", encoding="utf-8") as o:
                     o.write("#EXTM3U\n" + "".join(f'#EXTINF:-1 tvg-id="{i}",{i}\n{u}\n' for i, u in items))
+        for f, text in (files or {}).items():
+            with open(os.path.join(self.dir, f), "w", encoding="utf-8") as o:
+                o.write(text)
         # 방송 소리만 재는 시험이 많아 메뉴 소리는 따로 정할 때만 켠다
         with open(os.path.join(self.dir, "state.json"), "w", encoding="utf-8") as o:
             json.dump({"version": 1, "tab": "tv" if tv or not radio else "radio", "settings": {"menuSounds": menu}}, o)
@@ -443,6 +446,19 @@ def list_play(n):
     need(s == [("idle", ""), ("playing", "tv:One.kr@SD"), ("playing", "tv:Two.jp@SD")], f"목록의 채널을 재생 {s}", r)
     text = r.out + "".join(open(os.path.join(r.dir, f), encoding="utf-8").read() for f in ("state.json", "tv.m3u"))
     need("localhost" not in r.out and text.count("list.m3u") == 1 and os.path.getsize(os.path.join(r.dir, "list-1.m3u")) > 300, "주소는 기록에 없고 tv.m3u는 그대로", r)
+
+
+@test
+def spare_address(n):
+    """The same channel on two downloaded lists: it shows once, and the other list's address plays when the first one is gone"""
+    url = H.format(n)
+    r = Run(n, script="wait:300,A,wait:4000,state,Select,Down,A,wait:3500,state", files={
+        "lists.json": json.dumps({"version": 1, "lists": [{"id": i, "kind": "tv", "url": f"http://localhost:8390/{i}.m3u", "name": ""} for i in (1, 2)]}),
+        "list-1.m3u": f'#EXTM3U\n#EXTINF:-1 tvg-id="A.kr@SD",A\n{url}404\n#EXTINF:-1 tvg-id="B.kr@SD",B\n{url}tv360/live.m3u8\n',
+        "list-2.m3u": f'#EXTM3U\n#EXTINF:-1 tvg-id="A.kr",A\n{url}tv360/live.m3u8?2\n#EXTINF:-1 tvg-id="C.kr",B\n{url}tv360/live.m3u8\n'})
+    need([s["st"] for s in r.states] == ["playing"] * 2 and r.states[0]["ch"] == "tv:A.kr@SD" and r.states[1]["ch"] == "tv:B.kr@SD", "both play, under the first list's IDs", r)
+    need(len(r.requests("/404")) == 1, "the missing address is asked for once", r)
+    return f"the other address played {r.moves[1][0] - r.moves[0][0]:.2f} s after the first one was tried"
 
 
 @test

@@ -45,7 +45,7 @@ Pick a channel on the bottom screen and it plays on the top one. You can keep lo
 
 **Finding channels**
 
-- **TV and radio lists by country**, from [iptv-org](https://github.com/iptv-org/iptv) and [Radio Browser](https://www.radio-browser.info). Pick a country and the list is downloaded.
+- **TV and radio lists by country**, from [iptv-org](https://github.com/iptv-org/iptv), [Free-TV](https://github.com/Free-TV/IPTV) and [Radio Browser](https://www.radio-browser.info). Pick a country and the list is downloaded. A channel that is on more than one list shows once.
 - **Add channels from your phone.** Scan the QR code, then paste an address or upload an M3U file. Nothing to install on the phone.
 - **Or copy M3U files to the SD card** yourself. The app never changes them.
 - **Search as you type**, also by Korean first consonants and by pinyin initials.
@@ -97,7 +97,7 @@ Something doesn't work? Please [open an issue](https://github.com/ievy3/Banana-A
 
 ## Good to know
 
-- **The public lists are not from broadcasters.** iptv-org and Radio Browser collect addresses that their users found. Some channels don't play, some only open in their own country, and for some it isn't clear whether the broadcaster allows the address. Watch and listen only to what you are allowed to use.
+- **The public lists are not from broadcasters.** iptv-org, Free-TV and Radio Browser collect addresses that their users found. Some channels don't play, some only open in their own country, and for some it isn't clear whether the broadcaster allows the address. Watch and listen only to what you are allowed to use.
 - **What you play is not reported** to either of them. The app only downloads the list you choose.
 - **When it starts, the app asks GitHub whether there is a new version.** You can turn that off in Settings. Nothing is downloaded until you choose it.
 - **No DRM and no accounts.** Channels that need either won't play.

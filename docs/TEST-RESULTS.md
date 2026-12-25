@@ -1,10 +1,10 @@
-# Test results for Banana Air 0.1.1
+# Test results for Banana Air 0.1.2
 
-Checked between 23 and 25 December 2026. "Not checked" means exactly that: nobody has seen it work yet.
+Checked between 23 and 26 December 2026. "Not checked" means exactly that: nobody has seen it work yet.
 
 **In short:** both screens, buttons, touch, a few real TV and radio streams, country lists, fill screen and quitting have been checked on an RG DS and an RG DS Plus with BananaOS 0.8.1. **How anything sounds has not been checked by ear**, because the handhelds were operated over the network at volume 0. Headphones, Bluetooth, a real phone, the lid, battery use and long playback on a handheld are also still open.
 
-Test builds were numbered 0.0.1 to 0.0.18. 0.1.0 was the first public release and the same program as 0.0.18. 0.1.1 adds updating from inside the app.
+Test builds were numbered 0.0.1 to 0.0.18. 0.1.0 was the first public release and the same program as 0.0.18. 0.1.1 adds updating from inside the app. 0.1.2 adds Free-TV's lists and shows a channel once when several lists have it.
 
 ## Where it was checked
 
@@ -100,6 +100,10 @@ No real phone has been used yet. The page was opened in a PC browser at phone wi
 | --- | --- | --- |
 | iptv-org, all countries (2.6 MB) | Passed. 11,437 of 11,451 channels; the other 14 have `rtmp` or `srt` addresses. 31 MB of memory | RG DS Plus: loaded in 1.3 seconds, 47 MB |
 | iptv-org, one country | Passed | Both: South Korea, 70 channels |
+| Free-TV, all countries (0.1.2) | Passed. 2,017 channels; pages of video sites, other kinds of addresses and repeated IDs are left out | Not checked |
+| Free-TV, one country (0.1.2) | Passed. South Korea, 18 channels | Not checked |
+| The same channel on two lists (0.1.2) | Passed with the real lists: 72 and 18 channels for South Korea show as 80, and the lists of all countries, 11,468 and 2,017, as 12,294. Favorites move along when a list is deleted | Not checked |
+| The other list's address when the first doesn't open (0.1.2) | Passed with the local server: after a "not found" answer it played within 0.1 seconds. With real channels: not checked | Not checked |
 | Radio Browser, one country | Passed. 102 stations for South Korea, 12,551 for the United States in 9 to 10 seconds | RG DS Plus: South Korea and Japan. RG DS: South Korea |
 | Refreshing and deleting lists | Passed. Favorites and the position in the list are kept | Not checked |
 | Refusals | Passed: 403, a wrong certificate, a redirect to `file://`, more than 12 MB, and responses that break off. The old list stays | Not checked |

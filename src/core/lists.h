@@ -24,8 +24,12 @@ namespace ba
 	bool isIptvOrg(const std::string& url);		// 이곳의 목록에는 TV만 있다
 	std::string radioBrowserList(const std::string& country);	// Radio Browser의 나라별 방송국. 많이 듣는 순서
 	bool isRadioBrowser(const std::string& url);	// 이곳의 목록에는 라디오만 있다
-	bool mayBeList(const std::string& url);		// 채널 목록일 것 같은 주소(.m3u, type=m3u, Radio Browser의 /m3u/). 받아 봐야 확실히 안다
-	// 웹 페이지 주소를 그 안의 목록 주소로: iptv-org의 소개 페이지, GitHub의 파일 페이지. 다른 주소는 그대로 둔다
+	std::string freeTvList(const std::string& country);	// Free-TV's list of one country, or of all of them for an empty code
+	bool isFreeTv(const std::string& url);		// their lists only have TV
+	std::vector<std::string> freeTvCountries();	// in the order of countryBefore
+	void tidyFreeTv(Channel& c);		// their group is the country's name, and circled letters after the name are notes such as "not in HD"
+	bool mayBeList(const std::string& url);		// 채널 목록일 것 같은 주소(.m3u, type=m3u, Radio Browser의 /m3u/, Free-TV). 받아 봐야 확실히 안다
+	// 웹 페이지 주소를 그 안의 목록 주소로: iptv-org와 Free-TV의 소개 페이지, GitHub의 파일 페이지. 다른 주소는 그대로 둔다
 	std::string listAddress(const std::string& url);
 	// 방송 하나의 재생목록이 아니라 채널을 적은 목록인지. 앞부분만 있어도 된다. least는 이름표(tvg-, group-title)가 붙은 항목이 몇 개여야 하는지
 	bool isChannelList(const std::string& text, Kind kind, int least = 1);

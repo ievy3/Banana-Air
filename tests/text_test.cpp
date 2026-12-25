@@ -1,6 +1,8 @@
 // 세 언어의 문구를 앱과 같은 글꼴과 배율로 재서, 제자리를 넘치거나 글꼴에 없는 글자가 있는지 본다.
 // 테마마다 글자와 바탕의 명암비도 잰다.
 //   text-test <글꼴 폴더>
+#include "core/app.h"
+#include "core/countries.h"
 #include "core/credits.h"
 #include "core/layout.h"
 #include "core/strings.h"
@@ -199,7 +201,9 @@ int main(int argc, char** argv)
 				fits("재생 화면의 버튼", tr(b), c.width(tr(b), Font::Body) > 106 ? Font::Small : Font::Body, 106);
 			fits("창의 닫기", std::string("B ") + tr(S::Close), Font::Small, 92);
 			fits("크레딧의 만든 사람", tr(S::CreditsMadeBy, Maker), Font::Small, 500 - 24 - c.width(License, Font::Small));
-			for (S k : {S::TabTv, S::TabRadio}) fits("나라 창의 제목", tr(S::TitleCountries) + std::string(" · ") + tr(k), Font::Title, 470);
+			for (const char* k : {App::shelfName(App::Shelf::IptvOrg), App::shelfName(App::Shelf::FreeTv), tr(S::TabRadio)}) fits("나라 창의 제목", tr(S::TitleCountries) + std::string(" · ") + k, Font::Title, 470);
+			fits("the note of a list", tr(S::ChannelCount, 12345) + " · " + tr(S::ListTwins, 12345), Font::Small, 584);
+			fits("the result of a list", tr(S::ListDone, "12345", tr(S::ListTwins, 12345)), Font::Small, 572);
 			int tall = 0;
 			for (auto& k : credits)
 			{

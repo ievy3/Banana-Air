@@ -57,7 +57,8 @@ namespace ba
 	{
 		if (hasChannel() && c.id != ch.id) nowTitle.clear();
 		ch = c;
-		retries = 0;
+		retries = way = 0;
+		heard = false;
 		lastErr = Err::None;
 		connect(now);
 	}
@@ -67,8 +68,28 @@ namespace ba
 		nowTitle.clear();
 		st = PlayState::Connecting;
 		deadline = now + FirstOutputLimit;
-		url = ch.url;
-		player.open(++req, ch);
+		Channel c = ch;
+		if (way > (int)ch.spare.size()) way = 0;
+		if (way)
+		{
+			const Channel::Way& w = ch.spare[way - 1];
+			c.url = w.url;
+			c.referrer = w.referrer;
+			c.agent = w.agent;
+		}
+		url = c.url;
+		player.open(++req, c);
+	}
+
+	bool Playback::opened(const Channel& c) const
+	{
+		return url == c.url || std::any_of(c.spare.begin(), c.spare.end(), [this](const Channel::Way& w) { return w.url == url; });
+	}
+
+	// Another address can't help with the speaker, and a list isn't a broken channel. One that did play gets its retries first
+	bool Playback::nextWay(Err e) const
+	{
+		return way < (int)ch.spare.size() && e != Err::Audio && e != Err::List && (!heard || !isTransient(e) || retries >= MaxRetries);
 	}
 
 	void Playback::stop()
@@ -96,8 +117,15 @@ namespace ba
 		player.close();
 		lastErr = e;
 		nowTitle.clear();
-		bool retrying = isTransient(e) && retries < MaxRetries;
-		if (retrying)
+		bool other = nextWay(e), retrying = other || (isTransient(e) && retries < MaxRetries);
+		if (other)
+		{
+			way++;
+			retries = 0;
+			heard = false;
+			connect(now);
+		}
+		else if (retrying)
 		{
 			deadline = now + (retries == 0 ? 2000 : 5000);
 			retries++;
@@ -116,6 +144,7 @@ namespace ba
 		case PlayerEvent::FirstOutput:
 			if (st == PlayState::Playing) break;
 			st = PlayState::Playing;
+			heard = true;
 			lastErr = Err::None;
 			lastOutput = stableFrom = now;
 			if (onStarted) onStarted(ch);

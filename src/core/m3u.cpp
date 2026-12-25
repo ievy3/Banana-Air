@@ -30,6 +30,19 @@ namespace ba
 		return !name.empty() ? name : tr(kind == Kind::TV ? S::AutoTv : S::AutoRadio, twoDigits(number));
 	}
 
+	bool isVideoPage(const std::string& url)
+	{
+		size_t s = url.find("://");
+		if (s == std::string::npos) return false;
+		std::string host = "." + lower(url.substr(s + 3, url.find_first_of("/?#:", s + 3) - s - 3));
+		for (const char* site : {".youtube.com", ".youtu.be", ".twitch.tv", ".dailymotion.com"})
+		{
+			size_t n = std::string(site).size();
+			if (host.size() >= n && host.compare(host.size() - n, n, site) == 0) return true;
+		}
+		return false;
+	}
+
 	S urlProblem(const std::string& url)
 	{
 		std::string low = lower(url.substr(0, 8));
@@ -122,7 +135,7 @@ namespace ba
 		}
 	}
 
-	ParseResult parseM3u(const std::string& text, Kind kind, const std::string& file)
+	ParseResult parseM3u(const std::string& text, Kind kind, const std::string& file, bool playable)
 	{
 		ParseResult r;
 		std::unordered_set<std::string> seen;
@@ -193,7 +206,7 @@ namespace ba
 			agent.clear();
 			uuid.clear();
 			desc = 0;
-			S bad = urlProblem(s);
+			S bad = playable && isVideoPage(s) ? S::BadScheme : urlProblem(s);
 			if (bad != S::None) { issue(line, bad); continue; }
 			Channel c;
 			c.kind = kind;

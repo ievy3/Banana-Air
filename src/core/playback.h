@@ -49,8 +49,8 @@ namespace ba
 		void again(const Channel& ch, int64_t now);	// 순서를 그대로 두고 다시 연결하거나 옆 채널로 옮긴다
 		void stop();
 		void clear();		// 마지막 방송도 잊는다
-		void update(const Channel& c) { if (c.id == ch.id) ch = c; }	// 목록이 바뀌었을 때. 다음 연결부터 새 주소를 쓴다
-		const std::string& opened() const { return url; }				// 마지막으로 연 주소
+		void update(const Channel& c) { if (c.id == ch.id) { if (c.url != ch.url) way = 0; ch = c; } }	// 목록이 바뀌었을 때. 다음 연결부터 새 주소를 쓴다
+		bool opened(const Channel& c) const;		// whether the address opened last is one of this channel's
 		void tick(int64_t now);
 		void event(const PlayerEvent& e, int64_t now);
 
@@ -73,6 +73,7 @@ namespace ba
 
 	private:
 		void connect(int64_t now);
+		bool nextWay(Err e) const;
 		void fail(Err e, int64_t now);
 
 		IPlayer& player;
@@ -83,6 +84,8 @@ namespace ba
 		Err lastErr = Err::None;
 		uint64_t req = 0;
 		int retries = 0;
+		int way = 0;			// 0 is the channel's own address, then its spare ones
+		bool heard = false;		// this address has played since it was chosen
 		int64_t deadline = 0, lastOutput = 0, stableFrom = 0;
 	};
 }

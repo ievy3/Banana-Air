@@ -131,8 +131,11 @@ namespace ba
 		std::string updateNote() const;						// 지금 상태의 설명
 		bool restarting() const { return quit && again; }	// 새 버전을 넣으려고 끄는 것
 		std::function<void(const std::string& what)> onUpdate;	// 기록용
-		Kind countriesOf() const { return landKind; }		// 나라 창이 TV의 것인지 라디오의 것인지
-		static constexpr int AddRows = 3;		// 채널 추가 창에서 목록보다 앞에 있는 줄
+		enum class Shelf { IptvOrg, FreeTv, RadioBrowser };	// the public collections, in the order of the rows that open them
+		Shelf shelf() const { return place; }				// the one the country window shows
+		static const char* shelfName(Shelf s) { return s == Shelf::IptvOrg ? "iptv-org" : s == Shelf::FreeTv ? "Free-TV" : "Radio Browser"; }
+		int hiddenIn(int id) const;							// how many channels of that list are not shown because an earlier list has them
+		static constexpr int AddRows = 4;		// 채널 추가 창에서 목록보다 앞에 있는 줄
 		// 휴대폰으로 열 주소. 기기가 Wi-Fi에 연결되어 있지 않으면 빈 값
 		void setPhone(const std::string& url) { if (url != phoneUrl) { phoneUrl = url; rev++; } }
 		const std::string& phone() const { return phoneUrl; }
@@ -158,6 +161,7 @@ namespace ba
 		void lookForUpdate(bool asked);
 		void pressUpdate();
 		void adopt(bool first);				// 파일마다 읽은 결과를 한 목록으로 합친다
+		void follow(const std::unordered_map<std::string, std::string>& was);	// moves saved IDs to the copy of the channel that is shown now
 		void renameSaved();					// 옛 버전이 저장한 ID를 지금의 ID로 바꾼다
 		void loadLists();
 		void pollImport(int64_t now);
@@ -215,16 +219,19 @@ namespace ba
 		ParseResult parts[Files];
 		std::vector<Channel> all;
 		std::unordered_map<std::string, int> byId;
+		std::unordered_map<std::string, std::string> same;	// ID of a hidden channel -> ID of the one shown for it
 		std::vector<Issue> problems;
 		std::vector<LinkedList> links;
 		std::vector<ParseResult> linked;	// links와 같은 순서
+		std::vector<int> hidden;			// 〃. see hiddenIn
 		Coming coming;
 		Imported arrived;
 		std::vector<std::string> codes;		// 나라 창의 순서
-		Kind landKind = Kind::TV;			// 나라 창에서 고르는 것
-		int landRow() const { return landKind == Kind::TV ? 1 : 2; }	// 채널 추가 창에서 그 나라 창을 여는 줄
+		Shelf place = Shelf::IptvOrg;		// 나라 창에서 고르는 곳
+		Kind shelfKind() const { return place == Shelf::RadioBrowser ? Kind::Radio : Kind::TV; }
+		int landRow() const { return 1 + (int)place; }	// 채널 추가 창에서 그 나라 창을 여는 줄
 		int lastRow() const { return links.empty() && !coming.on ? landRow() : modalCount() - 1; }	// 목록이 하나도 없으면 다시 고를 수 있는 줄
-		int landLead() const { return landKind == Kind::TV ? 1 : 0; }	// TV에만 맨 앞에 '모든 나라'가 있다. 라디오는 7만 개라 한꺼번에 받지 않는다
+		int landLead() const { return shelfKind() == Kind::TV ? 1 : 0; }	// TV에만 맨 앞에 '모든 나라'가 있다. 라디오는 7만 개라 한꺼번에 받지 않는다
 		int pickedList = 0;
 		// 채널이 만 개를 넘기도 해서, 그릴 때마다 세지 않고 목록이나 순서가 바뀔 때만 다시 센다
 		mutable std::vector<Group> groupList;

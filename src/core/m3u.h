@@ -24,7 +24,8 @@ namespace ba
 		bool failed = false;		// 쓸 수 있는 항목이 하나도 없고 잘못된 것만 있음
 	};
 
-	ParseResult parseM3u(const std::string& text, Kind kind, const std::string& file);
+	// playable: also leave out pages of video sites such as YouTube, which can never play here. For downloaded lists; the user's own files keep every line
+	ParseResult parseM3u(const std::string& text, Kind kind, const std::string& file, bool playable = false);
 
 	// 그룹이 여럿이면(뉴스;문화) 하나씩 부른다. 없으면 부르지 않는다
 	template <class F> void eachGroup(const std::string& group, F f)
@@ -46,5 +47,6 @@ namespace ba
 
 	// http, https이고 호스트가 있으면 S::None, 아니면 이유
 	S urlProblem(const std::string& url);
+	bool isVideoPage(const std::string& url);	// YouTube, Twitch or Dailymotion
 	std::string channelId(Kind kind, const std::string& tvgId, const std::string& url);
 }

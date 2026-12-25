@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <vector>
 
 namespace ba
 {
@@ -22,6 +23,9 @@ namespace ba
 		int line = 0, from = 0;	// 주소가 있는 행과, 이 채널의 설명이 시작하는 행
 		int number = 0;		// 목록에서 몇 번째인지. 이름이 없는 채널에 쓴다
 		int list = 0;		// 주소로 받은 목록의 번호. 카드나 휴대폰에서 온 채널은 0
+		// Other addresses of the same channel, from lists whose copy is hidden. Playback goes on to these when the first one doesn't open
+		struct Way { std::string url, referrer, agent; };
+		std::vector<Way> spare;
 		std::string land;	// 나라 코드(소문자 둘). 채널 ID("YTN.kr@SD")나 나라별 목록의 주소에서 안다. 모르면 빈 값
 
 		// 화면에 보이는 이름과 그룹. 목록에 없던 것은 현재 언어로 만든다
