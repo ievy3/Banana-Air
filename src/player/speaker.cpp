@@ -1,4 +1,6 @@
 #include "speaker.h"
+#include <fstream>
+#include <sstream>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -235,6 +237,12 @@ namespace ba
 		want.samples = DeviceSamples;
 		want.callback = [](void* self, Uint8* out, int len) { ((Speaker*)self)->mix((int16_t*)out, len / 4); };
 		want.userdata = this;
+		{
+			std::ifstream f("/etc/asound.conf");
+			std::stringstream s;
+			s << f.rdbuf();
+			viaBlue = s.str().find("type bluealsa") != std::string::npos;
+		}
 		SDL_AudioDeviceID d = SDL_OpenAudioDevice(nullptr, 0, &want, &have, 0);
 		if (d) SDL_PauseAudioDevice(d, 0);
 		else if (!logged) SDL_Log("audio: %s", SDL_GetError());		// 누를 때마다 다시 여니 한 번만 적는다

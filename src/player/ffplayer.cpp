@@ -103,7 +103,7 @@ namespace ba
 				{
 					if (!sounded) return basePts;
 					double run = running ? std::min(0.1, (now - cbAt) / 1000.0) : 0;
-					return cbPts + run - (double)DeviceSamples / Rate;
+					return cbPts + run - (double)DeviceSamples / Rate - speaker->lag();
 				}
 				return basePts + (now - baseAt) / 1000.0;
 			}
@@ -633,7 +633,7 @@ namespace ba
 					s.running = true;
 				}
 				int k = std::min<size_t>(n, s.count);
-				float g = speaker->casting() ? 1.f : gain.load(), sum = 0;	// an AirPlay speaker has its own volume
+				float g = speaker->full() ? 1.f : gain.load(), sum = 0;	// AirPlay and Bluetooth speakers have their own volume
 				s.cbPts = s.ringEnd - (double)s.count / Rate;
 				s.cbAt = now;
 				for (int i = 0; i < k * 2; i++)

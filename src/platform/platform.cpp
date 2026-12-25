@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <cerrno>
 #include <dirent.h>
 #include <fcntl.h>
 #include <fstream>
@@ -250,6 +251,47 @@ namespace ba
 			while ((n = read(f, ev, sizeof ev)) > 0)
 				for (size_t i = 0; i < n / sizeof *ev; i++) if (ev[i].type == EV_SW && ev[i].code == SW_LID && ev[i].value) r = true;
 		return r;
+	}
+
+	// BlueZ turns the buttons into a keyboard named "... (AVRCP)", which comes and goes with the device
+	MediaKey Platform::mediaKey(bool blue)
+	{
+		if (!kms) return MediaKey::None;
+		if (mediaFd < 0 && blue && SDL_GetTicks() - mediaAt > 2000)
+		{
+			mediaAt = SDL_GetTicks();
+			if (DIR* d = opendir("/sys/class/input"))
+			{
+				while (dirent* e = readdir(d))
+				{
+					if (strncmp(e->d_name, "event", 5) || mediaFd >= 0) continue;
+					std::ifstream f(std::string("/sys/class/input/") + e->d_name + "/device/name");
+					std::string name;
+					std::getline(f, name);
+					if (name.size() < 7 || name.compare(name.size() - 7, 7, "(AVRCP)")) continue;
+					mediaFd = ::open((std::string("/dev/input/") + e->d_name).c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+					if (mediaFd >= 0) SDL_Log("media keys: %s", e->d_name);
+				}
+				closedir(d);
+			}
+		}
+		if (mediaFd < 0) return MediaKey::None;
+		input_event e;
+		ssize_t n;
+		while ((n = read(mediaFd, &e, sizeof e)) == sizeof e)
+		{
+			if (e.type != EV_KEY || e.value != 1) continue;
+			SDL_Log("media key: %d", e.code);
+			switch (e.code)
+			{
+			case KEY_PLAYCD: case KEY_PLAY: case KEY_PLAYPAUSE: return MediaKey::Play;
+			case KEY_PAUSECD: case KEY_PAUSE: case KEY_STOPCD: case KEY_STOP: return MediaKey::Pause;
+			case KEY_NEXTSONG: return MediaKey::Next;
+			case KEY_PREVIOUSSONG: return MediaKey::Previous;
+			}
+		}
+		if (n < 0 && errno != EAGAIN && errno != EINTR) { ::close(mediaFd); mediaFd = -1; }	// gone with the device
+		return MediaKey::None;
 	}
 
 	bool Platform::terminated() { return gotTerm; }

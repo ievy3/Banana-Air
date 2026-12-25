@@ -2871,6 +2871,237 @@ struct FakeOutputs : IOutputs
 	}
 };
 
+struct FakeBluetooth : IBluetooth
+{
+	BtState s;
+	std::deque<BtEvent> events;
+	bool fresh = false, looking = false;
+	int searches = 0, ons = 0, leaves = 0, stops = 0;
+	std::string used;
+	bool usable() const override { return true; }
+	void look(bool on) override { looking = on; }
+	void search() override { searches++; }
+	void stop() override { stops++; }
+	void setVolume(int v) override { s.volume = v; }
+	void turnOn() override { ons++; s.starting = true; }
+	void use(const BtDevice& d) override { used = d.mac; s.busy = d.mac; }
+	void leave() override { leaves++; }
+	bool poll(BtState& o) override { if (!fresh) return false; fresh = false; o = s; return true; }
+	bool done(BtEvent& e) override { if (events.empty()) return false; e = events.front(); events.pop_front(); return true; }
+	void devices(const std::string& lines) { s.devices = parseBtDevices(lines); fresh = true; }
+};
+
+static void testBluetooth()
+{
+	const std::string a = "AA:BB:CC:DD:EE:01", b = "AA:BB:CC:DD:EE:02";
+	auto v = parseBtDevices("junk\n" + b + "\t0\t0\tother\tZed\n" + a + "\t1\t0\taudio\tXM4\r\nAA:BB:CC:DD:EE:03\t1\t1\tgamepad\tPad\n" + b + "\t0\t0\tother\tTwice\nAA:BB:CC:DD:EE:0;\t0\t0\tother\tBad\n");
+	EQ(v.size(), (size_t)2);
+	CHECK(v[0].mac == a && v[0].name == "XM4" && v[0].paired && v[1].name == "Zed" && !v[1].paired);
+	// A speaker's low energy side: linked, but it can't play. Only a paired one counts as connected
+	const std::string objects = "   object path \"/org/bluez/hci0/dev_1\"\n dict entry(\n string \"Address\"\n variant   string \"" + a + "\"\n )\n dict entry(\n string \"AddressType\"\n variant   string \"random\"\n )\n"
+		" dict entry(\n string \"Address\"\n variant   string \"" + b + "\"\n )\n dict entry(\n string \"AddressType\"\n variant   string \"public\"\n )\n string \"Name\"\n variant  string \"random\"\n";
+	auto silent = silentAddresses(objects);
+	CHECK(silent.size() == 1 && silent.count(a) && silentAddresses("").empty());
+	v = parseBtDevices(a + "\t0\t1\tother\tOB-4 LE\n" + b + "\t0\t1\tother\tOB-4\n", silent);
+	CHECK(v.size() == 1 && v[0].name == "OB-4" && !v[0].connected);
+	EQ(parseBtDevices(a + "\t1\t1\taudio\tXM4\n", silent).size(), (size_t)1);
+
+	const std::string sound = "object path \"/org/bluez/hci0/dev_AA_BB_CC_DD_EE_01\"\n string \"Volume\"\n variant uint16 9\n object path \"/org/bluez/hci0/dev_AA_BB_CC_DD_EE_01/sep1/fd0\"\n string \"Device\"\n variant object path \"/x\"\n string \"Volume\"\n variant    uint16 31\n";
+	CHECK(ownVolume(sound, a) == 31 && ownVolume(sound, b) == -1 && ownVolume("", a) == -1);
+
+	const std::string conf = "# bluetooth: on or off\naccent = blue\n bluetooth = off\nbt_audio = latency\nbluetooth=off\n";
+	EQ(settingOf(conf, "bluetooth"), std::string("off"));
+	EQ(withSetting(conf, "bluetooth", "on"), std::string("# bluetooth: on or off\naccent = blue\nbluetooth = on\nbt_audio = latency\n"));
+	EQ(withSetting("", "bluetooth", "on"), std::string("bluetooth = on\n"));
+
+	Fixture f;
+	FakeOutputs out;
+	FakeBluetooth bt;
+	auto launch = [&](IOutputs* o) { f.app.reset(new App(f.player, f.storage, &f.net, &f.upd, o, &bt)); f.app->lookAtStart = false; f.app->start(f.now); };
+	launch(&out);
+	f.press({Btn::A});			// TV has the button too
+	f.playing();
+	CHECK(f.app->playback().channel().kind == Kind::TV && f.app->showsOutput());
+	size_t opened = f.player.opened.size();
+	f.tapRect(lay::output);
+	EQ(f.app->modalCount(), 3);
+
+	// It is off: asked first, and "Cancel" changes nothing
+	f.press({Btn::Down, Btn::Down, Btn::A});
+	CHECK(f.app->modal() == Modal::BlueOn && f.app->modalCursor() == 0 && !bt.ons);
+	f.press({Btn::A});
+	CHECK(f.app->modal() == Modal::Output && f.app->modalCursor() == 2 && !bt.ons);
+	f.press({Btn::A, Btn::Right, Btn::A});
+	f.run(100);
+	CHECK(f.app->modal() == Modal::Blue && bt.ons == 1 && bt.looking);
+	f.press({Btn::A});
+	CHECK(!bt.searches);		// still turning on
+	bt.s.starting = false;
+	bt.fresh = true;
+	bt.events.push_back({BtErr::Off, ""});
+	f.run(50);
+	CHECK(f.app->modal() == Modal::Output);
+	EQ(f.app->toast(), std::string(tr(S::BlueCantOn)));
+
+	// On: the list, whose cursor waits at the top until the user moves
+	bt.s.on = true;
+	bt.fresh = true;
+	f.run(50);
+	f.press({Btn::A});
+	f.run(50);
+	CHECK(f.app->modal() == Modal::Blue && f.app->modalCount() == 1);
+	f.press({Btn::A});
+	EQ(bt.searches, 1);
+	bt.devices(b + "\t0\t0\tother\tZed\n");
+	f.run(50);
+	EQ(f.app->modalCursor(), 1);		// on the search row, where the user pressed A
+	f.press({Btn::Up});
+	bt.devices(b + "\t0\t0\tother\tZed\n" + a + "\t1\t0\taudio\tXM4\n");
+	f.run(50);
+	EQ(f.app->modalCursor(), 1);		// still Zed
+	f.press({Btn::A, Btn::Up, Btn::A});
+	EQ(bt.used, b);						// one at a time
+	bt.s.busy.clear();
+	bt.fresh = true;
+	bt.events.push_back({BtErr::Pair, "Zed"});
+	f.run(50);
+	CHECK(f.app->modal() == Modal::Blue);
+	EQ(f.app->toast(), tr(S::BlueCantPair, "Zed"));
+	f.press({Btn::A});
+	EQ(bt.used, a);
+	bt.s.busy.clear();
+	bt.s.audio = a;
+	bt.s.audioName = "XM4";
+	bt.devices(a + "\t1\t1\taudio\tXM4\n");
+	bt.events.push_back({BtErr::None, "XM4"});
+	f.run(50);
+	f.run(50);
+	CHECK(f.app->modal() == Modal::None && f.st() == PlayState::Playing && f.player.opened.size() == opened && !bt.looking);
+	EQ(f.app->outputName(), std::string("XM4"));
+	CHECK(f.app->outNow() == App::Out::Blue);
+
+	// Lost by itself: said. Sent back by the user: only that
+	bt.s.audio = bt.s.audioName = "";
+	bt.fresh = true;
+	f.run(50);
+	EQ(f.app->toast(), tr(S::BlueLost, "XM4"));
+	EQ(f.app->outputName(), std::string(tr(S::OutDevice)));
+	bt.s.audio = a;
+	bt.s.audioName = "XM4";
+	bt.fresh = true;
+	f.run(50);
+	f.tapRect(lay::output);
+	EQ(f.app->modalCursor(), 2);
+	f.press({Btn::Up, Btn::Up, Btn::A});
+	CHECK(bt.leaves == 1 && f.app->modal() == Modal::None);
+	bt.s.audio = bt.s.audioName = "";
+	bt.fresh = true;
+	f.run(50);
+	EQ(f.app->toast(), std::string(tr(S::OutHere)));
+
+	// From AirPlay to Bluetooth: the speaker is left only once the headphones play
+	f.press({Btn::Select, Btn::R, Btn::A});
+	f.playing();
+	f.tapRect(lay::output);
+	f.press({Btn::Down, Btn::A});
+	f.run(50);
+	out.answer({"Office"});
+	f.run(50);
+	f.press({Btn::A});
+	CHECK(f.app->state().cast && out.cast);
+	f.tapRect(lay::output);
+	f.press({Btn::Down, Btn::A});
+	f.run(50);
+	f.press({Btn::Down, Btn::Up, Btn::A});
+	EQ(bt.used, a);
+	CHECK(f.app->state().cast);
+	bt.s.busy.clear();
+	bt.s.audio = a;
+	bt.s.audioName = "XM4";
+	bt.fresh = true;
+	bt.events.push_back({BtErr::None, "XM4"});
+	f.run(50);
+	CHECK(!f.app->state().cast && !out.cast && out.moved);
+	EQ(f.app->outputName(), std::string("XM4"));
+
+	// The device has a volume of its own; this one's stays as it was
+	int mine = f.app->state().volume;
+	bt.s.volume = 24;
+	bt.fresh = true;
+	f.run(50);
+	CHECK(f.app->onBlue() && f.app->volume() == 24 && f.player.volume == mine);
+	f.press({Btn::Right});
+	CHECK(bt.s.volume == 29 && f.app->volume() == 29 && f.app->state().volume == mine && f.player.volume == mine);
+	f.app->showVolume(true, 50, f.now);		// the handheld's buttons
+	EQ(f.app->volume(), 50);
+
+	// Its buttons: pause stops, play brings it back, whichever of the two it sends
+	f.playing();
+	f.app->media(MediaKey::Pause, f.now);
+	CHECK(f.st() == PlayState::Stopped);
+	f.app->media(MediaKey::Pause, f.now);
+	CHECK(f.st() != PlayState::Stopped);
+	f.playing();
+	f.app->media(MediaKey::Play, f.now);
+	CHECK(f.st() == PlayState::Stopped);
+	f.app->media(MediaKey::Play, f.now);
+	f.playing();
+	f.press({Btn::A});
+	CHECK(f.st() == PlayState::Stopped);
+	f.app->media(MediaKey::Play, f.now);
+	f.playing();
+	const std::string was = f.app->playback().channel().id;
+	f.app->media(MediaKey::Next, f.now);
+	CHECK(f.app->playback().channel().id != was || !f.app->canStep());
+	f.app->media(MediaKey::Previous, f.now);
+	EQ(f.app->playback().channel().id, was);
+	f.playing();
+	const std::string other = bt.s.audio;
+	bt.s.audio.clear();
+	bt.fresh = true;
+	f.run(50);
+	EQ(f.app->volume(), mine);
+	bt.s.audio = other;
+	bt.fresh = true;
+	f.run(50);
+
+	// Another one while this one plays: asked first, and "Cancel" and B go back to the list without a word to it
+	bt.used.clear();
+	bt.devices(a + "\t1\t1\taudio\tXM4\n" + b + "\t0\t0\tother\tZed\n");
+	f.tapRect(lay::output);
+	f.press({Btn::A});
+	f.run(50);
+	f.press({Btn::Down, Btn::A});
+	CHECK(f.app->modal() == Modal::BlueSwap && f.app->modalCursor() == 0 && f.app->picking().name == "Zed" && bt.looking);
+	f.press({Btn::A});
+	CHECK(f.app->modal() == Modal::Blue && f.app->modalCursor() == 1 && bt.used.empty());
+	f.press({Btn::A, Btn::B});
+	CHECK(f.app->modal() == Modal::Blue && f.app->modalCursor() == 1 && bt.used.empty());
+	f.press({Btn::A, Btn::Right, Btn::A});
+	CHECK(f.app->modal() == Modal::Blue && bt.used == b && f.app->bluetooth().busy == b);
+	f.press({Btn::Up, Btn::A});
+	CHECK(!bt.stops);				// another row does nothing meanwhile
+	f.press({Btn::Down, Btn::A, Btn::A});
+	CHECK(bt.stops == 1 && f.app->bluetooth().stopping);	// its own row gives up, once
+	bt.events.push_back({BtErr::Stopped, ""});
+	bt.s.busy.clear();
+	bt.fresh = true;
+	f.run(50);
+	EQ(f.app->toast(), std::string(tr(S::Cancelled)));
+	bt.used.clear();
+	f.press({Btn::Up, Btn::A});
+	CHECK(f.app->modal() == Modal::Blue && bt.used == a);		// the one that plays: nothing to ask
+	bt.s.busy.clear();
+	bt.fresh = true;
+
+	// Without the AirPlay sender the choice has two rows, and the menu still opens it
+	launch(nullptr);
+	f.press({Btn::Start});
+	EQ(f.app->modalCount(), 8);
+	f.press({Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A});
+	CHECK(f.app->modal() == Modal::Output && f.app->modalCount() == 2);
+}
+
 static void testOutput()
 {
 	Fixture f;
@@ -3034,6 +3265,7 @@ int main()
 	testSuspendAndScreenOff();
 	testMdns();
 	testOutput();
+	testBluetooth();
 	printf("%d개 확인, %d개 실패\n", checks, fails);
 	return fails ? 1 : 0;
 }
