@@ -10,6 +10,9 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
+#include <cstdlib>
+#include <filesystem>
 #include <fstream>
 
 using namespace ba;
@@ -40,7 +43,7 @@ static Color over(Color c, int under)
 }
 
 // 화면에서 실제로 겹치는 글자와 바탕만 본다. 읽는 글은 4.5:1, 누를 수 없는 버튼의 글자는 3:1
-static int testContrast()
+static int testContrast(const std::string& accent)
 {
 	int checks = 0, fails = 0;
 	for (int i = 0; i < ThemeCount; i++)
@@ -49,7 +52,7 @@ static int testContrast()
 		auto ok = [&](const char* what, Color fg, Color bg, double min) {
 			checks++;
 			double r = contrast(fg, bg);
-			if (r < min) { fails++; printf("실패 %s 명암비 %s: %.2f < %.1f\n", themeKey((ThemeId)i), what, r, min); }
+			if (r < min) { fails++; printf("실패 %s 강조색 %s 명암비 %s: %.2f < %.1f\n", themeKey((ThemeId)i), accent.c_str(), what, r, min); }
 		};
 		for (Color bg : {t.Bg, t.Surface})
 		{
@@ -75,19 +78,89 @@ static int testContrast()
 		ok("LIVE", t.Cream, t.Red, 4.5);
 		ok("누르고 있는 재생 중인 행", t.Mint, t.Teal, 4.5);
 		ok("누르고 있는 행의 설명", t.Gray, t.Teal, 4.5);
-		ok("커서 행의 이름", t.rowText(true, false), t.Pick, 4.5);
-		ok("커서 행의 재생 중", t.rowText(true, true), t.Pick, 4.5);
-		ok("커서 행의 설명", t.rowNote(true), t.Pick, 4.5);
-		ok("커서 행의 값", t.rowValue(true), t.Pick, 4.5);
+		ok("cursor on the background", t.accent, t.Bg, 1.5);
+		ok("cursor on a panel", t.accent, t.Surface, 1.5);
+		ok("커서 행의 이름", t.rowText(true, false), t.accent, 4.5);
+		ok("커서 행의 재생 중", t.rowText(true, true), t.accent, 4.5);
+		ok("커서 행의 설명", t.rowNote(true), t.accent, 4.5);
+		ok("커서 행의 값", t.rowValue(true), t.accent, 4.5);
 		for (Face f : {Face::Main, Face::Normal, Face::Sub, Face::Foot}) for (bool down : {false, true})
 		{
 			ok(down ? "누른 버튼" : "버튼", t.ink(f, down), t.fillOf(f, down), 4.5);
+			if (f == Face::Main && t.modern && !down) ok("main button", t.onAccent, t.accent, 4.5);
 			if (f == Face::Main) continue;	// 단축키는 이름과 같은 색으로 적고, 누를 수 없을 때는 주 버튼으로 그리지 않는다
 			ok("버튼의 단축키", t.Key, t.fillOf(f, down), 4.5);
 			ok("누를 수 없는 버튼", t.ink(f, down, true), t.fillOf(f, down), 3);
 		}
 	}
-	printf("명암비 %d개 확인, %d개 실패\n", checks, fails);
+	printf("명암비(%s) %d개 확인, %d개 실패\n", accent.c_str(), checks, fails);
+	return fails;
+}
+
+// BananaOS's accent: which colour is read from its settings and themes, and the contrast in every theme with each of them
+static int testAccent()
+{
+	namespace fs = std::filesystem;
+	char tmp[] = "/tmp/banana-air-accent-XXXXXX";
+	if (!mkdtemp(tmp)) { puts("실패 mkdtemp"); return 1; }
+	const std::string dir = tmp, conf = dir + "/settings.conf";
+	fs::create_directory(dir + "/themes");
+	unsetenv("BANANA_THEMES");
+	int checks = 0, fails = 0;
+	auto put = [](const std::string& path, const std::string& text) { std::ofstream(path) << text; };
+	auto check = [&](const std::string& what, bool good) { checks++; if (!good) { fails++; printf("실패 accent: %s\n", what.c_str()); } };
+	auto hex = [](Color c) { return c.r << 16 | c.g << 8 | c.b; };
+	auto own = [](const Theme& t) { return !memcmp(&t.accent, &t.Pick, sizeof(Color)) && !memcmp(&t.onAccent, &t.Ink, sizeof(Color)); };
+	// settings.conf -> the cursor's colour in Night Voyage, or -1 when every theme keeps its own
+	auto read = [&](const std::string& text) {
+		put(conf, text);
+		useAccent(readAccent(conf));
+		bool all = true;
+		for (int i = 0; i < ThemeCount; i++) all = all && own(theme((ThemeId)i));
+		return all ? -1 : hex(theme(ThemeId::Night).accent);
+	};
+	auto ink = [&] { return hex(theme(ThemeId::Night).onAccent); };
+
+	fails += testContrast("own");		// before anything is read
+	useAccent(readAccent(conf));
+	for (int i = 0; i < ThemeCount; i++) check("no settings file", own(theme((ThemeId)i)));
+	for (const char* s : {"", "volume = 50\n", "accent =\n", "accent = teal\n", "accent = yellow\n", "accent = yellow\naccent_text = dark\n", "theme = user:missing\n", "accent"}) check(s, read(s) == -1);
+
+	const struct { const char* name; int color; } names[] = {{"orange", 0xF0832C}, {"blue", 0x4A9FE0}, {"red", 0xE8574D}, {"green", 0x56BF6B}, {"purple", 0xA07AE6}, {"pink", 0xEC6FA8}};
+	for (auto& n : names)
+	{
+		check(n.name, read(std::string("theme = dark\naccent = ") + n.name + "\naccent_text = auto\n") == n.color);
+		for (int i = 0; i < ThemeCount; i++) check(std::string(n.name) + " in every theme", hex(theme((ThemeId)i).accent) == n.color);
+		fails += testContrast(n.name);
+	}
+	check("spaces and CRLF", read("  accent=blue \r\n") == 0x4A9FE0);
+	check("light text", read("accent = blue\naccent_text = light\n") == 0x4A9FE0 && ink() == 0xFFFFFF);
+	check("dark text", read("accent = blue\naccent_text = dark\n") == 0x4A9FE0 && ink() == 0x17161C);
+	check("yellow with light text", read("accent = yellow\naccent_text = light\n") == 0xF0B429 && ink() == 0xFFFFFF);
+
+	const std::string user = dir + "/themes/mine.json", mine = "theme = user:mine\naccent = blue\n";
+	put(user, "{\n // a comment, with a \"quote\n \"base\": \"dark\", /* one\n more */ \"accent\": \"#3cc6e8\",\n \"preview\": \"a//b.png\", \"list\": [1, \"#123\",],\n}\n");
+	check("a user theme's accent", read(mine) == 0x3CC6E8);
+	check("a theme by its path", read("theme = file:" + user + "\n") == 0x3CC6E8);
+	put(user, R"({"accents": {"green": "#30d158", "blue": "#0a84ff"}})");
+	check("a theme's shade of the picked accent", read(mine) == 0x0A84FF);
+	check("an accent the theme has no shade of", read("theme = user:mine\naccent = red\n") == 0xE8574D);
+	put(user, R"({"accent": {"base": "#f0a", "light": "#ffccee"}})");
+	check("accent.base", read(mine) == 0xFF00AA);
+	put(user, R"({"accent": "purple"})");
+	check("an accent by name", read(mine) == 0xA07AE6);
+	for (const char* broken : {"{\"accent\": \"#3cc6e8\"", "{/*", "\"", "/", "[1]", ""}) { put(user, broken); check(std::string("a broken theme: ") + broken, read(mine) == 0x4A9FE0); }
+
+	// custom colours, also greys where neither of BananaOS's two inks reads, and ones that would hide the cursor
+	for (const char* c : {"#3cc6e8", "#7a7a7a", "#767676", "#7b7b7b", "#0000ff", "#000000", "#ffffff", "#0e1622", "#f1f1f1", "#ffe68a"})
+	{
+		put(user, std::string("{\"accent\": \"") + c + "\"}");
+		read(mine);
+		fails += testContrast(c);
+	}
+	useAccent({});
+	fs::remove_all(dir);
+	printf("강조색 %d개 확인, %d개 실패\n", checks, fails);
 	return fails;
 }
 
@@ -236,5 +309,5 @@ int main(int argc, char** argv)
 		}
 	}
 	printf("문구 %d개 확인, %d개 실패\n", checks, fails);
-	return testContrast() + testSmooth(fonts) + testCredits(std::string(argv[1]) + "/../..") + fails ? 1 : 0;
+	return testAccent() + testSmooth(fonts) + testCredits(std::string(argv[1]) + "/../..") + fails ? 1 : 0;
 }

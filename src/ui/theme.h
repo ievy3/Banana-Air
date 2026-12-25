@@ -2,6 +2,7 @@
 // 좌표는 640x480 논리 단위다. 누르는 곳은 layout.h만 따르므로 테마가 옮기지 못한다.
 // 테마를 더하는 순서는 docs/BUILD.md의 "Themes"에 있다.
 #pragma once
+#include "accent.h"
 #include "art.h"
 #include "canvas.h"
 #include "core/state.h"
@@ -39,10 +40,12 @@ namespace ba
 		Color clock, badge;			// 시계, 채널 추가 순서 번호의 바탕
 		Color sub;					// 재생 화면 둘째 줄 버튼의 바탕
 		Color song, barOff, radioBg;	// 라디오 화면의 곡명, 꺼진 막대, 글자 뒤의 바탕
+		Color accent, onAccent;		// the cursor and the text on it: Pick and Ink, or BananaOS's accent
 		bool modern = false;			// 패널 해상도로 그리는 글꼴과 부드러운 기호
 		int markShift = 0;			// 커서가 놓인 행에서 ▶를 옮기는 만큼
 
 		void bareDefaults();
+		void setAccent(const Accent& a);
 		virtual ~Theme() = default;
 
 		// ---- 위 화면
@@ -70,20 +73,20 @@ namespace ba
 
 		// 버튼의 바탕과 그 위의 글자색
 		Color fillOf(Face f, bool pressed) const;
-		Color rowText(bool cursor, bool playing) const { return cursor ? Ink : playing ? Mint : Cream; }
-		Color rowNote(bool cursor) const { return cursor ? Ink : Gray; }
-		Color rowValue(bool cursor) const { return cursor ? Ink : Key; }
+		Color rowText(bool cursor, bool playing) const { return cursor ? onAccent : playing ? Mint : Cream; }
+		Color rowNote(bool cursor) const { return cursor ? onAccent : Gray; }
+		Color rowValue(bool cursor) const { return cursor ? onAccent : Key; }
 		Color ink(Face, bool, bool dead = false) const { return dead ? Muted : Cream; }
 	};
 
 	const Theme& theme(ThemeId id);
 
 	// theme_*.cpp가 하나씩 만든다
-	const Theme& nightTheme();
-	const Theme& dialTheme();
-	const Theme& waveTheme();
-	const Theme& blackTheme();
-	const Theme& whiteTheme();
+	Theme& nightTheme();
+	Theme& dialTheme();
+	Theme& waveTheme();
+	Theme& blackTheme();
+	Theme& whiteTheme();
 
 	inline Rect inset(Rect r, int n) { return {r.x + n, r.y + n, r.w - 2 * n, r.h - 2 * n}; }
 	inline Color veil(Color c, bool overlay) { if (overlay) c.a = 206; return c; }

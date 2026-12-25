@@ -18,11 +18,11 @@ namespace ba
 
 			void cursor(Canvas& c, Rect r) const override
 			{
-				c.fill(r, Pick);
-				c.pixels(art::focus, r.x + 9, r.y + r.h / 2, Ink);
+				c.fill(r, accent);
+				c.pixels(art::focus, r.x + 9, r.y + r.h / 2, onAccent);
 			}
 		};
 	}
 
-	const Theme& waveTheme() { static const Wave t; return t; }
+	Theme& waveTheme() { static Wave t; return t; }
 }

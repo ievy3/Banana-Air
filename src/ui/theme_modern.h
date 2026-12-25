@@ -52,13 +52,13 @@ namespace ba
 
 		void key(Canvas& c, Rect r, Face f, const Cap& k) const override
 		{
-			if (f == Face::Main || k.pressed) c.roundRect(inset(r, 3), k.pressed ? TealHot : Pick, radius);
+			if (f == Face::Main || k.pressed) c.roundRect(inset(r, 3), k.pressed ? TealHot : accent, radius);
 			bool main = f == Face::Main && !k.pressed;
-			Color col = main ? Ink : k.dead ? Muted : Gray;
+			Color col = main ? onAccent : k.dead ? Muted : Gray;
 			int x = r.x + r.w / 2;
 			if (k.key) c.text(k.key, x, r.y + 22, Font::Small, col, Align::Center);
 			else c.pixels(k.arrow, x, r.y + 22, col);
-			c.text(k.label, x, r.y + 51, k.font, main ? Ink : ink(f, k.pressed, k.dead), Align::Center, r.w - 10);
+			c.text(k.label, x, r.y + 51, k.font, main ? onAccent : ink(f, k.pressed, k.dead), Align::Center, r.w - 10);
 		}
 
 		void button(Canvas& c, Rect r, Face f, bool pressed) const override
