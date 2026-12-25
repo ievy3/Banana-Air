@@ -47,6 +47,13 @@ namespace ba
 		CastErr trouble() { return why.exchange(CastErr::None); }	// once after the speaker was lost
 		bool casting() const { return cast; }
 
+		// How much later than a wired device Bluetooth headphones play, in seconds. The picture waits for it
+		void setLag(double s) { late = s; }
+		double lag() const { return late; }
+		// The Bluetooth device's own volume is in use, so the broadcast goes there unchanged. Never to the handheld's speakers
+		void setOwnVolume(bool on) { own = on; }
+		bool full() const { return cast || (own && viaBlue); }
+
 		static std::vector<int16_t> render(Cue c);	// 모노
 
 	private:
@@ -80,6 +87,8 @@ namespace ba
 
 		std::mutex castLock;				// taken before m
 		std::atomic<bool> cast{false};
+		std::atomic<double> late{0};
+		std::atomic<bool> own{false}, viaBlue{false};	// viaBlue: the open device leads to Bluetooth
 		std::atomic<CastErr> why{CastErr::None};
 		bool target = false, onRadio = false;	// a speaker is chosen; a station is on
 		std::unique_ptr<AirPlay> air;

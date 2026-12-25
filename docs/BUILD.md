@@ -79,6 +79,7 @@ tests/ui-shots.sh            $APP /tmp/banana-air-build/shots
 | `stream_test.py` | Real playback from a local HTTP and HTTPS server, fast switching, failures, rejected certificates, loading channel lists (names starting with `list_`) |
 | `soak.py` | Memory and dropouts over a long time of TV and radio |
 | `input_test.py` | Buttons only, touch only, and the corners of the rows, in both resolutions. A test that fails is repeated four times slower, to tell a busy PC from a real problem |
+| `bluetooth_test.py` | Turning Bluetooth on, pairing and switching, against a stand-in for BananaOS's script, and that Bluetooth stays on after the app ends |
 | `phone_test.py` | Adding channels over HTTP while the QR code is open: wrong codes, broken requests, slow connections, lists, and refusal once it is closed. Uses ports from 8090 |
 | `update_test.py` | A made-up release server and a made-up card: checking, downloading, resuming after a dropped connection, damaged files, a full card, and power cuts while the new version is put in place |
 | `install_test.sh` | Unpacks the ZIP and starts it with its own scripts: installing over an old version, quitting, removing. Needs qemu |
@@ -149,6 +150,10 @@ The radio can play on an AirPlay speaker. `src/player/mdns.cpp` finds the speake
 - `scripts/build-sender.sh` downloads its source at fixed commits and builds it.
 - `BANANA_AIR_SENDER` names another program to use, for tests.
 - When the speaker is lost, the radio goes on from the handheld.
+
+## Bluetooth
+
+`src/player/bluetooth.cpp` runs BananaOS's `/usr/libexec/banana/bluetooth` from its own thread. BananaOS then makes the headphones the sound device of every program, and `speaker.cpp` opens the device again when that changes. The script runs in a session of its own with no open files of the app: BananaOS ends everything in the app's process group when the app closes, and Bluetooth must stay on. The picture waits for the delay that `bluealsa-cli` reports.
 
 ## Updates
 
