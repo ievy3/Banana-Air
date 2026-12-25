@@ -123,6 +123,16 @@ Open **START → Search channels**. A keyboard appears on the bottom screen, and
 
 You can also tap the keys, the results and the delete icon.
 
+## Playing the radio on an AirPlay speaker
+
+On the Player screen of a radio station, tap the button above the volume bar, or open **START → Sound output**. Choose **AirPlay speaker**, then a speaker from the list. The radio moves there after a few seconds, and the choice is kept for the next time. Choose **This device's speaker** to bring it back.
+
+- The handheld and the speaker must be on the same Wi-Fi.
+- The app volume is the speaker's volume: 100% is as loud as the speaker goes.
+- Only the radio is sent. TV and the menu sounds stay on the handheld.
+- Devices marked **May need a code**, such as an Apple TV, may refuse: entering a code isn't supported yet.
+- If the speaker can't be reached or drops out, the radio goes on from the handheld.
+
 ## Sleep timer
 
 Open **START → Settings → Sleep timer** and use ← and → to choose 15, 30, 60, 90 or 120 minutes. When the time is up, the channel stops and both screens turn off. The time left is shown in Settings and next to the moon at the top of the top screen, and both screens let you know one minute before. While a 4:3 channel fills the top screen, look in Settings instead. Press any button or touch the bottom screen to turn the screens back on. Quitting the app or closing the lid cancels the timer.

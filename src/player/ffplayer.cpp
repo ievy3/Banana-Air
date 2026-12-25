@@ -498,7 +498,7 @@ namespace ba
 			void open(uint64_t req, const Channel& ch) override
 			{
 				drop();
-				speaker->hold(true);
+				speaker->hold(true, ch.kind == Kind::Radio);
 				SessionPtr s = std::make_shared<Session>();
 				s->req = req;
 				s->ch = ch;
@@ -527,7 +527,7 @@ namespace ba
 				return true;
 			}
 
-			void setVolume(int v) override { gain = (float)v * v / 10000.f; }	// 귀에는 제곱이 고르게 들린다
+			void setVolume(int v) override { gain = (float)v * v / 10000.f; speaker->setVolume(v); }	// 귀에는 제곱이 고르게 들린다
 			float level() const override { return loud; }
 			const Picture* picture() const override { return shownFrame ? &pic : nullptr; }
 
@@ -633,7 +633,7 @@ namespace ba
 					s.running = true;
 				}
 				int k = std::min<size_t>(n, s.count);
-				float g = gain, sum = 0;
+				float g = speaker->casting() ? 1.f : gain.load(), sum = 0;	// an AirPlay speaker has its own volume
 				s.cbPts = s.ringEnd - (double)s.count / Rate;
 				s.cbAt = now;
 				for (int i = 0; i < k * 2; i++)

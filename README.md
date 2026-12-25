@@ -109,4 +109,4 @@ Something doesn't work? Please [open an issue](https://github.com/ievy3/Banana-A
 
 Banana Air is made by [Noctil Patchworks (@ievy3)](https://github.com/ievy3) and is under the [MIT License](LICENSE). You may use, change and share it as long as the copyright and license notice stays with it.
 
-It includes FFmpeg (LGPL 3.0 or later), Mbed TLS (Apache 2.0), a QR code generator (MIT), country names from Unicode CLDR (Unicode License v3), and the fonts Galmuri, Fusion Pixel and Noto Sans CJK KR (SIL Open Font License 1.1). Each keeps its own license: see the [list of included software and fonts](packaging/licenses/NOTICE.txt).
+It includes FFmpeg (LGPL 3.0 or later), cliairplay as a separate program (GPL 3.0), Mbed TLS (Apache 2.0), a QR code generator (MIT), country names from Unicode CLDR (Unicode License v3), and the fonts Galmuri, Fusion Pixel and Noto Sans CJK KR (SIL Open Font License 1.1). Each keeps its own license: see the [list of included software and fonts](packaging/licenses/NOTICE.txt).

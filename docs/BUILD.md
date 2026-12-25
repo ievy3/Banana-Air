@@ -26,6 +26,7 @@ Download these sources into `.deps/dl`. `build-deps.sh` checks them against [the
 
 ```bash
 scripts/build-deps.sh aarch64
+scripts/build-sender.sh       # the AirPlay sender. Needs git and libssl-dev:arm64
 scripts/build.sh aarch64
 scripts/package.sh            # dist/Banana-Air-v<version>-rgds.zip
 ```
@@ -139,6 +140,15 @@ Every text on the screen is in one table, [`src/core/strings.inc`](../src/core/s
 - Limits: 16 KB of headers, 4 MB of body, 8 connections. The page has no scripts, and the response headers forbid them too.
 - Its texts are in `strings.inc` with width 0.
 - Channels are only written to `phone-tv.m3u` and `phone-radio.m3u`, up to 5 MB each. If the same ID is also in the user's `tv.m3u` or `radio.m3u`, the user's file wins.
+
+## AirPlay
+
+The radio can play on an AirPlay speaker. `src/player/mdns.cpp` finds the speakers, because BananaOS has no mDNS service, and `src/core/receiver.cpp` reads their answers. `src/player/airplay.cpp` starts [cliairplay](https://github.com/music-assistant/airplay-cli) and gives it the sound.
+
+- cliairplay is a program of its own (GPL 3.0). The app talks to it only through its input, a FIFO for commands and its status lines. Without the file the app offers no choice of speaker.
+- `scripts/build-sender.sh` downloads its source at fixed commits and builds it.
+- `BANANA_AIR_SENDER` names another program to use, for tests.
+- When the speaker is lost, the radio goes on from the handheld.
 
 ## Updates
 

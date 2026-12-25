@@ -11,6 +11,7 @@ namespace ba
 	constexpr Credit credits[] = {
 		{"FFmpeg 7.1.3", "The FFmpeg developers", "LGPL 3.0+"},
 		{"Mbed TLS 3.6.8", "The Mbed TLS Contributors", "Apache 2.0"},
+		{"cliairplay 0.5.34", "Music Assistant · philippe44", "GPL 3.0"},
 		{"Galmuri 2.40.4", "Lee Minseo", "OFL 1.1"},
 		{"Fusion Pixel Font 2026.10.16", "TakWolf · Ark Pixel, Cubic 11, Galmuri", "OFL 1.1"},
 		{"Noto Sans CJK KR 2.004", "Adobe", "OFL 1.1"},

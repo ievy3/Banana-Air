@@ -3,6 +3,7 @@
 #include "core/countries.h"
 #include "core/json.h"
 #include "core/phone.h"
+#include "core/receiver.h"
 #include "core/search.h"
 #include "core/stream.h"
 #include "core/text.h"
@@ -2769,6 +2770,232 @@ static void testSleep()
 	CHECK(f.app->panelsOff() == PanelsOff::Both && f.app->modal() == Modal::None);
 }
 
+// ---- AirPlay: finding speakers and choosing where the sound goes
+
+static std::string dnsName(std::initializer_list<const char*> labels) { std::string s; for (std::string l : labels) s += (char)l.size() + l; return s + '\0'; }
+static std::string be16(int v) { return {(char)(v >> 8), (char)v}; }
+static std::string record(const std::string& name, int type, const std::string& data, int ttl = 120) { return name + be16(type) + be16(1) + be16(0) + be16(ttl) + be16((int)data.size()) + data; }
+static std::string answer(int n, const std::string& records) { return std::string("\0\0\x84\0\0\0", 6) + be16(n) + std::string(4, '\0') + records; }
+
+static void testMdns()
+{
+	MdnsList l;
+	auto take = [&](const std::string& p, int64_t now = 0) { l.take((const uint8_t*)p.data(), p.size(), now); };
+	const std::string service = dnsName({"_airplay", "_tcp", "local"}), full = dnsName({"Mr. Room", "_airplay", "_tcp", "local"}), host = dnsName({"box", "local"});
+	auto txt = [](std::initializer_list<const char*> v) { std::string s; for (std::string x : v) s += (char)x.size() + x; return s; };
+	EQ(l.questions(0).size(), (size_t)1);
+	EQ(l.questions(0)[0], std::string("\0\0\0\0\0\1\0\0\0\0\0\0", 12) + service + be16(12) + be16(1));
+
+	// The answer may come in pieces, and a name may contain a dot. What is missing is asked for
+	take(answer(1, record(service, 12, full)));
+	EQ(l.found().size(), (size_t)0);
+	EQ(l.questions(0).size(), (size_t)2);
+	std::string srv = record(full, 33, be16(0) + be16(0) + be16(7001) + host), info = record(full, 16, txt({"deviceid=AA:BB", "flags=0x4", "model=WiiM Mini", "manufacturer=Linkplay Technology Inc."}));
+	take(answer(2, srv + info));
+	EQ(l.found().size(), (size_t)0);
+	EQ(l.questions(0)[1], std::string("\0\0\0\0\0\1\0\0\0\0\0\0", 12) + host + be16(1) + be16(1));
+	take(answer(1, record(host, 1, std::string("\xC0\0\2\x0A", 4))));
+	EQ(l.found().size(), (size_t)1);
+	Receiver r = l.found()[0];
+	EQ(r.name, std::string("Mr. Room"));
+	EQ(r.id, std::string("AA:BB"));
+	EQ(r.host, std::string("192.0.2.10"));
+	EQ(r.port, 7001);
+	EQ(r.txt, std::string("deviceid=AA:BB flags=0x4 model=WiiM Mini manufacturer=Linkplay Technology Inc."));
+	EQ(r.field("model"), std::string("WiiM Mini"));
+	EQ(r.field("manufacturer"), std::string("Linkplay Technology Inc."));
+	EQ(r.field("id"), std::string(""));
+	EQ(r.model(), std::string("Linkplay WiiM Mini"));
+	CHECK(!r.asksCode());
+	for (const char* t : {"flags=0x18644 model=AppleTV14,1", "flags=0x8", "flags=0x4 pw=true"}) { Receiver x; x.txt = t; CHECK(x.asksCode()); }
+	Receiver tv;
+	tv.txt = "model=AppleTV14,1";
+	EQ(tv.model(), std::string("Apple TV"));
+
+	// A question, other services, and broken packets of every length change nothing. Loops in names end
+	std::string all = answer(3, srv + info + record(host, 1, "\1\2\3\4"));
+	MdnsList other;
+	for (size_t n = 0; n < all.size(); n++) other.take((const uint8_t*)all.data(), n, 0);
+	EQ(other.found().size(), (size_t)0);
+	std::string question = all;
+	question[2] = 0;
+	MdnsList quiet;
+	quiet.take((const uint8_t*)question.data(), question.size(), 0);
+	EQ(quiet.questions(0).size(), (size_t)1);
+	take(answer(1, std::string("\xC0\x0C", 2) + be16(12)));
+	take(answer(1, record(dnsName({"_raop", "_tcp", "local"}), 12, dnsName({"X", "_raop", "_tcp", "local"}))));
+	EQ(l.found().size(), (size_t)1);
+	unsigned seed = 7;
+	for (int i = 0; i < 20000; i++)
+	{
+		std::string p = all;
+		for (int k = 0; k < 4; k++) { seed = seed * 1103515245 + 12345; p[2 + (seed >> 8) % (p.size() - 2)] = (char)(seed >> 20); }
+		MdnsList x;
+		x.take((const uint8_t*)p.data(), p.size(), 0);
+		x.found();
+		x.questions(0);
+	}
+
+	// It says goodbye, or stops answering
+	take(answer(1, record(service, 12, full, 0)));
+	EQ(l.found().size(), (size_t)0);
+	take(all, 1000);
+	EQ(l.found().size(), (size_t)0);		// the name with its capitals comes with the PTR record
+	take(answer(1, record(service, 12, full)), 1000);
+	EQ(l.found().size(), (size_t)1);
+	l.expire(20000);
+	EQ(l.found().size(), (size_t)1);
+	l.expire(22000);
+	EQ(l.found().size(), (size_t)0);
+	for (const char* bad : {"", "-x", "1.2.3", "1.2.3.4.5", "256.1.1.1", "0.1.1.1", "a.b.c.d", "1.2.3.4 "}) CHECK(!validHost(bad));
+}
+
+struct FakeOutputs : IOutputs
+{
+	std::vector<Receiver> list;
+	bool can = true, looking = false, fresh = false, cast = false, moved = false;
+	int looks = 0, chosen = 0;
+	std::string host;
+	CastErr bad = CastErr::None;
+	bool usable() const override { return can; }
+	void look(bool on) override { looking = on; looks += on; }
+	bool poll(std::vector<Receiver>& r) override { if (!fresh || !looking) return false; fresh = false; r = list; return true; }
+	void choose(const Receiver* r, bool now) override { chosen++; moved = now; host = r ? r->host : ""; if (now) cast = r; }
+	bool casting() const override { return cast; }
+	CastErr trouble() override { CastErr e = bad; bad = CastErr::None; return e; }
+	void answer(std::initializer_list<const char*> names)
+	{
+		list.clear();
+		for (const char* n : names) { Receiver r; r.id = std::string("id-") + n; r.name = n; r.host = "10.0.0." + std::to_string(n[0]); r.txt = "flags=0x4"; list.push_back(r); }
+		fresh = true;
+	}
+};
+
+static void testOutput()
+{
+	Fixture f;
+	FakeOutputs out;
+	auto launch = [&] { f.app.reset(new App(f.player, f.storage, &f.net, &f.upd, &out)); f.app->lookAtStart = false; f.app->start(f.now); };
+	launch();
+	CHECK(f.app->canCast() && !f.app->showsOutput());
+	f.press({Btn::R, Btn::A});
+	f.playing();
+	CHECK(f.app->screen() == Screen::Player && f.app->showsOutput());
+	EQ(f.app->outputName(), std::string(tr(S::OutDevice)));
+	size_t opened = f.player.opened.size();
+
+	// The button on the screen, the two choices, then the list. It looks only while the list is open
+	f.tapRect(lay::output);
+	CHECK(f.app->modal() == Modal::Output && f.app->modalCursor() == 0 && !out.looking);
+	EQ(f.app->modalCount(), 2);
+	f.press({Btn::Down, Btn::A});
+	f.run(100);
+	CHECK(f.app->modal() == Modal::Receivers && out.looking && !f.app->foundNone());
+	f.press({Btn::A, Btn::Down, Btn::Up, Btn::Left, Btn::Right});		// nothing to choose yet
+	CHECK(f.app->modal() == Modal::Receivers && f.app->modalCursor() == 0 && out.chosen == 0);
+	f.run(6000);
+	CHECK(f.app->foundNone());
+	out.answer({"Office"});
+	f.run(100);
+	out.answer({"Kitchen", "Office"});		// Office answered first, but the cursor waits at the top
+	f.run(100);
+	EQ(f.app->modalCursor(), 0);
+	EQ(f.app->modalCount(), 2);
+	CHECK(!f.app->foundNone());
+	f.press({Btn::Down});
+	// Another speaker appears above while a finger is down: the cursor stays on Office and the touch doesn't choose Bath
+	Rect row = lay::modalRow(1);
+	f.app->touch(Touch::Down, row.x + 40, row.y + 20, f.now += 50);
+	out.answer({"Bath", "Kitchen", "Office"});
+	f.run(100);
+	f.app->touch(Touch::Up, row.x + 40, row.y + 20, f.now += 50);
+	EQ(f.app->modalCursor(), 2);
+	EQ(out.chosen, 0);
+	f.press({Btn::A});
+	f.run(100);
+	CHECK(f.app->modal() == Modal::None && f.app->screen() == Screen::Player && !out.looking);
+	CHECK(out.cast && out.moved && out.host == "10.0.0.79");
+	EQ(f.app->outputName(), std::string("Office"));
+	CHECK(f.st() == PlayState::Playing && f.player.opened.size() == opened);		// the station itself goes on
+	CHECK(!f.app->toast().empty());
+
+	// Kept for the next start, which looks for the speaker once more because its address may have changed
+	f.run(1500);
+	out = FakeOutputs();
+	launch();
+	CHECK(f.app->state().cast && out.host == "10.0.0.79" && !out.moved);
+	f.run(100);
+	CHECK(out.looking);
+	out.answer({"Office"});
+	out.list[0].host = "10.0.0.200";
+	f.run(100);
+	CHECK(!out.looking && out.host == "10.0.0.200" && !out.moved);
+	EQ(f.app->state().speaker.host, std::string("10.0.0.200"));
+
+	// The speaker is lost: say so, and show where the sound is now. The choice stays for the next station
+	f.press({Btn::A});
+	out.cast = true;
+	f.playing();
+	EQ(f.app->outputName(), std::string("Office"));
+	f.progress(6000);
+	out.cast = false;
+	out.bad = CastErr::Lost;
+	f.run(50);
+	EQ(f.app->toast(), tr(S::OutLost, "Office"));
+	EQ(f.app->outputName(), std::string(tr(S::OutDevice)));
+	CHECK(f.app->state().cast && out.looking);
+	out.bad = CastErr::Code;
+	f.run(50);
+	EQ(f.app->toast(), tr(S::OutCodeLost, "Office"));
+	f.run(16000);
+	CHECK(!out.looking);
+
+	// From the menu, and back to this device. B goes back one step at a time
+	f.press({Btn::Start});
+	EQ(f.app->modalCount(), 8);
+	EQ(f.app->modalRows(), 8);		// still seen at once
+	f.tapRect(lay::modalRow(7, 8));
+	CHECK(f.app->modal() == Modal::Exit);
+	f.press({Btn::B, Btn::Start});
+	f.press({Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A});
+	CHECK(f.app->modal() == Modal::Output && f.app->modalCursor() == 1);
+	f.press({Btn::A});
+	out.answer({"Attic"});
+	f.run(100);
+	out.answer({"Attic", "Office"});
+	f.run(100);
+	EQ(f.app->modalCursor(), 1);		// the chosen one
+	f.press({Btn::B});
+	CHECK(f.app->modal() == Modal::Output && f.app->modalCursor() == 1);
+	f.press({Btn::Up, Btn::A});
+	CHECK(f.app->modal() == Modal::None && !f.app->state().cast && !out.cast && out.moved);
+	EQ(f.app->state().speaker.name, std::string("Office"));
+	int before = out.chosen;
+	f.tapRect(lay::output);
+	f.press({Btn::A});
+	EQ(out.chosen, before);		// it was this device already
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A});
+	CHECK(f.app->modal() == Modal::Exit);
+	f.press({Btn::B});
+
+	// No button for TV, whose sound stays here, and nothing at all without the sender program
+	f.press({Btn::Select, Btn::L, Btn::A});
+	f.playing();
+	CHECK(f.app->playback().channel().kind == Kind::TV && !f.app->showsOutput());
+	f.tapRect(lay::output);
+	CHECK(f.app->modal() == Modal::None);
+	out.can = false;
+	launch();
+	f.press({Btn::Start});
+	EQ(f.app->modalCount(), 7);
+	CHECK(!f.app->canCast());
+
+	// A damaged or edited address is not used
+	State s;
+	CHECK(State::fromJson("{\"version\":1,\"airplay\":{\"on\":true,\"id\":\"a\",\"name\":\"b\",\"host\":\"--dacp\",\"port\":7000}}", s) && !s.cast && s.speaker.id.empty());
+	CHECK(State::fromJson("{\"version\":1,\"airplay\":{\"on\":true,\"id\":\"a\",\"name\":\"b\",\"host\":\"10.0.0.1\",\"port\":7000}}", s) && s.cast);
+}
+
 int main()
 {
 	testStream();
@@ -2805,6 +3032,8 @@ int main()
 	testListMeanwhile();
 	testBigList();
 	testSuspendAndScreenOff();
+	testMdns();
+	testOutput();
 	printf("%d개 확인, %d개 실패\n", checks, fails);
 	return fails ? 1 : 0;
 }
