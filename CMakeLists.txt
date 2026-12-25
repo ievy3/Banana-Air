@@ -17,7 +17,7 @@ endif()
 find_package(Threads REQUIRED)
 find_program(PYTHON3 python3 REQUIRED)
 
-add_library(core STATIC src/core/app.cpp src/core/countries.cpp src/core/http.cpp src/core/json.cpp src/core/lists.cpp src/core/m3u.cpp src/core/phone.cpp src/core/playback.cpp src/core/search.cpp src/core/state.cpp src/core/stream.cpp src/core/strings.cpp src/core/update.cpp)
+add_library(core STATIC src/core/app.cpp src/core/countries.cpp src/core/http.cpp src/core/json.cpp src/core/lists.cpp src/core/m3u.cpp src/core/phone.cpp src/core/playback.cpp src/core/receiver.cpp src/core/search.cpp src/core/state.cpp src/core/stream.cpp src/core/strings.cpp src/core/update.cpp)
 target_include_directories(core PUBLIC src)
 
 enable_testing()
@@ -28,7 +28,7 @@ add_test(NAME core COMMAND core-test)
 
 if(EXISTS ${BA_DEPS}/lib)
 	set(THEMES src/ui/theme.cpp src/ui/theme_dial.cpp src/ui/theme_night.cpp src/ui/theme_wave.cpp src/ui/theme_black.cpp src/ui/theme_white.cpp)
-	add_executable(banana-air src/main.cpp src/platform/phone_server.cpp src/platform/platform.cpp src/player/fetcher.cpp src/player/ffplayer.cpp src/player/mockplayer.cpp src/player/net.cpp src/player/speaker.cpp src/player/updater.cpp src/third_party/qrcodegen.cpp src/ui/canvas.cpp
+	add_executable(banana-air src/main.cpp src/platform/phone_server.cpp src/platform/platform.cpp src/player/airplay.cpp src/player/fetcher.cpp src/player/ffplayer.cpp src/player/mdns.cpp src/player/mockplayer.cpp src/player/net.cpp src/player/outputs.cpp src/player/speaker.cpp src/player/updater.cpp src/third_party/qrcodegen.cpp src/ui/canvas.cpp
 		${THEMES} src/ui/views.cpp)
 	set_source_files_properties(src/ui/views.cpp src/player/net.cpp src/player/updater.cpp PROPERTIES COMPILE_DEFINITIONS BA_VERSION="${BA_VERSION}")
 	target_include_directories(banana-air PRIVATE ${BA_DEPS}/include ${BA_DEPS}/include/SDL2 /usr/include/freetype2)

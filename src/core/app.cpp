@@ -10,7 +10,9 @@
 
 namespace ba
 {
-	App::App(IPlayer& p, Storage& s, IFetcher* f, IUpdater* u) : storage(s), player(p), fetcher(f), updater(u), pb(p)
+	static constexpr int64_t SeekSpeaker = 15000, LookPatience = 5000;
+
+	App::App(IPlayer& p, Storage& s, IFetcher* f, IUpdater* u, IOutputs* o) : storage(s), player(p), fetcher(f), updater(u), outputs(o), pb(p)
 	{
 		pb.onStarted = [this](const Channel& c) {
 			auto& r = st.recent;
@@ -58,6 +60,7 @@ namespace ba
 		st = storage.loadState(fresh, damaged);
 		setLang(st.lang);
 		player.setVolume(st.volume);
+		if (canCast() && st.cast) { outputs->choose(&st.speaker, false); seekUntil = now + SeekSpeaker; }
 		if (st.startTab >= 0) st.tab = (Tab)st.startTab;
 		loadLists();
 		reload(now, true);
@@ -812,6 +815,68 @@ namespace ba
 		rev++;
 	}
 
+	std::string App::outputName() const
+	{
+		bool here = !st.cast || (pb.state() == PlayState::Playing && !outputs->casting());
+		return here ? tr(S::OutDevice) : st.speaker.name;
+	}
+
+	void App::setOutput(const Receiver* r, int64_t now)
+	{
+		st.cast = r;
+		if (r) st.speaker = *r;
+		outputs->choose(r ? &st.speaker : nullptr, true);
+		seekUntil = 0;
+		say(r ? tr(S::OutThere, r->name) : tr(S::OutHere), now, r ? 4000 : 2600);
+		if (onOutput) onOutput(r ? "airplay" : "this device");
+		dirty(now);
+	}
+
+	void App::pollOutputs(int64_t now)
+	{
+		if (!canCast()) return;
+		CastErr e = outputs->trouble();
+		if (e != CastErr::None)
+		{
+			say(tr(e == CastErr::Code ? S::OutCodeLost : S::OutLost, st.speaker.name), now, 5000);
+			if (onOutput) onOutput(e == CastErr::Code ? "speaker wants a code" : "speaker lost");
+			if (st.cast) seekUntil = now + SeekSpeaker;
+		}
+		bool want = mod == Modal::Receivers || now < seekUntil;
+		if (want != looking)
+		{
+			looking = want;
+			lookSince = now;
+			outputs->look(want);
+		}
+		bool late = looking && now - lookSince > LookPatience;
+		if (late != lateLook) { lateLook = late; rev++; }
+		std::vector<Receiver> v;
+		if (!outputs->poll(v)) return;
+		// The cursor and the finger stay on the same speaker when another one appears above it
+		std::string at = modCur < (int)found.size() ? found[modCur].id : "";
+		if (mod == Modal::Receivers) { if (v != found) pressTarget = 0; }
+		found = std::move(v);
+		if (mod == Modal::Receivers)
+		{
+			// Until the user moves, the cursor waits on the chosen speaker or at the top, whoever answers first
+			int to = steered ? std::min(modCur, std::max(0, (int)found.size() - 1)) : 0;
+			for (size_t i = 0; i < found.size(); i++) if (steered && found[i].id == at) to = (int)i;
+			if (!steered && st.cast) for (size_t i = 0; i < found.size(); i++) if (found[i].id == st.speaker.id) to = (int)i;
+			modCur = to;
+			modTop = std::max(modCur - lay::ModalRows + 1, std::max(0, std::min({modTop, modCur, (int)found.size() - lay::ModalRows})));
+		}
+		for (auto& r : found) if (st.cast && r.id == st.speaker.id)
+		{
+			seekUntil = 0;
+			if (r == st.speaker) continue;
+			st.speaker = r;
+			outputs->choose(&st.speaker, false);
+			dirty(now);
+		}
+		rev++;
+	}
+
 	void App::setVolume(int v, int64_t now)
 	{
 		v = std::max(0, std::min(100, v));
@@ -890,6 +955,7 @@ namespace ba
 		pb.tick(now);
 		pollImport(now);
 		pollUpdate(now);
+		pollOutputs(now);
 		if (pb.state() != before || pb.title() != title) rev++;
 		if (!toastText.empty() && now >= toastUntil) { toastText.clear(); rev++; }
 		if (card.percent >= 0 && now >= cardUntil) { card.percent = -1; rev++; }
@@ -1070,6 +1136,7 @@ namespace ba
 		{
 		case Modal::Menu:
 			v = {tr(S::TitleSearch), tr(S::TitleDetail), tr(S::TitlePhone), tr(S::Reload), tr(S::TitleSettings), tr(S::ScreenOff), tr(S::Exit)};
+			if (canCast()) v.insert(v.begin() + OutputRow, tr(S::MenuOutput) + std::string("\t") + outputName());
 			break;
 		case Modal::Groups:
 			for (auto& g : groups()) v.push_back(g.name);
@@ -1110,6 +1177,12 @@ namespace ba
 			if (coming.on && coming.list.id == pickedList) v.push_back(tr(S::ListStop));
 			else v.push_back(tr(S::Refresh));
 			if (pickedList) v.push_back(tr(S::ListDelete));
+			break;
+		case Modal::Output:
+			v = {tr(S::OutDeviceRow), tr(S::OutAirPlay) + (st.cast ? "\t" + st.speaker.name : "")};
+			break;
+		case Modal::Receivers:
+			for (auto& r : found) v.push_back(r.name + (r.asksCode() ? "\t" + std::string(tr(S::OutCode)) : ""));
 			break;
 		case Modal::Report:
 			// 휴대폰 파일은 이름이 길어 행 번호가 잘리므로 .m3u를 뺀다
@@ -1155,6 +1228,8 @@ namespace ba
 			modTop = std::max(0, modCur - lay::ModalRows + 1);
 		}
 		if (m == Modal::Countries) modCur = lang() == Lang::En ? 0 : landLead();		// 그 언어를 쓰는 나라가 맨 앞이다
+		if (m == Modal::Output) modCur = st.cast;
+		if (m == Modal::Receivers) { found.clear(); lateLook = steered = false; }
 		touching = dragging = false;
 		pressTarget = 0;
 		velocity = 0;
@@ -1189,6 +1264,7 @@ namespace ba
 			heard = Cue::Back;
 			return;
 		}
+		if (mod == Modal::Receivers) { openModal(Modal::Output, now); moveModal(1); heard = Cue::Back; return; }
 		if (mod != Modal::Countries && mod != Modal::List && mod != Modal::DropList) { closeModal(); return; }
 		int row = landRow();
 		if (mod != Modal::Countries)
@@ -1203,9 +1279,9 @@ namespace ba
 
 	void App::moveModal(int to)
 	{
-		if (modCur != to) heard = Cue::Move;
+		if (modCur != to) { heard = Cue::Move; steered = true; }
 		modCur = to;
-		modTop = std::max(modCur - lay::ModalRows + 1, std::min(modTop, modCur));
+		modTop = std::max(modCur - modalRows() + 1, std::min(modTop, modCur));
 		rev++;
 	}
 
@@ -1289,6 +1365,8 @@ namespace ba
 		{
 		case Modal::Menu:
 			closeModal();
+			if (canCast() && i == OutputRow) { openModal(Modal::Output, now); break; }
+			if (canCast() && i > OutputRow) i--;
 			if (i == 0) openModal(Modal::Search, now);
 			else if (i == 1) openModal(Modal::Detail, now);
 			else if (i == 2) openModal(Modal::Add, now);
@@ -1367,6 +1445,21 @@ namespace ba
 			bool gone = i == 1 && dropList(pickedList, now);
 			leave(now);
 			if (i == 1) heard = gone ? Cue::Off : Cue::No;
+			break;
+		}
+		case Modal::Output:
+			if (i == 1) { openModal(Modal::Receivers, now); break; }
+			closeModal();
+			if (st.cast) setOutput(nullptr, now);
+			heard = Cue::Ok;
+			break;
+		case Modal::Receivers:
+		{
+			if (i < 0 || i >= (int)found.size()) return;
+			Receiver r = found[i];
+			closeModal();
+			setOutput(&r, now);
+			heard = Cue::Ok;
 			break;
 		}
 		case Modal::Exit:
@@ -1576,7 +1669,7 @@ namespace ba
 			if (mod == Modal::Phone || mod == Modal::Credits) return HNone;
 			int n = modalCount(), rows = modalRows();
 			bool finding = mod == Modal::Search;
-			for (int i = 0; i < rows && modTop + i < n; i++) if ((finding ? findRow(i) : modalRow(i)).has(x, y)) return HModal + modTop + i;
+			for (int i = 0; i < rows && modTop + i < n; i++) if ((finding ? findRow(i) : modalRow(i, rows)).has(x, y)) return HModal + modTop + i;
 			if (!finding) return HNone;
 			if (findErase.has(x, y)) return HErase;
 			for (int i = 0; i < (int)look.keys().size(); i++) if (findKey(rows, i).has(x, y)) return HLetter + i;
@@ -1584,6 +1677,7 @@ namespace ba
 		}
 		if (scr == Screen::Player)
 		{
+			if (showsOutput() && outputTouch.has(x, y)) return HOutput;
 			if (volumeTouch.has(x, y)) return HVolume;
 			for (int i = 0; i < 10; i++) if (key(i).has(x, y)) return HKey + i;
 			for (int i = 0; i < 3; i++) if (foot(i).has(x, y)) return HFoot + i;
@@ -1660,6 +1754,7 @@ namespace ba
 			}
 			else if (dragging && modalDrag)
 			{
+				steered = true;
 				modTop = std::max(0, std::min((int)dragFrom - (y - downY) / lay::ModalRowH, modalCount() - rows));
 				modCur = std::max(modTop, std::min(modCur, modTop + rows - 1));
 				rev++;
@@ -1704,6 +1799,7 @@ namespace ba
 		if (h == HErase) { eraseLetter(); return; }
 		if (h == HDelete) { openModal(Modal::Delete, now); return; }
 		if (h == HFill) { press(Btn::Up, now); return; }
+		if (h == HOutput) { openModal(Modal::Output, now); return; }
 		if (h >= HFoot)
 		{
 			if (h == HFoot) openModal(Modal::Detail, now);

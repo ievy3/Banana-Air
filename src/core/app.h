@@ -5,6 +5,7 @@
 #include "layout.h"
 #include "lists.h"
 #include "playback.h"
+#include "receiver.h"
 #include "search.h"
 #include "state.h"
 #include "update.h"
@@ -16,7 +17,7 @@ namespace ba
 {
 	enum class Btn { None, A, B, X, Y, L, R, Up, Down, Left, Right, Start, Select };
 	enum class Screen { List, Player };
-	enum class Modal { None, Menu, Groups, Detail, Settings, Report, Exit, Phone, Delete, Credits, Search, Add, Countries, List, DropList, About };
+	enum class Modal { None, Menu, Groups, Detail, Settings, Report, Exit, Phone, Delete, Credits, Search, Add, Countries, List, DropList, About, Output, Receivers };
 	enum class Touch { Down, Move, Up };
 	enum class PanelsOff { None, Bottom, Both };
 	enum class Upd { Off, Idle, Looking, Latest, Found, Loading, Ready, Failed };	// 새 버전. Off는 스스로 바꿀 수 없는 앱
@@ -26,7 +27,7 @@ namespace ba
 	class App
 	{
 	public:
-		App(IPlayer& player, Storage& storage, IFetcher* fetcher = nullptr, IUpdater* updater = nullptr);	// 없는 것은 쓰지 않는다
+		App(IPlayer& player, Storage& storage, IFetcher* fetcher = nullptr, IUpdater* updater = nullptr, IOutputs* outputs = nullptr);	// 없는 것은 쓰지 않는다
 
 		void start(int64_t now);
 		void button(Btn b, int64_t now, bool again = false);		// again: 누르고 있어서 되풀이된 것
@@ -60,6 +61,15 @@ namespace ba
 		bool isCurrent(const Channel& c) const { return pb.hasChannel() && pb.channel().id == c.id; }
 		const Playback& playback() const { return pb; }
 		bool canStep() const;
+		// ---- where the radio's sound goes: this device or an AirPlay speaker. TV stays on this device
+		bool canCast() const { return outputs && outputs->usable(); }
+		bool showsOutput() const { return canCast() && pb.hasChannel() && pb.channel().kind == Kind::Radio; }	// the button on the player screen
+		std::string outputName() const;			// what is heard now, also when the speaker was lost
+		const std::vector<Receiver>& receivers() const { return found; }
+		bool foundNone() const { return found.empty() && lateLook; }	// has looked for a while
+		std::function<void(const std::string& what)> onOutput;	// for the log
+		static constexpr int OutputRow = 5;		// in the menu
+
 		bool canFill() const { return pb.hasChannel() && pb.channel().kind == Kind::TV; }
 		int orderIndex() const { countOrder(); return orderAt; }
 		int orderCount() const { countOrder(); return orderN; }
@@ -70,7 +80,7 @@ namespace ba
 		int modalTop() const { return modTop; }
 		std::vector<std::string> modalItems() const;	// 검색 결과는 finder()에 있다
 		int modalCount() const { return mod == Modal::Search ? (int)look.found().size() : (int)modalItems().size(); }
-		int modalRows() const { return mod == Modal::Search ? (look.korean() ? 3 : 4) : lay::ModalRows; }	// 한 번에 보이는 행
+		int modalRows() const { return mod == Modal::Search ? (look.korean() ? 3 : 4) : mod == Modal::Menu && canCast() ? 8 : lay::ModalRows; }	// 한 번에 보이는 행
 		const Search& finder() const { return look; }
 		int letter() const { return keysOn ? keyCur : -1; }		// 검색 자판의 커서. 결과에 있으면 -1
 		const Channel* detail() const { return detailSet ? &detailCh : nullptr; }
@@ -138,7 +148,7 @@ namespace ba
 		const std::string& phone() const { return phoneUrl; }
 
 		// 터치 판정 값
-		enum Hit { HNone = 0, HTab = 100, HNow = 200, HGroup, HControl = 300, HKey = 400, HFoot = 500, HFill = 550, HVolume = 600,
+		enum Hit { HNone = 0, HTab = 100, HNow = 200, HGroup, HControl = 300, HKey = 400, HFoot = 500, HFill = 550, HOutput = 570, HVolume = 600,
 			HModalClose = 700, HDelete = 710, HErase, HLetter = 720, HModal = 1000, HConfirm = 800, HEmpty = 900, HRow = 100000, HStar = 200000 };
 
 	private:
@@ -156,6 +166,8 @@ namespace ba
 		};
 		void pollUpdate(int64_t now);
 		void lookForUpdate(bool asked);
+		void pollOutputs(int64_t now);
+		void setOutput(const Receiver* r, int64_t now);
 		void pressUpdate();
 		void adopt(bool first);				// 파일마다 읽은 결과를 한 목록으로 합친다
 		void renameSaved();					// 옛 버전이 저장한 ID를 지금의 ID로 바꾼다
@@ -210,6 +222,11 @@ namespace ba
 		IPlayer& player;
 		IFetcher* fetcher;
 		IUpdater* updater;
+		IOutputs* outputs;
+		std::vector<Receiver> found;
+		bool looking = false, lateLook = false;
+		bool steered = false;					// the user has moved in the list of speakers
+		int64_t lookSince = 0, seekUntil = 0;	// seekUntil: looks for the chosen speaker, whose address may have changed
 		Playback pb;
 		State st;
 		ParseResult parts[Files];

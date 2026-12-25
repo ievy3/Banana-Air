@@ -69,12 +69,18 @@ namespace ba
 	{
 		for (int i = 0; i < CueCount; i++) sounds[i] = render((Cue)i);
 		voices.reserve(MaxVoices);
+		air = std::make_unique<AirPlay>([this](int16_t* out, int frames) {
+			std::lock_guard<std::mutex> l(mixLock);
+			if (source && cast) source->fill(out, frames);
+		}, [this](CastErr e) { lost(e); });
 		thread = std::thread([this] { run(); });
 	}
 
 	void Speaker::close()
 	{
 		setSource(nullptr);
+		{ std::lock_guard<std::mutex> c(castLock); cast = false; }
+		air.reset();
 		{ std::lock_guard<std::mutex> l(m); quit = true; }
 		cv.notify_all();
 		if (thread.joinable()) thread.join();
@@ -97,8 +103,38 @@ namespace ba
 	// 블루투스가 끊기는 것처럼 쓰던 장치가 사라졌는지. SDL은 이때 오류 없이 소리만 버린다
 	bool Speaker::dead() const { return SDL_GetAudioDeviceStatus(device) == SDL_AUDIO_STOPPED; }
 
-	void Speaker::hold(bool on)
+	void Speaker::setAirPlay(const AirPlayTarget& t, bool now)
 	{
+		std::lock_guard<std::mutex> c(castLock);
+		target = !t.host.empty();
+		if (target) air->setTarget(t, now);
+		if (now && onRadio) direct(true, true);
+	}
+
+	// The AirPlay thread calls it
+	void Speaker::lost(CastErr e)
+	{
+		std::lock_guard<std::mutex> c(castLock);
+		if (!cast || air->wanted()) return;		// switched or started again meanwhile
+		cast = false;
+		why = e;
+		{ std::lock_guard<std::mutex> l(m); held = true; failed = false; }
+		cv.notify_all();
+	}
+
+	void Speaker::hold(bool on, bool radio)
+	{
+		std::lock_guard<std::mutex> c(castLock);
+		onRadio = on && radio;
+		direct(on, radio);
+	}
+
+	void Speaker::direct(bool on, bool radio)
+	{
+		bool send = on && radio && target;
+		cast = send;
+		if (send) { air->start(); on = false; }		// the device is then only opened for menu sounds
+		else air->stop();
 		Route r = on ? route() : Route();
 		{
 			std::lock_guard<std::mutex> l(m);
@@ -116,6 +152,7 @@ namespace ba
 
 	bool Speaker::ready()
 	{
+		if (cast) return true;
 		std::unique_lock<std::mutex> l(m);
 		cv.wait(l, [&] { return !held || failed || quit || (device && !stale); });
 		return held && device && !stale;
@@ -210,7 +247,7 @@ namespace ba
 	{
 		memset(out, 0, frames * 4);
 		std::lock_guard<std::mutex> l(mixLock);
-		if (source) source->fill(out, frames);
+		if (source && !cast) source->fill(out, frames);
 		for (Voice& v : voices)
 		{
 			int n = (int)std::min<size_t>(frames, v.pcm->size() - v.at);

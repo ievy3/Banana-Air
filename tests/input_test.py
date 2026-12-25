@@ -63,7 +63,7 @@ def touch_only(size, k):
          "tap:78:316,state,"                                           # 목록
          "tap:385:28,state,tap:515:28,state,"                          # 즐겨찾기 탭, 최근 탭
          "tap:125:28,tap:540:84,state,tap:200:156,state,"               # TV 탭, 그룹 창, 두 번째 그룹
-         "tap:548:422,state,tap:200:252,state,tap:568:36,state,"        # 메뉴, 목록 다시 읽기, 닫기
+         "tap:548:422,state,tap:200:240,state,tap:568:36,state,"        # 메뉴, 목록 다시 읽기, 닫기
          "tap:548:422,tap:200:396,state,tap:434:292")                   # 메뉴의 종료, 종료 확인
     st, out, code = run(size, s + ",wait:3000,state")
     v = [(x["st"], x["ch"], x["screen"], x["tab"], x["modal"]) for x in st]
@@ -104,7 +104,7 @@ def language(size, k):
     st, out, _ = run(size, "A,wait:900,state,Start,Down,Down,Down,Down,A,A,state,Right,state,Right,state,Left,state,B,Select,state")
     assert [x["lang"] for x in st] == ["en", "zh", "ko", "en", "ko", "ko"], out
     assert all(x["st"] == "playing" and x["ch"] == "tv:sea" for x in st), "언어를 바꿔도 방송은 그대로\n" + out
-    st, out, _ = run(size, "state,tap:460:419,state,tap:200:300,state,tap:200:108,state,tap:568:36,state", lists=False)
+    st, out, _ = run(size, "state,tap:460:419,state,tap:200:285,state,tap:200:108,state,tap:568:36,state", lists=False)
     assert [x["modal"] for x in st] == ["0", "1", "4", "4", "0"] and [x["lang"] for x in st] == ["en", "en", "en", "zh", "zh"], out
 
 

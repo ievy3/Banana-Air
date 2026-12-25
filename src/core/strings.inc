@@ -119,6 +119,25 @@ STR(SetNote, Small, 584, "Use ← → or A to change a setting", "按 ← → �
 STR(SoundsNote, Small, 584, "Silent while a channel is on", "播放频道时不会发出音效", "방송을 켜 둔 동안에는 나지 않습니다")
 STR(SleepNote, Small, 584, "Stops the channel and turns both screens off", "到时停止播放并关闭两个屏幕", "시간이 되면 방송을 멈추고 두 화면을 끕니다")
 STR(SleepNoteOn, Small, 584, "Stops and turns both screens off in {0} min", "{0} 分钟后停止播放并关闭两个屏幕", "{0}분 뒤에 방송을 멈추고 두 화면을 끕니다")
+
+// Where the sound goes
+STR(TitleOutput, Title, 470, "Sound output", "声音输出", "소리 출력")
+STR(MenuOutput, Body, 300, "Sound output", "声音输出", "소리 출력")
+STR(OutDevice, Small, 230, "This device", "本机", "이 기기")
+STR(OutDeviceRow, Body, 440, "This device's speaker", "本机扬声器", "이 기기의 스피커")
+STR(OutAirPlay, Body, 240, "AirPlay speaker", "AirPlay 音箱", "AirPlay 스피커")
+STR(OutNote, Small, 584, "AirPlay is for radio. TV sound stays on this device", "AirPlay 仅用于电台，电视声音仍由本机播放", "AirPlay는 라디오만 됩니다. TV 소리는 이 기기에서 납니다")
+STR(TitleReceivers, Title, 470, "AirPlay speakers", "AirPlay 音箱", "AirPlay 스피커")
+STR(OutLooking, Body, 584, "Looking for speakers", "正在搜索音箱", "스피커를 찾는 중")
+STR(OutNone, Body, 584, "No AirPlay speakers found", "未找到 AirPlay 音箱", "AirPlay 스피커를 찾지 못했습니다")
+STR(OutNoneHint, Small, 584, "Use the same Wi-Fi as the speakers. Still looking", "请与音箱连接同一 Wi-Fi，仍在搜索", "스피커와 같은 Wi-Fi여야 합니다. 계속 찾는 중입니다")
+STR(OutCode, Small, 206, "May need a code", "可能需要配对码", "코드가 필요할 수 있음")
+STR(OutCodeNote, Small, 584, "This one may ask for a code, which isn't supported yet", "此设备可能要求配对码，目前尚不支持", "이 기기는 코드를 물을 수 있는데 아직 지원하지 않습니다")
+STR(OutHere, Small, 540, "Sound: this device", "声音输出：本机", "소리 출력: 이 기기")
+STR(OutThere, Small, 540, "Radio plays on {0} · Starts in a few seconds", "电台将在 {0} 播放 · 几秒后开始", "라디오가 {0}에서 납니다 · 몇 초 걸립니다")
+STR(OutLost, Small, 540, "Can't play on {0} · Playing here", "无法在 {0} 播放 · 改由本机播放", "{0}에서 낼 수 없어 이 기기에서 냅니다")
+STR(OutCodeLost, Small, 540, "{0} wants a code · Playing here", "{0} 需要配对码 · 改由本机播放", "{0}에 코드가 필요해 이 기기에서 냅니다")
+
 STR(ReportNote, Small, 584, "Problems: {0} · Other channels aren't affected", "{0} 个问题 · 其余频道可正常使用", "{0}건 · 나머지 채널은 그대로 쓸 수 있습니다")
 
 // 새 버전

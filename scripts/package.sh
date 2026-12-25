@@ -1,5 +1,5 @@
 #!/bin/bash
-# 설치 ZIP 만들기: scripts/package.sh. 먼저 build-deps.sh aarch64 와 build.sh aarch64 를 실행한다.
+# 설치 ZIP 만들기: scripts/package.sh. 먼저 build-deps.sh aarch64, build-sender.sh, build.sh aarch64 를 실행한다.
 # 카드의 맨 위에 풀면 되는 구조로 dist/ 에 만든다. 사용자의 채널과 상태가 있는 banana/air 는 넣지 않는다.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -15,8 +15,10 @@ mkdir -p "$G"/{bin,lib,samples,licenses} "$P/media/box"
 cp "$ROOT/packaging/store/Banana Air.sh" "$P/"
 cp "$ROOT/packaging/store/"{launch,run,put}.sh "$G/"
 cp "$APP/bin/banana-air" "$G/bin/"
+[ -f "$ROOT/.deps/aarch64/bin/cliairplay" ] || { echo "no cliairplay. Run scripts/build-sender.sh first" >&2; exit 1; }
+cp "$ROOT/.deps/aarch64/bin/cliairplay" "$G/bin/"
 for l in libavformat.so.61 libavcodec.so.61 libavutil.so.59 libswresample.so.5 libswscale.so.8; do cp "$ROOT/.deps/aarch64/lib/$l" "$G/lib/"; done
-aarch64-linux-gnu-strip --strip-unneeded "$G/bin/banana-air" "$G"/lib/*
+aarch64-linux-gnu-strip --strip-unneeded "$G"/bin/* "$G"/lib/*
 cp -r "$APP/share" "$G/share"
 rm -f "$G/share/.stamp"
 # 그림이 빠져도 앱은 빈자리로 켜지므로 여기서 막는다
@@ -56,10 +58,15 @@ for f in http.c id3v2.c mov.c tls.h tls_mbedtls.c; do
 done > "$G/licenses/FFmpeg-changes.patch"
 rm -rf "$STAGE/orig"
 [ -s "$G/licenses/FFmpeg-changes.patch" ]
+# The AirPlay sender: GPL, so its build script and the notices of all its parts go along
+cp "$B/src/airplay-cli/LICENSE" "$G/licenses/cliairplay-GPLv3.txt"
+cp "$B/src/airplay-cli/LICENSE-LGPL-2.1" "$G/licenses/cliairplay-LGPLv2.1.txt"
+cp "$B/src/airplay-cli/THIRD_PARTY_NOTICES.md" "$G/licenses/cliairplay-NOTICES.md"
+cp "$ROOT/scripts/build-sender.sh" "$G/licenses/cliairplay-build.sh"
 cp "$ROOT/scripts/build-deps.sh" "$G/licenses/FFmpeg-build.sh"		# LGPL: 바꾼 소스와 함께 빌드하는 방법도 준다
 
 # 기기에 있어야 하는 라이브러리 말고 다른 것을 찾지 않는지 본다
-need=$(aarch64-linux-gnu-readelf -d "$G/bin/banana-air" "$G"/lib/* | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p' | sort -u)
+need=$(aarch64-linux-gnu-readelf -d "$G"/bin/* "$G"/lib/* | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p' | sort -u)
 grep -qx 'libz.so.1' <<< "$need" || { echo "zlib 없이 빌드한 FFmpeg. scripts/build-deps.sh aarch64를 먼저 실행" >&2; exit 1; }
 for n in $need; do
 	[ -f "$G/lib/$n" ] && continue

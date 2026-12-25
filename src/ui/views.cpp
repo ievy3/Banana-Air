@@ -358,6 +358,15 @@ namespace ba
 			c.text(tr(S::Volume), 26, 124, Font::Small, t.Gray);
 			c.text(std::to_string(v) + "%", 614, 124, Font::Small, t.Cream, Align::Right);
 			t.volume(c, lay::volume, v);
+			if (a.showsOutput())
+			{
+				Rect r = lay::output;
+				t.field(c, r, a.pressed() == App::HOutput);
+				std::string name = a.outputName();
+				int w = std::min(c.width(name, Font::Small), r.w - 60), y = r.y + r.h / 2, x = r.x + (r.w - w - 17) / 2;
+				c.text(name, x, y, Font::Small, t.Cream, Align::Left, r.w - 60);
+				c.pixels(art::down, x + w + 17, y, t.Key);
+			}
 
 			const char* label[10] = {tr(S::Prev), tr(S::VolDown), a.primaryLabel(), tr(S::VolUp), tr(S::Next), tr(S::List), tr(S::Favorite), tr(S::Group), tr(S::Back), tr(S::Menu)};
 			static const char* const key[10] = {"L", nullptr, "A", nullptr, "R", "SELECT", "X", "Y", "B", "START"};
@@ -578,7 +587,7 @@ namespace ba
 				}
 				return;
 			}
-			static const S titles[] = {S::None, S::Menu, S::TitleGroups, S::TitleDetail, S::TitleSettings, S::TitleReport, S::None, S::TitlePhone, S::None, S::TitleCredits, S::None, S::TitlePhone, S::TitleCountries, S::None, S::None, S::TitleAbout};
+			static const S titles[] = {S::None, S::Menu, S::TitleGroups, S::TitleDetail, S::TitleSettings, S::TitleReport, S::None, S::TitlePhone, S::None, S::TitleCredits, S::None, S::TitlePhone, S::TitleCountries, S::None, S::None, S::TitleAbout, S::TitleOutput, S::TitleReceivers};
 			c.fill({0, 0, 640, 480}, t.Bg);
 			if (m == Modal::Search) drawSearch(c, t, a);
 			else c.text(m == Modal::List ? a.picked() ? a.picked()->label() : "" : tr(titles[(int)m]) + std::string(m == Modal::Countries ? std::string(" · ") + kindName(a.countriesOf()) : ""), 28, 37, Font::Title, t.Cream, Align::Left, 470);
@@ -617,14 +626,14 @@ namespace ba
 			auto items = a.modalItems();
 			static const std::vector<Group> none;
 			auto& groups = m == Modal::Groups ? a.groups() : none;
-			int shown = std::min(lay::ModalRows, (int)items.size() - a.modalTop());
+			int shown = std::min(a.modalRows(), (int)items.size() - a.modalTop());
 			for (int i = 0; i < shown; i++)
 			{
 				int k = a.modalTop() + i;
-				Rect r = lay::modalRow(i);
+				Rect r = lay::modalRow(i, a.modalRows());
 				int cy = r.y + r.h / 2, right = r.x + r.w;
 				bool pick = m != Modal::Report, on = pick && k == a.modalCursor();
-				t.row(c, {{r.x, r.y + 2, r.w, 44}, on, pick && a.pressed() == App::HModal + k});
+				t.row(c, {{r.x, r.y + 2, r.w, r.h - 4}, on, pick && a.pressed() == App::HModal + k});
 				size_t tab = items[k].find('\t');
 				std::string left = items[k].substr(0, tab), value = tab == std::string::npos ? "" : items[k].substr(tab + 1);
 				if (m == Modal::Report)
@@ -639,6 +648,20 @@ namespace ba
 				{
 					if (value.empty()) c.pixels(art::play, right - 23, cy, on ? t.rowValue(true) : t.Muted);	// 다른 창을 여는 줄
 					else room = r.w - RowX - 36 - c.text(value, right - 20, cy, Font::Small, t.rowNote(on), Align::Right);
+				}
+				bool output = m == Modal::Output, receiver = m == Modal::Receivers;
+				if (output) chosen = a.state().cast == (k == 1);
+				if (receiver) chosen = a.state().cast && a.receivers()[k].id == a.state().speaker.id;
+				if (output || receiver)
+				{
+					if (chosen && !(output && k)) c.pixels(art::check, right - 22, cy, t.rowText(on, true));
+					if (output && k) c.pixels(art::play, right - 23, cy, on ? t.rowValue(true) : t.Muted);
+				}
+				if ((output || receiver || m == Modal::Menu) && !value.empty())
+				{
+					int most = receiver ? 206 : 250;
+					room = r.w - RowX - 60 - std::min(most, c.width(value, Font::Small));
+					c.text(value, right - (m == Modal::Menu ? 20 : 44), cy, Font::Small, t.rowNote(on), Align::Right, most);
 				}
 				c.text(left, r.x + RowX, cy, Font::Body, t.rowText(on, chosen), Align::Left, room);
 				if (m == Modal::Groups)
@@ -660,7 +683,7 @@ namespace ba
 				}
 			}
 			if (a.modalTop() > 0) c.pixels(art::up, 320, 80, t.Key);
-			if (a.modalTop() + lay::ModalRows < (int)items.size()) c.pixels(art::down, 320, 427, t.Key);
+			if (a.modalTop() + a.modalRows() < (int)items.size()) c.pixels(art::down, 320, 427, t.Key);
 			if (m == Modal::About)
 			{
 				const Release& n = a.release();
@@ -670,9 +693,16 @@ namespace ba
 				if (!n.version.empty()) line(S::UpdNew, n.version);
 				c.text(a.updateNote(), 28, y + 6, Font::Body, a.update() == Upd::Failed ? t.Orange : a.update() == Upd::Ready ? t.Mint : t.Cream, Align::Left, 584);
 			}
+			if (m == Modal::Receivers && items.empty())
+			{
+				c.text(tr(a.foundNone() ? S::OutNone : S::OutLooking), 320, 220, Font::Body, t.Cream, Align::Center);
+				if (a.foundNone()) c.text(tr(S::OutNoneHint), 320, 260, Font::Small, t.Gray, Align::Center);
+			}
 			std::string note;
 			if (!a.toast().empty()) { toastLine(c, t, a, {24, 440, 592, 34}); return; }
-			if (m == Modal::Report) note = tr(S::ReportNote, (int)a.issues().size());
+			if (m == Modal::Output) note = tr(S::OutNote);
+			else if (m == Modal::Receivers) { if (!items.empty()) { auto& r = a.receivers()[a.modalCursor()]; note = r.asksCode() ? tr(S::OutCodeNote) : r.model(); } }
+			else if (m == Modal::Report) note = tr(S::ReportNote, (int)a.issues().size());
 			else if (m == Modal::Settings)
 			{
 				int k = a.modalCursor(), left = a.sleepLeft();

@@ -1,6 +1,7 @@
 // 저장하는 상태와 데이터 폴더(카드의 banana/air).
 #pragma once
 #include "m3u.h"
+#include "receiver.h"
 #include <string>
 #include <vector>
 
@@ -35,6 +36,8 @@ namespace ba
 		bool updates = true;	// 켤 때 새 버전이 있는지 본다
 		bool fill = false;	// 16:9 방송을 위 화면에 꽉 채운다. 양옆은 잘린다
 		ThemeId theme = ThemeId::Night;
+		bool cast = false;		// the radio goes to the AirPlay speaker below
+		Receiver speaker;		// the last one chosen
 		int volume = 60;
 		int menuSounds = 60;	// 메뉴 소리의 음량. 0이면 끈다
 
