@@ -18,14 +18,14 @@ namespace ba
 
 			void cursor(Canvas& c, Rect r) const override
 			{
-				c.fill(r, Pick);
+				c.fill(r, accent);
 				// 작은 자판에서는 모서리와 글자 사이를 더 벌린다.
 				r = inset(r, r.w < 80 ? 3 : 6);
-				for (int x : {r.x, r.x + r.w - 12}) for (int y : {r.y, r.y + r.h - 4}) c.fill({x, y, 12, 4}, Ink);
-				for (int x : {r.x, r.x + r.w - 4}) for (int y : {r.y, r.y + r.h - 10}) c.fill({x, y, 4, 10}, Ink);
+				for (int x : {r.x, r.x + r.w - 12}) for (int y : {r.y, r.y + r.h - 4}) c.fill({x, y, 12, 4}, onAccent);
+				for (int x : {r.x, r.x + r.w - 4}) for (int y : {r.y, r.y + r.h - 10}) c.fill({x, y, 4, 10}, onAccent);
 			}
 		};
 	}
 
-	const Theme& nightTheme() { static const Night t; return t; }
+	Theme& nightTheme() { static Night t; return t; }
 }

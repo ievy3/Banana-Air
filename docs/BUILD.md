@@ -102,6 +102,8 @@ The themes are Night Voyage (`night`, the default), Coffeehouse Dial (`dial`), W
 
 A theme is one file that fills in `Theme` from `src/ui/theme.h`: it sets the colors of the background, text and cursor, calls `bareDefaults()` for the rest, and draws the cursor. Other shapes only need a function where they differ. Touch areas come from `src/core/layout.h` alone, so a theme cannot move them. `text-test` checks the contrast.
 
+The cursor, and the main button of Black and White, follow BananaOS's accent color: `src/ui/accent.cpp` reads it at start from `/data/banana/settings.conf` (`BANANA_SETTINGS` for another file) and from the BananaOS theme in use. With the default yellow, or without that file, they keep the theme's own colors. Draw them with `accent` and `onAccent`, not `Pick` and `Ink`.
+
 To add a theme:
 
 1. `ThemeId`, `ThemeCount` and `themeName` in `src/core/state.h`, and `themeKey` in `src/core/state.cpp`

@@ -22,11 +22,11 @@ namespace ba
 
 			void cursor(Canvas& c, Rect r) const override
 			{
-				c.roundRect(r, Pick, radius);
-				if (r.w >= 80) c.roundRect({r.x + 8, r.y + r.h / 2 - 9, 3, 18}, Ink, 2);	// 자판에서는 글자 I로 보인다
+				c.roundRect(r, accent, radius);
+				if (r.w >= 80) c.roundRect({r.x + 8, r.y + r.h / 2 - 9, 3, 18}, onAccent, 2);	// 자판에서는 글자 I로 보인다
 			}
 		};
 	}
 
-	const Theme& blackTheme() { static const Black t; return t; }
+	Theme& blackTheme() { static Black t; return t; }
 }
