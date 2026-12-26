@@ -101,6 +101,8 @@ int main(int argc, char** argv)
 		for (Canvas* c : {&top, &bottom}) if (!c->loadImage("modern", assets + "/images/modern.img", true)) return 1;
 		for (int i = 0; i < ThemeCount; i++) { std::string n = std::string("radio-") + themeKey((ThemeId)i); top.loadImage(n, assets + "/images/" + n + ".img", theme((ThemeId)i).modern); }
 
+		useAccent(readAccent(settingsFile()));
+
 		Storage storage(Platform::dataFolder());
 		auto speaker = std::make_shared<Speaker>();
 		std::unique_ptr<IScreenPlayer> player = opt.mock ? makeMockPlayer() : makeFfPlayer(findCaFile(), 720, speaker);

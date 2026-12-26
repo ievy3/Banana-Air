@@ -18,12 +18,12 @@ namespace ba
 
 			void cursor(Canvas& c, Rect r) const override
 			{
-				c.roundRect(r, Pick, radius);
+				c.roundRect(r, accent, radius);
 				int d = r.w < 80 ? 5 : 7;
-				c.roundRect({r.x + 10, r.y + (r.h - d) / 2, d, d}, Ink, d);
+				c.roundRect({r.x + 10, r.y + (r.h - d) / 2, d, d}, onAccent, d);
 			}
 		};
 	}
 
-	const Theme& whiteTheme() { static const White t; return t; }
+	Theme& whiteTheme() { static White t; return t; }
 }

@@ -17,11 +17,11 @@ namespace ba
 
 			void cursor(Canvas& c, Rect r) const override
 			{
-				c.fill(r, Pick);
-				for (int x : {r.x + 6, r.x + r.w - 10}) c.fill({x, r.y + 8, 4, r.h - 16}, Ink);
+				c.fill(r, accent);
+				for (int x : {r.x + 6, r.x + r.w - 10}) c.fill({x, r.y + 8, 4, r.h - 16}, onAccent);
 			}
 		};
 	}
 
-	const Theme& dialTheme() { static const Dial t; return t; }
+	Theme& dialTheme() { static Dial t; return t; }
 }

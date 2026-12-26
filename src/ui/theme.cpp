@@ -28,6 +28,8 @@ namespace ba
 		Key = badge = song = Gray;
 		Line = barOff = Track;
 		Dim = Main = Teal;
+		accent = Pick;
+		onAccent = Ink;
 	}
 
 	void Theme::topBar(Canvas& c, bool overlay) const

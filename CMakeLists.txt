@@ -27,7 +27,7 @@ target_compile_options(core-test PRIVATE -O0)	# 시험 코드만. 최적화하�
 add_test(NAME core COMMAND core-test)
 
 if(EXISTS ${BA_DEPS}/lib)
-	set(THEMES src/ui/theme.cpp src/ui/theme_dial.cpp src/ui/theme_night.cpp src/ui/theme_wave.cpp src/ui/theme_black.cpp src/ui/theme_white.cpp)
+	set(THEMES src/ui/accent.cpp src/ui/theme.cpp src/ui/theme_dial.cpp src/ui/theme_night.cpp src/ui/theme_wave.cpp src/ui/theme_black.cpp src/ui/theme_white.cpp)
 	add_executable(banana-air src/main.cpp src/platform/phone_server.cpp src/platform/platform.cpp src/player/fetcher.cpp src/player/ffplayer.cpp src/player/mockplayer.cpp src/player/net.cpp src/player/speaker.cpp src/player/updater.cpp src/third_party/qrcodegen.cpp src/ui/canvas.cpp
 		${THEMES} src/ui/views.cpp)
 	set_source_files_properties(src/ui/views.cpp src/player/net.cpp src/player/updater.cpp PROPERTIES COMPILE_DEFINITIONS BA_VERSION="${BA_VERSION}")
