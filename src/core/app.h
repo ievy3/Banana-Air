@@ -40,6 +40,7 @@ namespace ba
 		void suspend(int64_t now);	// 덮개를 닫거나 절전에서 돌아옴: 연결을 닫고 정지 상태로
 		void shutdown();			// 상태를 저장하고 재생을 닫는다
 		bool quitting() const { return quit; }
+		std::function<void()> onNextVisual;				// set only when the radio visuals work
 		std::function<void(Cue, int volume)> onCue;		// 메뉴 소리. 버튼이나 터치 한 번에 많아야 하나
 		// 음량을 바꾼 직후 위 화면에 잠깐 보인다. 기기의 볼륨 버튼은 BananaOS가 처리하고, 앱은 바뀐 값만 받아 보여 준다
 		struct VolumeCard { int percent = -1; bool device = false; };		// -1이면 보이지 않는다
@@ -85,6 +86,7 @@ namespace ba
 		bool foundNone() const { return found.empty() && lateLook; }	// has looked for a while
 		std::function<void(const std::string& what)> onOutput;	// for the log
 
+		bool canSkipVisual() const { return onNextVisual && st.waves && st.visuals && pb.state() == PlayState::Playing && pb.channel().kind == Kind::Radio; }
 		bool canFill() const { return pb.hasChannel() && pb.channel().kind == Kind::TV; }
 		int orderIndex() const { countOrder(); return orderAt; }
 		int orderCount() const { countOrder(); return orderN; }
@@ -167,7 +169,7 @@ namespace ba
 		const std::string& phone() const { return phoneUrl; }
 
 		// 터치 판정 값
-		enum Hit { HNone = 0, HTab = 100, HNow = 200, HGroup, HControl = 300, HKey = 400, HFoot = 500, HFill = 550, HOutput = 570, HVolume = 600,
+		enum Hit { HNone = 0, HTab = 100, HNow = 200, HGroup, HControl = 300, HKey = 400, HFoot = 500, HFill = 550, HVisual = 560, HOutput = 570, HVolume = 600,
 			HModalClose = 700, HDelete = 710, HErase, HLetter = 720, HModal = 1000, HConfirm = 800, HEmpty = 900, HRow = 100000, HStar = 200000 };
 
 	private:
@@ -216,6 +218,7 @@ namespace ba
 		void setVolume(int v, int64_t now);
 		void press(Btn b, int64_t now);
 		void toggleFill(int64_t now);
+		void toggleVisualFull(int64_t now);
 		void finger(Touch t, int x, int y, int64_t now);
 		void ring(bool onAir);
 		void openModal(Modal m, int64_t now);

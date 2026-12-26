@@ -39,6 +39,7 @@
 **보고 듣기**
 
 - **TV와 라디오를 한 앱에서.** TV는 HLS, 라디오는 MP3와 AAC 방송을 재생합니다. 방송국이 곡명을 보내면 함께 보여 줍니다.
+- **라디오의 MilkDrop 음악 시각화.** [projectM](https://github.com/projectM-visualizer/projectm)이 음악에 맞춰 그립니다. ↑는 다음 시각화, ↓는 위 화면 전체로 보기입니다. 테마의 그림이 좋으면 설정에서 고릅니다.
 - **꽉 채우기.** 넓은 TV 방송을 4:3 화면에 빈 띠 없이 채웁니다. 비율은 그대로이고, ↑로 되돌립니다.
 - **자동으로 다시 연결.** 방송이 끊기면 두 번까지 다시 연결하고, 안 되면 이유를 알려 줍니다.
 - **화면 끄기와 취침 타이머.** 누워서 들을 때 씁니다.
@@ -74,7 +75,7 @@ BananaOS가 설치된 RG DS나 RG DS Plus와 Wi-Fi, 카드의 빈 공간 40MB쯤
 
 | 버튼 | 목록 | 재생 화면 |
 | --- | --- | --- |
-| ↑ ↓ | 한 행 이동 | ↑: 꽉 채우기, 원래 크기 |
+| ↑ ↓ | 한 행 이동 | TV는 ↑: 꽉 채우기, 원래 크기. 라디오는 ↑: 다음 시각화, ↓: 영상을 위 화면 전체로 |
 | ← → | 6행씩 이동 | 앱 음량 조절 |
 | A | 선택한 방송 재생 | 정지, 다시 재생 |
 | B | 종료 확인 | 목록으로 |
@@ -111,4 +112,4 @@ BananaOS가 설치된 RG DS나 RG DS Plus와 Wi-Fi, 카드의 빈 공간 40MB쯤
 
 [Noctil Patchworks (@ievy3)](https://github.com/ievy3)가 만들었고 [MIT 라이선스](LICENSE)입니다. 저작권과 라이선스 표시를 남기면 누구나 쓰고, 고치고, 나눠 줄 수 있습니다.
 
-FFmpeg(LGPL 3.0 이상), 별도 프로그램인 cliairplay(GPL 3.0), Mbed TLS(Apache 2.0), QR 코드 생성 라이브러리(MIT), Unicode CLDR의 나라 이름(Unicode License v3)과 갈무리, Fusion Pixel, Noto Sans CJK KR 글꼴(SIL Open Font License 1.1)이 들어 있습니다. 각각의 라이선스를 따르며 [포함된 라이브러리와 글꼴](packaging/licenses/NOTICE.txt)에 적었습니다.
+FFmpeg(LGPL 3.0 이상), 별도 프로그램인 cliairplay(GPL 3.0), projectM(LGPL 2.1), 여러 작가의 MilkDrop 프리셋, Mbed TLS(Apache 2.0), QR 코드 생성 라이브러리(MIT), Unicode CLDR의 나라 이름(Unicode License v3)과 갈무리, Fusion Pixel, Noto Sans CJK KR 글꼴(SIL Open Font License 1.1)이 들어 있습니다. 각각의 라이선스를 따르며 [포함된 라이브러리와 글꼴](packaging/licenses/NOTICE.txt)에 적었습니다.

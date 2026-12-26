@@ -74,6 +74,11 @@ namespace ba
 		// '#'이 칠하는 칸인 픽셀 그림. 가운데 좌표를 받는다
 		void pixels(const char* const* rows, int cx, int cy, Color c, int scale = 1);
 		void image(const std::string& name, Rect r);
+		// A picture that is drawn by OpenGL and changes all the time: the radio visuals. Off: live() draws nothing and returns false
+		void setLive(bool on, SDL_Texture* t, SDL_Rect part) { liveOn = on; liveTex = t; livePart = part; }
+		bool hasLive() const { return liveOn; }
+		bool live(Rect r);
+		SDL_Renderer* renderer() const { return ren; }
 		void icon(int cx, int cy, int size);		// 크기에 맞는 원본을 골라 정수배로
 		void video(const Picture& p, bool fresh, Rect area, bool cover = false);		// cover: 비율을 지키며 area를 채우고 넘치는 쪽을 자른다
 		void bars(int x, int base, int n, float level, Color on, Color off, bool mirror);
@@ -95,6 +100,9 @@ namespace ba
 		struct TextEntry { SDL_Texture* t; int w, h; unsigned used; };
 		std::unordered_map<std::string, TextEntry> texts;
 		unsigned tick = 0;
+		bool liveOn = false;
+		SDL_Texture* liveTex = nullptr;
+		SDL_Rect livePart{};
 		SDL_Texture* yuv = nullptr;
 		int yuvW = 0, yuvH = 0;
 	};

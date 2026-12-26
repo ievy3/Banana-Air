@@ -6,7 +6,8 @@ Banana Air builds on Ubuntu 24.04, or in WSL on Windows. The same scripts make t
 
 ```bash
 sudo apt install build-essential g++-aarch64-linux-gnu cmake ninja-build pkg-config python3 openssl \
-  libfreetype-dev libfreetype-dev:arm64 zlib1g-dev zlib1g-dev:arm64
+  libfreetype-dev libfreetype-dev:arm64 zlib1g-dev zlib1g-dev:arm64 \
+  patch libgles-dev libgles-dev:arm64 libegl-dev libegl-dev:arm64
 ```
 
 The arm64 packages need `dpkg --add-architecture arm64` and the ports.ubuntu.com repository.
@@ -17,6 +18,7 @@ Download these sources into `.deps/dl`. `build-deps.sh` checks them against [the
 | --- | --- |
 | [SDL2 2.32.10](https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.tar.gz) | Headers, linking and tests on a PC. Not in the ZIP: the handhelds use BananaOS's own |
 | [FFmpeg 7.1.3](https://ffmpeg.org/releases/ffmpeg-7.1.3.tar.xz) | The player. Shipped as shared libraries |
+| [projectM 4.1.8](https://github.com/projectM-visualizer/projectm/releases/download/v4.1.8/libprojectM-4.1.8.tar.gz) | The radio visuals. Shipped as a shared library |
 | [Mbed TLS 3.6.8](https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.8/mbedtls-3.6.8.tar.bz2) | HTTPS. Linked statically into FFmpeg |
 | [Galmuri 2.40.4](https://github.com/quiple/galmuri/releases/download/v2.40.4/Galmuri-v2.40.4.zip) | The pixel font. The three files used are already in `assets/fonts` |
 | [Fusion Pixel 2026.10.16](https://github.com/TakWolf/fusion-pixel-font), 12px proportional zh_hans | The Chinese pixel font. Already in `assets/fonts` |
@@ -93,7 +95,7 @@ A build made with `-DCMAKE_CXX_FLAGS="-fsanitize=address,undefined"` can be test
 | --- | --- |
 | `src/core` | Lists, saved state, screens, playback rules, the phone page and the update rules. Uses no SDL, FFmpeg or sockets |
 | `src/player` | The FFmpeg player, downloads, and stand-ins for tests |
-| `src/ui` | Fonts and the drawing of both screens. `views.cpp` decides what goes where; each theme's colors and shapes are in `theme_*.cpp` |
+| `src/ui` | Fonts, the radio visuals and the drawing of both screens. `views.cpp` decides what goes where; each theme's colors and shapes are in `theme_*.cpp` |
 | `src/platform` | Panels, buttons, touch, the lid, backlights, where files are kept, and the phone's connection. Differences between handhelds stay here |
 | `src/third_party` | QR Code generator 1.8.0 (Project Nayuki, MIT), unchanged |
 | `packaging/store` | The entry in BananaOS's Apps menu and the scripts that start and update the app |
@@ -117,6 +119,15 @@ To add a theme:
 7. The theme table in the three user guides
 
 The radio pictures of the three pixel themes are drawn by the code in `tools/radio`: run `python3 tools/radio_art.py` after changing it. The radio pictures and symbols of Black and White come from `python3 tools/modern_art.py`, which needs NumPy and Pillow.
+
+## Radio visuals
+
+For local testing with an existing FFmpeg and SDL build, CMake can also use an isolated projectM installation. If the projectM library is missing from `.deps/<arch>/lib`, it looks under `~/.cache/banana-air/projectM-4.1.8/<arch>` for the projectM, EGL and GLES headers in `include` and libraries in `lib`. Release packaging still uses the regular dependency build.
+
+`src/ui/visualizer.cpp` runs projectM in its own thread, with an OpenGL ES 3 context that shares textures with the top panel's SDL renderer. A slow preset or shader therefore never holds up the buttons or the sound. Without OpenGL ES 3, for example with SDL's software renderer in the tests, the picture of the theme is shown.
+
+- The presets are in `assets/presets`. All of them draw a frame in 27 ms or less on an RG DS Plus, at 768×384. A preset that can't keep up is left after about a second of slow frames.
+- `packaging/projectm-fbo.patch` lets projectM 4.1.8 draw into a texture, as 4.2 can.
 
 ## Banner
 

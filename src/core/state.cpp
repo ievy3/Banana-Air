@@ -32,7 +32,7 @@ namespace ba
 		Json j = Json::object();
 		j.set("version", 1).set("favorites", list(favorites)).set("recent", list(recent)).set("last", last);
 		j.set("tab", tabKeys[(int)tab]).set("tabs", t);
-		j.set("settings", Json::object().set("language", langKey(lang)).set("startTab", startTab < 0 ? "last" : tabKeys[startTab]).set("waves", waves).set("fill", fill).set("updates", updates).set("volume", volume).set("menuSounds", menuSounds).set("theme", themeKey(theme)).set("systemAccent", systemAccent));
+		j.set("settings", Json::object().set("language", langKey(lang)).set("startTab", startTab < 0 ? "last" : tabKeys[startTab]).set("waves", waves).set("fill", fill).set("visuals", visuals).set("visualFull", visualFull).set("updates", updates).set("volume", volume).set("menuSounds", menuSounds).set("theme", themeKey(theme)).set("systemAccent", systemAccent));
 		if (!speaker.id.empty())
 			j.set("airplay", Json::object().set("on", cast).set("id", speaker.id).set("name", speaker.name).set("host", speaker.host).set("port", speaker.port).set("txt", speaker.txt));
 		return j.dump() + "\n";
@@ -69,6 +69,8 @@ namespace ba
 		s.waves = set["waves"].boolean(true);
 		s.systemAccent = set["systemAccent"].boolean(true);
 		s.fill = set["fill"].boolean(false);
+		s.visuals = set["visuals"].boolean(true);
+		s.visualFull = set["visualFull"].boolean(false);
 		s.updates = set["updates"].boolean(true);
 		s.volume = std::min(100, std::max(0, set["volume"].num(60)));
 		s.menuSounds = std::min(100, std::max(0, set["menuSounds"].num(60)));

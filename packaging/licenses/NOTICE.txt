@@ -25,6 +25,16 @@ cliairplay 0.5.34 (bin/cliairplay), a separate program that sends the radio to A
   OpenSSL 3.0 (Apache License 2.0) from Ubuntu 24.04 is linked in, instead of the one named in its notices.
   cliairplay-GPLv3.txt, cliairplay-LGPLv2.1.txt, cliairplay-NOTICES.md
 
+projectM 4.1.8 (lib/libprojectM-4)
+  Copyright (c) 2003-2026 The projectM Team. GNU LGPL version 2.1
+  Source: https://github.com/projectM-visualizer/projectm/releases/download/v4.1.8/libprojectM-4.1.8.tar.gz
+  It plays presets made for MilkDrop by Ryan Geiss. The change is in projectM-changes.patch, the build script in FFmpeg-build.sh.
+  This is a shared library: you can build your own file with the same name and replace it in the lib folder.
+  projectM-LICENSE.txt
+  The MilkDrop presets in share/presets are unmodified. Each belongs to the authors named in its file name.
+  They were released freely, without a specific license.
+  They come from https://github.com/projectM-visualizer/presets-cream-of-the-crop and presets-milkdrop-original
+
 Galmuri 2.40.4 (share/fonts)
   Copyright (c) 2019-2025 Lee Minseo. SIL Open Font License 1.1
   Source: https://github.com/quiple/galmuri

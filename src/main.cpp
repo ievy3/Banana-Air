@@ -5,6 +5,7 @@
 #include "player/bluetooth.h"
 #include "player/outputs.h"
 #include "ui/theme.h"
+#include "ui/visualizer.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -108,12 +109,14 @@ int main(int argc, char** argv)
 		const char* sender = getenv("BANANA_AIR_SENDER");
 		std::unique_ptr<IOutputs> outputs = opt.mock ? makeMockOutputs() : makeOutputs(speaker, sender && *sender ? sender : assets + "/../bin/cliairplay");
 		std::unique_ptr<IBluetooth> blue = opt.mock ? makeMockBluetooth() : makeBluetooth(speaker);
+		Visualizer visuals(top.renderer(), speaker, assets + "/presets");
 		std::unique_ptr<IScreenPlayer> player = opt.mock ? makeMockPlayer() : makeFfPlayer(findCaFile(), 720, speaker);
 		std::unique_ptr<IFetcher> fetcher = opt.mock ? makeMockFetcher() : makeFetcher(findCaFile());
 		std::unique_ptr<IUpdater> updater = opt.mock ? makeMockUpdater() : makeUpdater(findCaFile());
 		App app(*player, storage, fetcher.get(), updater.get(), outputs.get(), blue.get());
 		app.lookAtStart = opt.script.empty() || getenv("BANANA_AIR_UPDATE");	// 시험할 때마다 깃허브에 묻지 않게
 		app.onCue = [&](Cue c, int volume) { speaker->play(c, volume); };
+		if (visuals.ok()) app.onNextVisual = [&] { visuals.next(); };
 		auto ticks = [] { return (int64_t)SDL_GetTicks64(); };
 		// 목록의 주소와 이름은 적지 않는다. 0번은 새로 넣으려다 받지 못한 목록이다
 		app.onList = [&](int id, Err e, int n) { int64_t t = ticks(); printf("%lld.%03lld list %d %s\n", (long long)(t / 1000), (long long)(t % 1000), id, n >= 0 ? ("channels=" + std::to_string(n)).c_str() : e == Err::None ? "nothing usable" : errKey(e)); };
@@ -226,8 +229,8 @@ int main(int argc, char** argv)
 				{
 					auto& v = app.volumeCard();
 					std::string card = v.percent < 0 ? "-" : (v.device ? "device:" : "app:") + std::to_string(v.percent);
-					printf("state %s ch=%s title=\"%s\" err=%s screen=%s cursor=%d tab=%d modal=%d fav=%d vol=%d menu=%d card=%s lang=%s theme=%s find=\"%s\" found=%d letter=%d sleep=%d off=%d fill=%d upd=%d phone=%s out=\"%s\" speakers=%d blue=%d frames=%lld slow=%lld top=%lld bottom=%lld\n", stateName(app.playback().state()), app.playback().channel().id.c_str(),
-						app.playback().title().c_str(), errKey(app.playback().error()), app.screen() == Screen::List ? "list" : "player", app.cursor(), (int)app.tab(), (int)app.modal(), (int)app.state().favorites.size(), app.volume(), app.state().menuSounds, card.c_str(), langKey(app.state().lang), themeKey(app.state().theme), app.finder().text().c_str(), (int)app.finder().found().size(), app.letter(), app.sleepLeft(), (int)app.panelsOff(), (int)app.state().fill, (int)app.update(), app.phone().c_str(), app.hasOutput() ? app.outputName().c_str() : "-", (int)app.receivers().size(), (int)app.bluetooth().devices.size(), (long long)frames, (long long)slow, (long long)drewTop, (long long)drewBottom);
+					printf("state %s ch=%s title=\"%s\" err=%s screen=%s cursor=%d tab=%d modal=%d fav=%d vol=%d menu=%d card=%s lang=%s theme=%s find=\"%s\" found=%d letter=%d sleep=%d off=%d fill=%d vfull=%d upd=%d phone=%s out=\"%s\" speakers=%d blue=%d frames=%lld slow=%lld top=%lld bottom=%lld\n", stateName(app.playback().state()), app.playback().channel().id.c_str(),
+						app.playback().title().c_str(), errKey(app.playback().error()), app.screen() == Screen::List ? "list" : "player", app.cursor(), (int)app.tab(), (int)app.modal(), (int)app.state().favorites.size(), app.volume(), app.state().menuSounds, card.c_str(), langKey(app.state().lang), themeKey(app.state().theme), app.finder().text().c_str(), (int)app.finder().found().size(), app.letter(), app.sleepLeft(), (int)app.panelsOff(), (int)app.state().fill, (int)app.state().visualFull, (int)app.update(), app.phone().c_str(), app.hasOutput() ? app.outputName().c_str() : "-", (int)app.receivers().size(), (int)app.bluetooth().devices.size(), (long long)frames, (long long)slow, (long long)drewTop, (long long)drewBottom);
 				}
 				else if (pushButton(s, true)) pushButton(s, false);
 				else { printf("unknown step: %s\n", s.c_str()); rc = 2; break; }
@@ -289,9 +292,21 @@ int main(int argc, char** argv)
 			if (again) redrawAt = now + 250;
 			bool anim = topAnimates(app, now) && now >= animAt;
 			if (anim) animAt = now + 80;
-			bool shot = !script.shot.empty(), active = pb.state() == PlayState::Connecting || pb.state() == PlayState::Waiting;
-			if (fresh || anim || sysNew || again || shot || drawnTop != app.revision())
+			bool dance = pb.state() == PlayState::Playing && app.state().visuals && pb.channel().kind == Kind::Radio && topAnimates(app, now);
+			if (app.onNextVisual && !visuals.ok())
 			{
+				app.onNextVisual = nullptr;
+				speaker->listen(false);
+				drawnTop = drawnBottom = 0;
+			}
+			visuals.run(dance, app.state().visualFull);
+			bool danced = visuals.fresh();
+			bool shot = !script.shot.empty(), active = pb.state() == PlayState::Connecting || pb.state() == PlayState::Waiting;
+			if (fresh || danced || (anim && !(dance && visuals.ok())) || sysNew || again || shot || drawnTop != app.revision())
+			{
+				SDL_Rect part{};
+				SDL_Texture* live = dance && visuals.ok() ? visuals.picture(part) : nullptr;
+				top.setLive(live != nullptr, live, part);
 				drawTop(top, app, *player, fresh, sys, now);
 				if (shot) top.capture(opt.shots + "/" + script.shot + "-top.bmp");
 				top.end();

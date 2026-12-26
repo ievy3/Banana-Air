@@ -54,6 +54,11 @@ namespace ba
 		void setOwnVolume(bool on) { own = on; }
 		bool full() const { return cast || (own && viaBlue); }
 
+		// What the broadcast sounds like before the volume is applied, for the visualizer
+		void listen(bool on);
+		void hear(const int16_t* pcm, int frames);			// the source calls it from the sound thread. Stereo
+		void heard(std::vector<int16_t>& out);				// everything since the last call, at most EarFrames
+
 		static std::vector<int16_t> render(Cue c);	// 모노
 
 	private:
@@ -92,6 +97,11 @@ namespace ba
 		std::atomic<CastErr> why{CastErr::None};
 		bool target = false, onRadio = false;	// a speaker is chosen; a station is on
 		std::unique_ptr<AirPlay> air;
+
+		static constexpr size_t EarFrames = 4096;
+		std::mutex earLock;					// taken last and only for a copy
+		bool listening = false;
+		std::vector<int16_t> ear;
 
 		std::thread thread;
 	};

@@ -2560,6 +2560,75 @@ static void testFill()
 	CHECK(State::fromJson("{\"version\":1,\"settings\":{\"volume\":40}}", s) && !s.fill);	// 앞선 버전의 상태 파일
 }
 
+// The radio visuals: ↑ changes them, ↓ makes them take up the whole top screen
+static void testVisuals()
+{
+	Fixture f;
+	int next = 0;
+	auto full = [&] { return f.app->state().visualFull; };
+	f.press({Btn::R, Btn::A});
+	f.playing();
+	CHECK(f.app->playback().channel().kind == Kind::Radio);
+	f.press({Btn::Down, Btn::Up});			// a handheld without visuals
+	CHECK(!full() && !f.app->canSkipVisual());
+	f.app->onNextVisual = [&] { next++; };
+	f.press({Btn::Up});
+	EQ(next, 1);
+	f.press({Btn::Down});
+	CHECK(full() && f.st() == PlayState::Playing);
+	f.app->button(Btn::Down, f.now += 400, true);	// holding it doesn't repeat
+	CHECK(full());
+	f.tapRect(lay::visual(1));
+	CHECK(!full());
+	f.tapRect(lay::visual(0));
+	EQ(next, 2);
+	f.press({Btn::Down});
+	f.run(3000);
+	f.launch();
+	CHECK(full());							// it is remembered
+	CHECK(!f.app->state().fill);
+	for (int i = 0; i < 2; i++) CHECK(lay::visual(i).x + lay::visual(i).w <= (i ? lay::foot(0).x : lay::visual(1).x));
+
+	// Settings: visuals, the theme's picture, the picture without moving bars, and around again
+	Fixture g;
+	g.app->onNextVisual = [] {};
+	g.press({Btn::R, Btn::A});
+	g.playing();
+	auto is = [&](bool waves, bool visuals) { return g.app->state().waves == waves && g.app->state().visuals == visuals; };
+	CHECK(is(true, true) && g.app->canSkipVisual());
+	g.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::A, Btn::Down, Btn::Down});
+	CHECK(g.app->modal() == Modal::Display && g.app->modalCursor() == App::WavesRow);
+	CHECK(g.app->modalItems()[App::WavesRow] == std::string(tr(S::SetWaves)) + "\t" + tr(S::RadioVisuals));
+	g.press({Btn::Right});
+	CHECK(is(true, false) && !g.app->canSkipVisual());
+	g.press({Btn::Right});
+	CHECK(is(false, false));
+	g.press({Btn::Right});
+	CHECK(is(true, true));
+	g.press({Btn::Left, Btn::Left});
+	CHECK(is(true, false));
+	g.run(3000);
+	g.launch();
+	CHECK(is(true, false));					// it is remembered
+	g.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A});
+	g.tapRect(lay::modalRow(App::DisplayRow));
+	auto shown = [&](S mode) {
+		return g.app->modalItems()[App::WavesRow] == std::string(tr(S::SetWaves)) + "\t" + tr(mode);
+	};
+	CHECK(shown(S::RadioPicture));
+	g.tapRect(lay::modalRow(App::WavesRow));
+	CHECK(shown(S::RadioStill) && is(false, false));
+	g.tapRect(lay::modalRow(App::WavesRow));
+	CHECK(shown(S::RadioPicture) && is(true, false));
+	g.app->onNextVisual = [] {};
+	g.tapRect(lay::modalRow(App::WavesRow));
+	g.tapRect(lay::modalRow(App::WavesRow));
+	CHECK(shown(S::RadioVisuals) && is(true, true));
+	CHECK(g.app->state().systemAccent && g.app->state().theme == ThemeId::Night);
+	State s;
+	CHECK(State::fromJson("{\"version\":1,\"settings\":{\"volume\":40}}", s) && !s.visualFull && s.visuals);
+}
+
 static void testVolumeCard()
 {
 	Fixture f;
@@ -3521,6 +3590,7 @@ int main()
 	testTheme();
 	testSystemAccent();
 	testFill();
+	testVisuals();
 	testVolumeCard();
 	testMenuSounds();
 	testSearchKey();

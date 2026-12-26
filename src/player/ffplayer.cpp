@@ -642,6 +642,9 @@ namespace ba
 					sum += (float)v * v;
 					out[i] = (int16_t)lrintf(v * g);
 				}
+				int first = (int)std::min<size_t>(k, s.cap() - s.head);
+				speaker->hear(&s.ring[s.head * 2], first);
+				if (k > first) speaker->hear(&s.ring[0], k - first);
 				s.head = (s.head + k) % s.cap();
 				s.count -= k;
 				if (k < n) s.running = false;	// 모자라면 1초를 모은 뒤 잇는다

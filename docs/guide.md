@@ -88,7 +88,7 @@ https://example.invalid/live/index.m3u8
 
 | Button | Channels screen | Player screen |
 | --- | --- | --- |
-| ↑ ↓ | Move one row | ↑: fill the screen / original size |
+| ↑ ↓ | Move one row | TV: ↑ fills the screen / original size. Radio: ↑ next visual, ↓ visuals on the whole screen |
 | ← → | Move six rows | Change the app volume |
 | A | Play the selected channel | Stop, or Watch / Listen to start again |
 | B | Quit (asks first). Cancels first if a channel is connecting | Cancel connecting, or go back to Channels |
@@ -102,6 +102,7 @@ https://example.invalid/live/index.m3u8
 - The highlighted row is your cursor, and ▶ marks the channel that is playing. Browsing the list does not change the channel.
 - The device's volume buttons and the app volume work separately. The app volume changes only the channel; the device volume changes both the channel and the menu sounds. Whichever you change, the top screen shows the new level for a moment.
 - **Fill screen** shows wide TV, such as 16:9, on the top screen without the bands above and below. The picture keeps its shape, so the left and right sides are cut off: an eighth on each side for 16:9. If that cuts off subtitles, press ↑ again to go back to the original size. The size you choose stays when you change channels or restart the app. While the picture fills the screen, the clock and channel name show only for 3 seconds after you change channels. 4:3 channels always fill the screen.
+- **Radio visuals** move with the music on the top screen. They change every 25 seconds, or when you press ↑. ↓ makes them take up the whole top screen and switches back; the clock and the station name then show only for 3 seconds after a station starts. For the theme's picture instead, open **START → Settings → Display → Radio screen** and choose **Picture**, or **Still picture** to stop the moving bars as well. To add your own visuals, copy MilkDrop presets (`.milk`) to `store/apps/bananaair/share/presets`. An update removes them, so keep your own copies. One that is too slow for the handheld is skipped after a few seconds.
 - **Screen off** turns off only the bottom screen while TV is playing, and both screens otherwise. Press any button or touch the bottom screen to turn them back on; that press or touch does nothing else.
 - Closing the lid stops playback. Open it again and press A on the Player screen to reconnect to the same channel.
 

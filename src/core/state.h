@@ -34,6 +34,8 @@ namespace ba
 		int startTab = -1;	// -1은 마지막 탭
 		bool waves = true;
 		bool updates = true;	// 켤 때 새 버전이 있는지 본다
+		bool visuals = true;	// the radio shows the visuals. Off: the theme's picture
+		bool visualFull = false;	// the radio visuals take up the whole top screen
 		bool fill = false;	// 16:9 방송을 위 화면에 꽉 채운다. 양옆은 잘린다
 		ThemeId theme = ThemeId::Night;
 		bool systemAccent = true;
