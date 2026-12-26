@@ -113,7 +113,6 @@ namespace ba
 		if (c == Yellow && ink != "light") return {};
 		Accent r{true, rgb(c), rgb(0x17161C)};
 		if (ink == "light" || (ink != "dark" && contrast(r.base, r.ink) < contrast(r.base, rgb(0xFFFFFF)))) r.ink = rgb(0xFFFFFF);
-		if (ink != "light" && ink != "dark" && contrast(r.base, r.ink) < 4.5) r.ink = rgb(0);	// a middle grey: only black reads
 		return r;
 	}
 
@@ -125,6 +124,9 @@ namespace ba
 		if (!a.set || contrast(a.base, Bg) < 1.5 || contrast(a.base, Surface) < 1.5) return;
 		accent = a.base;
 		onAccent = a.ink;
+		// A forced text color can fail even on a standard accent. Black or white always reaches 4.5:1.
+		if (contrast(accent, onAccent) < 4.5)
+			onAccent = contrast(accent, rgb(0)) > contrast(accent, rgb(0xFFFFFF)) ? rgb(0) : rgb(0xFFFFFF);
 	}
 
 	void useAccent(const Accent& a)

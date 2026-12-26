@@ -113,15 +113,17 @@ static int testAccent()
 	auto check = [&](const std::string& what, bool good) { checks++; if (!good) { fails++; printf("실패 accent: %s\n", what.c_str()); } };
 	auto hex = [](Color c) { return c.r << 16 | c.g << 8 | c.b; };
 	auto own = [](const Theme& t) { return !memcmp(&t.accent, &t.Pick, sizeof(Color)) && !memcmp(&t.onAccent, &t.Ink, sizeof(Color)); };
+	Accent requested;
 	// settings.conf -> the cursor's colour in Night Voyage, or -1 when every theme keeps its own
 	auto read = [&](const std::string& text) {
 		put(conf, text);
-		useAccent(readAccent(conf));
+		requested = readAccent(conf);
+		useAccent(requested);
 		bool all = true;
 		for (int i = 0; i < ThemeCount; i++) all = all && own(theme((ThemeId)i));
 		return all ? -1 : hex(theme(ThemeId::Night).accent);
 	};
-	auto ink = [&] { return hex(theme(ThemeId::Night).onAccent); };
+	auto ink = [&] { return hex(requested.ink); };
 
 	fails += testContrast("own");		// before anything is read
 	useAccent(readAccent(conf));
@@ -131,14 +133,20 @@ static int testAccent()
 	const struct { const char* name; int color; } names[] = {{"orange", 0xF0832C}, {"blue", 0x4A9FE0}, {"red", 0xE8574D}, {"green", 0x56BF6B}, {"purple", 0xA07AE6}, {"pink", 0xEC6FA8}};
 	for (auto& n : names)
 	{
-		check(n.name, read(std::string("theme = dark\naccent = ") + n.name + "\naccent_text = auto\n") == n.color);
-		for (int i = 0; i < ThemeCount; i++) check(std::string(n.name) + " in every theme", hex(theme((ThemeId)i).accent) == n.color);
-		fails += testContrast(n.name);
+		for (const char* mode : {"auto", "light", "dark"})
+		{
+			std::string label = std::string(n.name) + "/" + mode;
+			check(label, read(std::string("theme = dark\naccent = ") + n.name + "\naccent_text = " + mode + "\n") == n.color);
+			for (int i = 0; i < ThemeCount; i++) check(label + " in every theme", hex(theme((ThemeId)i).accent) == n.color);
+			fails += testContrast(label);
+		}
 	}
 	check("spaces and CRLF", read("  accent=blue \r\n") == 0x4A9FE0);
 	check("light text", read("accent = blue\naccent_text = light\n") == 0x4A9FE0 && ink() == 0xFFFFFF);
 	check("dark text", read("accent = blue\naccent_text = dark\n") == 0x4A9FE0 && ink() == 0x17161C);
+	check("keep readable text", hex(theme(ThemeId::Night).onAccent) == ink());
 	check("yellow with light text", read("accent = yellow\naccent_text = light\n") == 0xF0B429 && ink() == 0xFFFFFF);
+	fails += testContrast("yellow/light");
 
 	const std::string user = dir + "/themes/mine.json", mine = "theme = user:mine\naccent = blue\n";
 	put(user, "{\n // a comment, with a \"quote\n \"base\": \"dark\", /* one\n more */ \"accent\": \"#3cc6e8\",\n \"preview\": \"a//b.png\", \"list\": [1, \"#123\",],\n}\n");
@@ -157,8 +165,11 @@ static int testAccent()
 	for (const char* c : {"#3cc6e8", "#7a7a7a", "#767676", "#7b7b7b", "#0000ff", "#000000", "#ffffff", "#0e1622", "#f1f1f1", "#ffe68a"})
 	{
 		put(user, std::string("{\"accent\": \"") + c + "\"}");
-		read(mine);
-		fails += testContrast(c);
+		for (const char* mode : {"auto", "light", "dark"})
+		{
+			read(mine + "accent_text = " + mode + "\n");
+			fails += testContrast(std::string(c) + "/" + mode);
+		}
 	}
 	useAccent({});
 	fs::remove_all(dir);
