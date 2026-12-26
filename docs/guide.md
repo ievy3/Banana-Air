@@ -1,33 +1,59 @@
-# Banana Air user guide
+# Banana Air 0.1.2 user guide
 
 English · [简体中文](guide.zh-CN.md) · [한국어](guide.ko.md)
 
 Banana Air plays internet TV and radio on BananaOS handhelds (RG DS and RG DS Plus). The broadcast appears on the top screen, and you pick channels on the bottom screen. The app's text is available in English, Simplified Chinese and Korean.
 
-> **On an RG DS and an RG DS Plus, the screens, buttons, touch and playback of a few real streams have been checked. Changing themes and the phone page for adding channels were checked on the RG DS Plus only. The runs were short and done remotely at volume 0, so the sound itself and long playback have not been checked.** Details are in the [test results](TEST-RESULTS.md).
+[Update](#updating) · [Settings](#settings) · [Radio screen](#radio-screen) · [AirPlay](#playing-the-radio-on-an-airplay-speaker) · [Bluetooth](#bluetooth-headphones-and-speakers)
+
+> **Test coverage.** The 0.1.1 → 0.1.2 update was checked with the released ARM64 app under QEMU. Short playback tests on the RG DS Plus used software rendering. Long sessions with GPU visuals and playback through Bluetooth or AirPlay speakers still need testing. See the [0.1.2 release notes](https://github.com/ievy3/Banana-Air/releases/tag/v0.1.2) and [earlier test results](TEST-RESULTS.md).
 
 ## Installation
 
-1. Unzip the ZIP you downloaded (`Banana-Air-v…-rgds.zip`) into the top folder of the SD card that holds BananaOS (the folder with `roms` and `banana` in it). You should now see `Banana Air.sh` inside `store/tiles` and a `bananaair` folder inside `store/apps`.
+Both handhelds use [Banana-Air-v0.1.2-rgds.zip](https://github.com/ievy3/Banana-Air/releases/download/v0.1.2/Banana-Air-v0.1.2-rgds.zip). Allow about 60 MB free on the SD card for a fresh install. You only need the installer ZIP.
+
+1. Extract the ZIP to the root of the BananaOS SD card, alongside the `roms` and `banana` folders. Check for `store/tiles/Banana Air.sh` and `store/apps/bananaair`.
 2. Start **Banana Air** from **Apps** in BananaOS.
 3. On the first screen, press A to add channels. You can send an address from your phone, or pick a country to load its TV or radio list. You can also copy channel files to the card yourself.
 
 ## Updating
 
-Open **START → Settings → Updates and credits** and choose **Check for updates**. If there is a new version, choose **Download**, then **Restart now**. You can keep watching while it downloads. If you quit without restarting, the new version is installed the next time you start the app. Your channel files, favorites and settings are kept separately in `banana/air`, so they stay as they are.
+**From 0.1.1**, connect to Wi-Fi and leave at least 120 MB free on the card for the roughly 23 MB download.
+
+1. Open **START → Settings → Updates and credits**. Choose **Check for updates** if the download option isn’t already there.
+2. Choose **Download 0.1.2**. You can keep watching during the download.
+3. Choose **Restart now**. If you quit instead, the app installs the update the next time it starts.
+4. Open **Updates and credits** again and check that the current version is **0.1.2**. For future updates, follow the same steps with the version shown in the app.
+
+**From 0.1.0 or a 0.1.2 test build**, close the app and extract the [installer ZIP](#installation) over the existing files. A test build with the same version number won’t detect this release as newer. Your channel files, favorites and settings stay in `banana/air`.
 
 - A few seconds after it starts, the app also asks GitHub whether there is a new version, and tells you in the channel list if there is. It never downloads one by itself. To stop asking, set **Check at startup** to Off in the same window.
-- The download is about 20 MB, and the card needs about 100 MB free for it. It is checked before anything changes. If it is damaged or the connection fails, the version you have stays.
+- The app checks the ZIP before replacing any files. If the download fails or the file is damaged, the installed version stays in place.
 - If the power goes off while the new version is being installed, the next start finishes it.
-- Version 0.1.0 can't update itself yet. Download the newest ZIP from [github.com/ievy3/Banana-Air](https://github.com/ievy3/Banana-Air/releases/latest) once and unzip it over the old version. This way of updating always works.
+- Back up any presets you added under `store/apps/bananaair/share/presets` before updating. The in-app updater removes files that aren’t part of the release from that folder.
+
+## Settings
+
+Open **START → Settings**. Use **↑ ↓** to select a row and **A** to open it. For settings with arrows, use **← →** or tap the row to change the value. Press **B** to go back.
+
+| Section | Options |
+| --- | --- |
+| General | Language, Startup tab |
+| Display | Theme, Use BananaOS accent, Radio screen |
+| Playback and sound | Menu sounds, Sleep timer, Sound output |
+| Updates and credits | Check for updates, Check at startup, Credits |
 
 ## Changing the language
 
-To switch from English, open **START → Settings → Language** and press the → button once for 简体中文 (Simplified Chinese) or twice for 한국어 (Korean). The change takes effect right away and is remembered the next time you start the app. Channel names appear exactly as written in your lists, and song titles exactly as the station sends them.
+To switch from English, open **START → Settings → General → Language**. Press **→** once for 简体中文 or twice for 한국어. The change takes effect immediately and is saved. Channel names and song titles stay in their original languages.
+
+Under **General → Startup tab**, choose **Last used**, **TV**, **Radio**, **Favorites** or **Recent**. This sets which list opens when the app starts. It does not start playback.
 
 ## Changing the theme
 
-Open **START → Settings → Theme** and choose one with ← and →. The change shows on both screens right away, does not interrupt playback, and is remembered the next time you start the app.
+Open **START → Settings → Display → Theme** and choose a theme with **← →**. Both screens change immediately without interrupting playback. The app remembers your choice.
+
+**Use BananaOS accent** is on by default under **Display**. Turn it off to restore the cursor colors below. All five themes adjust text color for contrast. With the default BananaOS yellow or an accent too close to the background, the cursor may keep its theme color. This switch only affects Banana Air.
 
 | Theme | Look |
 | --- | --- |
@@ -37,9 +63,23 @@ Open **START → Settings → Theme** and choose one with ← and →. The chang
 | Black | Black background, white selection bar, smooth type and a white waveform on the radio screen |
 | White | White background, rounded black selection bar, smooth type and a mountain lake on the radio screen |
 
+## Radio screen
+
+Open **START → Settings → Display → Radio screen**.
+
+| Mode | What appears on the top screen |
+| --- | --- |
+| Visuals | Music-responsive animation using projectM and 24 MilkDrop presets |
+| Picture | The theme’s artwork with moving level bars |
+| Still picture | The same artwork with the bars stopped |
+
+During radio playback with **Visuals** selected, presets change about every 25 seconds. Press **↑** or tap **Visual** to skip ahead. Press **↓** or tap **Full** or **Small** to switch sizes. In full screen, the clock and station name appear for about three seconds after playback starts. TV’s fill setting is separate.
+
+If visuals are unavailable, the app falls back to the theme picture. A slow preset may be skipped. If you notice graphics problems, choose **Still picture**. To add your own presets, copy `.milk` files to `store/apps/bananaair/share/presets` and restart the app. Keep backup copies outside that folder.
+
 ## Menu sounds
 
-Moving the cursor or pressing a button plays a short sound. Open **START → Settings → Menu sounds** and use ← and → to choose Off, 20%, 40%, 60% (default), 80% or 100%. Each change plays a sound at the new volume. Menu sounds are silent while a TV or radio channel is on and come back when you stop it. Their volume is separate from the channel's. The Menu sounds setting in BananaOS only affects the BananaOS menu.
+Moving the cursor or pressing a button plays a short sound. Open **START → Settings → Playback and sound → Menu sounds** and use ← and → to choose Off, 20%, 40%, 60% (default), 80% or 100%. Each change plays a sound at the new volume. Menu sounds are silent while a TV or radio channel is on and come back when you stop it. Their volume is separate from the channel's. The Menu sounds setting in BananaOS only affects the BananaOS menu.
 
 ## Adding channels from your phone
 
@@ -60,7 +100,7 @@ Moving the cursor or pressing a button plays a short sound. Open **START → Set
 
 If a list with many channels (.m3u) is on the internet, the app can download and save it. For [iptv-org](https://github.com/iptv-org/iptv) and [Free-TV](https://github.com/Free-TV/IPTV), public collections of TV lists, and [Radio Browser](https://www.radio-browser.info), a public collection of radio stations, you only pick a country.
 
-- **Pick a country**: on the device, open **START → Add channels** and choose **TV by country** (iptv-org or Free-TV) or **Radio by country**. iptv-org has far more channels; Free-TV is a smaller list of free ones. You can use both. Choose a country with ↑ ↓ and press A to load its list. Radio lists start with the most played stations. L / R jumps to the next letter.
+- **Choose a country.** Open **START → Add channels** and select **TV by country · iptv-org**, **TV by country · Free-TV** or **Radio by country · Radio Browser**. Free-TV offers a smaller list of free channels. You can add both TV lists. Use **↑ ↓** to pick a country and **A** to download. **L / R** jumps between initials. Radio lists start with the most played stations.
 - **Enter an address**: put the address of the list in the address box of the phone page. Large lists work too, such as `https://iptv-org.github.io/iptv/index.m3u` with over 10,000 channels from every country. A large list takes a while to load, and you can keep watching or browsing meanwhile.
 - **Channels on more than one list** show once, from the list you added first. The other address is kept: if the first one doesn't open, the app tries it by itself. Your own channels always stay.
 - **Find channels**: press Y in the list to show one category or country. L / R jumps there as well. To find a channel by name, use **Search channels**.
@@ -88,7 +128,7 @@ https://example.invalid/live/index.m3u8
 
 | Button | Channels screen | Player screen |
 | --- | --- | --- |
-| ↑ ↓ | Move one row | TV: ↑ fills the screen / original size. Radio: ↑ next visual, ↓ visuals on the whole screen |
+| ↑ ↓ | Move one row | For TV, ↑ toggles fill. With radio visuals, ↑ changes presets and ↓ toggles full screen. |
 | ← → | Move six rows | Change the app volume |
 | A | Play the selected channel | Stop, or Watch / Listen to start again |
 | B | Quit (asks first). Cancels first if a channel is connecting | Cancel connecting, or go back to Channels |
@@ -100,9 +140,9 @@ https://example.invalid/live/index.m3u8
 
 - Every button, tab, row and star on the bottom screen can also be tapped. Swipe up or down to scroll the list.
 - The highlighted row is your cursor, and ▶ marks the channel that is playing. Browsing the list does not change the channel.
-- The device's volume buttons and the app volume work separately. The app volume changes only the channel; the device volume changes both the channel and the menu sounds. Whichever you change, the top screen shows the new level for a moment.
+- With **This device's speaker** selected, **← →** adjusts the channel volume. The handheld’s volume buttons affect both the channel and menu sounds. For wireless audio, see [AirPlay](#playing-the-radio-on-an-airplay-speaker) and [Bluetooth](#bluetooth-headphones-and-speakers).
 - **Fill screen** shows wide TV, such as 16:9, on the top screen without the bands above and below. The picture keeps its shape, so the left and right sides are cut off: an eighth on each side for 16:9. If that cuts off subtitles, press ↑ again to go back to the original size. The size you choose stays when you change channels or restart the app. While the picture fills the screen, the clock and channel name show only for 3 seconds after you change channels. 4:3 channels always fill the screen.
-- **Radio visuals** move with the music on the top screen. They change every 25 seconds, or when you press ↑. ↓ makes them take up the whole top screen and switches back; the clock and the station name then show only for 3 seconds after a station starts. For the theme's picture instead, open **START → Settings → Display → Radio screen** and choose **Picture**, or **Still picture** to stop the moving bars as well. To add your own visuals, copy MilkDrop presets (`.milk`) to `store/apps/bananaair/share/presets`. An update removes them, so keep your own copies. One that is too slow for the handheld is skipped after a few seconds.
+- For radio animation, touch controls and preset files, see [Radio screen](#radio-screen).
 - **Screen off** turns off only the bottom screen while TV is playing, and both screens otherwise. Press any button or touch the bottom screen to turn them back on; that press or touch does nothing else.
 - Closing the lid stops playback. Open it again and press A on the Player screen to reconnect to the same channel.
 
@@ -127,30 +167,34 @@ You can also tap the keys, the results and the delete icon.
 
 ## Playing the radio on an AirPlay speaker
 
-On the Player screen of a radio station, tap the button above the volume bar, or open **START → Settings → Playback and sound → Sound output**. Choose **AirPlay speaker**, then a speaker from the list. The radio moves there after a few seconds, and the choice is kept for the next time. Choose **This device's speaker** to bring it back.
+1. Connect the handheld and speaker to the same Wi-Fi. **Start with the volume low.** At 100%, the app requests the speaker’s maximum volume.
+2. While listening to the radio, tap the output name above the volume bar, or open **START → Settings → Playback and sound → Sound output**.
+3. Select **AirPlay speaker**, then your speaker. Allow a few seconds for playback to move. The app remembers your selection.
 
-- The handheld and the speaker must be on the same Wi-Fi.
-- The app volume is the speaker's volume: 100% is as loud as the speaker goes.
+- If the speaker doesn’t appear, leave the list open while the app searches. Check that the speaker is awake and the network allows devices to communicate.
+- To stop sending radio to AirPlay, select **This device's speaker** under **Sound output**.
 - Only the radio is sent. TV and the menu sounds stay on the handheld.
-- Devices marked **May need a code**, such as an Apple TV, may refuse: entering a code isn't supported yet.
-- If the speaker can't be reached or drops out, the radio goes on from the handheld.
+- A speaker marked **May need a code** may refuse the connection. The app cannot enter a pairing code.
+- If the connection fails or drops, playback returns to the handheld. Select **This device's speaker** to keep using the handheld even when the AirPlay speaker comes back.
 
 ## Bluetooth headphones and speakers
 
-Open **START → Settings → Playback and sound → Sound output** and choose **Bluetooth**. If Bluetooth is off, the app asks and turns it on. It then stays on until you turn it off in the BananaOS settings.
+1. Open **START → Settings → Playback and sound → Sound output → Bluetooth**. If prompted, choose **Turn on**. Bluetooth stays on until you turn it off in BananaOS.
+2. Paired devices appear first. For a new device, put it in pairing mode and choose **Search again** if needed. Discovery can take up to a minute.
+3. Select your headphones or speaker. Check the device’s volume before putting on headphones.
 
-- Paired headphones and speakers come first. To pair a new one, put it in pairing mode and choose it when it appears. This can take up to a minute.
-- Anything nearby may be in the list: what it is only shows after pairing. Names of low energy devices, such as a speaker's side for its phone app, are left out because they can't play music.
+- If you don’t see **Sound output**, the app hasn’t found a supported wireless output service on the handheld.
+- Nearby devices can appear before the app knows their type. Choose only a device you recognize. A low-energy connection used only for a phone app may be hidden.
 - While one is connected, choosing another asks before switching.
 - To cancel while it is connecting, press A on it again.
 - Radio, TV and the menu sounds all play there.
 - The app volume is the device's own volume, and starts where it already is. The handheld's volume buttons change the same one.
-- Pause on the device stops the station and play starts it again. The skip buttons change the station.
+- On supported devices, pause stops the live stream and play reconnects. The skip buttons change channels.
 - **This device's speaker** disconnects it.
 
 ## Sleep timer
 
-Open **START → Settings → Sleep timer** and use ← and → to choose 15, 30, 60, 90 or 120 minutes. When the time is up, the channel stops and both screens turn off. The time left is shown in Settings and next to the moon at the top of the top screen, and both screens let you know one minute before. While a 4:3 channel fills the top screen, look in Settings instead. Press any button or touch the bottom screen to turn the screens back on. Quitting the app or closing the lid cancels the timer.
+Open **START → Settings → Playback and sound → Sleep timer**. Choose **Off** or 15, 30, 60, 90 or 120 minutes with **← →**. Check the time left under **Playback and sound** or next to the moon when the top bar is visible. Both screens show a reminder one minute before the timer expires. Playback then stops and both screens turn off. Press any button or tap the bottom screen to wake them. Quitting the app or closing the lid cancels the timer.
 
 The timer does not switch the device off.
 
@@ -166,7 +210,9 @@ The timer does not switch the device off.
 | This is a channel list | The channel's address is the address of a list. The app downloads that list right away and adds its channels. If that fails, enter the address again under Add channels |
 | Audio output isn't available | Check your headphones or Bluetooth connection |
 
-The log is saved in `banana/air/log.txt`. It records the app and OS versions, the device name, channel IDs, playback states and error types, but never stream addresses. If the top and bottom screens are swapped, try adding `export BANANA_AIR_TOP_DISPLAY=1` below the second line of `Banana Air.sh`. If nothing changes, use `0` instead of `1`.
+If an update fails, check the free space on the card and your Wi-Fi connection, then choose **Retry**. If the app restarted, keep both `banana/air/log.txt` and `banana/air/log-old.txt`. The log records the app and OS versions, device name, channel IDs, playback states and errors. Remove any private device names or network details before sharing it.
+
+If the top and bottom screens are swapped, try adding `export BANANA_AIR_TOP_DISPLAY=1` below the second line of `Banana Air.sh`. If nothing changes, use `0` instead of `1`.
 
 ## Uninstalling
 

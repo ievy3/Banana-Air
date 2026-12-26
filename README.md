@@ -34,19 +34,29 @@ Pick a channel on the bottom screen and it plays on the top one. You can keep lo
 
 **The app comes without any channels.** You add your own, or load a public list for a country.
 
+## What’s new in 0.1.2
+
+Open **START → Settings** to find four sections — **General**, **Display**, **Playback and sound**, and **Updates and credits**.
+
+- **Radio visuals.** Under **Display → Radio screen**, choose **Visuals**, **Picture** or **Still picture**. [projectM](https://github.com/projectM-visualizer/projectm) animates 24 MilkDrop presets to the music. Presets change about every 25 seconds. Press **↑** to skip ahead or **↓** to toggle full screen.
+- **Wireless audio.** Open **Playback and sound → Sound output** to connect Bluetooth headphones or speakers. For radio, you can also choose an **AirPlay speaker** on the same Wi-Fi network. Tap the output name above the volume bar to switch while listening. AirPlay supports radio only and cannot pair with receivers that require a code.
+- **BananaOS colors.** Toggle **Display → Use BananaOS accent** to switch between the system accent and the theme’s own color. All five themes adjust the selected row’s text for contrast and keep the theme color if the accent blends into the background.
+- **More TV channels.** Open **START → Add channels → TV by country · Free-TV**. When lists share a channel, it appears once. If one stream fails, the player can try another address for that channel.
+
+Thanks to [@KClough](https://github.com/KClough) for the visuals, accent colors and wireless audio. See the [0.1.2 release notes](https://github.com/ievy3/Banana-Air/releases/tag/v0.1.2).
+
 ## What it does
 
 **Watching and listening**
 
 - **TV and radio in one app.** It plays HLS streams for TV, and MP3 and AAC stations for radio, with the song title when the station sends one.
-- **MilkDrop visuals for the radio**, drawn by [projectM](https://github.com/projectM-visualizer/projectm) and moving with the music. ↑ shows the next one and ↓ fills the whole top screen. If you prefer the picture of the theme, choose it in Settings.
 - **Fill screen.** Wide TV can fill the 4:3 screen without bands. The picture keeps its shape, and ↑ switches back.
 - **It reconnects by itself** when a stream drops, up to two times, and tells you why if it can't.
 - **Screen off and a sleep timer** for listening in bed.
 
 **Finding channels**
 
-- **TV and radio lists by country**, from [iptv-org](https://github.com/iptv-org/iptv), [Free-TV](https://github.com/Free-TV/IPTV) and [Radio Browser](https://www.radio-browser.info). Pick a country and the list is downloaded. A channel that is on more than one list shows once.
+- **TV and radio lists by country** from [iptv-org](https://github.com/iptv-org/iptv), [Free-TV](https://github.com/Free-TV/IPTV) and [Radio Browser](https://www.radio-browser.info).
 - **Add channels from your phone.** Scan the QR code, then paste an address or upload an M3U file. Nothing to install on the phone.
 - **Or copy M3U files to the SD card** yourself. The app never changes them.
 - **Search as you type**, also by Korean first consonants and by pinyin initials.
@@ -61,13 +71,13 @@ Pick a channel on the bottom screen and it plays on the top one. You can keep lo
 
 ## Install
 
-You need an RG DS or RG DS Plus with BananaOS, Wi-Fi, and about 40 MB free on the card (100 MB to update from inside the app).
+You need an RG DS or RG DS Plus with BananaOS and Wi-Fi. For 0.1.2, allow 60 MB free on the SD card for a fresh install or at least 120 MB for an in-app update.
 
-1. Download the ZIP from the [latest release](https://github.com/ievy3/Banana-Air/releases/latest).
+1. Download the installer ending in `-rgds.zip` from the [latest release](https://github.com/ievy3/Banana-Air/releases/latest). Both handhelds use the same file.
 2. Unzip it into the top folder of the SD card that holds BananaOS, the one with the `roms` and `banana` folders in it.
 3. Open **Banana Air** from **Apps**, and press A on the first screen to add channels.
 
-To update, open **START → Settings → Updates and credits** in the app. Version 0.1.0 can't do this yet: unzip the new version over it once. Your channels, favorites and settings are in `banana/air` and stay as they are. How to uninstall is in the [user guide](docs/guide.md#uninstalling).
+**Updating from 0.1.1?** Open **START → Settings → Updates and credits → Check for updates**, choose **Download 0.1.2**, then **Restart now**. If you have 0.1.0 or a 0.1.2 test build, extract the ZIP over your existing installation. Your lists, favorites and settings stay in `banana/air`. [Uninstall instructions](docs/guide.md#uninstalling)
 
 ## Buttons
 
@@ -91,8 +101,11 @@ Search, the sleep timer, the phone page and what the error messages mean are exp
 | --- | --- | --- | --- |
 | RG DS | 0.8.1 | up to test version 0.0.18, the same program as 0.1.0. Updating from inside the app is not checked | Both screens, buttons, touch, a few real TV and radio streams, a country's radio list, fill screen, screen off, quitting |
 | RG DS Plus | 0.8.1 | 0.1.0, and updating in 0.1.1 | Both screens, buttons, touch, a few real TV and radio streams, country lists, fill screen, the five themes, the phone page, menu sounds, updating from inside the app, quitting |
+| RG DS Plus | 0.8.1 | 0.1.2 | Software-rendered TV playback and switching between radio and TV |
 
-This was done over the network by a script, at volume 0 and for a few minutes at a time. Some of it was checked in earlier test versions. **Still to be checked by a person:** the sound itself, headphones and Bluetooth, the phone page on a real phone, longer playback, battery use, and closing the lid. The full record is in the [test results](docs/TEST-RESULTS.md).
+The 0.1.1 → 0.1.2 update was tested with the released ARM64 app under QEMU. All 87 installed files matched the release ZIP. Lists, favorites and settings survived the restart.
+
+The scripted handheld tests used short, muted sessions. Long sessions with GPU visuals, listening through Bluetooth or AirPlay, using the phone page on a real phone, battery life and lid behavior still need testing. See the [earlier test results](docs/TEST-RESULTS.md) and [0.1.2 testing notes](https://github.com/ievy3/Banana-Air/releases/tag/v0.1.2).
 
 Something doesn't work? Please [open an issue](https://github.com/ievy3/Banana-Air/issues) with your handheld and BananaOS version. The file `banana/air/log.txt` on the card helps too: it names channels by their ID but contains no stream addresses.
 
