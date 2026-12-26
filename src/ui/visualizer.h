@@ -25,16 +25,20 @@ namespace ba
 		Visualizer(const Visualizer&) = delete;
 		Visualizer& operator=(const Visualizer&) = delete;
 
-		bool ok() const { return thread.joinable() && !broken; }	// false: no OpenGL ES 3, no presets or projectM failed, so the theme's picture is used
+		bool ok() const { return !broken; }	// Context creation is deferred until radio playback.
 		void run(bool on, bool full);
+		void release();
+		void presented();
 		void next() { skip = true; }
 		bool fresh();						// true once for each new picture
 		SDL_Texture* picture(SDL_Rect& part);	// the newest picture, upside down, and the part of the texture it fills. Null before the first one. Valid until the next call
 
 	private:
 		static constexpr int Buffers = 3;
+		bool start();
 		void work();
 
+		SDL_Renderer* top;
 		std::shared_ptr<Speaker> speaker;
 		std::vector<std::string> files;
 		void *display = nullptr, *context = nullptr;

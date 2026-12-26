@@ -91,6 +91,17 @@ int main(int argc, char** argv)
 	}
 	setvbuf(stdout, nullptr, _IOLBF, 0);
 
+	// Offscreen SDL still submits GPU jobs. On Panfrost, keep headless tests
+	// off the device GPU while BananaOS owns the displays.
+	const char* driver = getenv("SDL_VIDEODRIVER");
+	if (!opt.script.empty() && driver && !SDL_strcasecmp(driver, "offscreen") && !access("/sys/module/panfrost", F_OK))
+	{
+		SDL_Log("Panfrost: using software panels for offscreen tests");
+		setenv("SDL_VIDEODRIVER", "dummy", 1);
+		setenv("SDL_RENDER_DRIVER", "software", 1);
+		setenv("SDL_FRAMEBUFFER_ACCELERATION", "0", 1);
+	}
+
 	Platform plat;
 	if (!plat.open(opt.w, opt.h)) return 1;
 	int rc = 0;
@@ -293,13 +304,14 @@ int main(int argc, char** argv)
 			bool anim = topAnimates(app, now) && now >= animAt;
 			if (anim) animAt = now + 80;
 			bool dance = pb.state() == PlayState::Playing && app.state().visuals && pb.channel().kind == Kind::Radio && topAnimates(app, now);
+			if (pb.channel().kind == Kind::TV) visuals.release();
+			else visuals.run(dance, app.state().visualFull);
 			if (app.onNextVisual && !visuals.ok())
 			{
 				app.onNextVisual = nullptr;
 				speaker->listen(false);
 				drawnTop = drawnBottom = 0;
 			}
-			visuals.run(dance, app.state().visualFull);
 			bool danced = visuals.fresh();
 			bool shot = !script.shot.empty(), active = pb.state() == PlayState::Connecting || pb.state() == PlayState::Waiting;
 			if (fresh || danced || (anim && !(dance && visuals.ok())) || sysNew || again || shot || drawnTop != app.revision())
@@ -310,6 +322,7 @@ int main(int argc, char** argv)
 				drawTop(top, app, *player, fresh, sys, now);
 				if (shot) top.capture(opt.shots + "/" + script.shot + "-top.bmp");
 				top.end();
+				if (live) visuals.presented();
 				drawnTop = app.revision();
 				drewTop++;
 				if (fresh) frames++;
