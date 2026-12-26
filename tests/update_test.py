@@ -164,7 +164,7 @@ def shlexq(s):
 
 
 # 설정의 마지막 줄 → 업데이트와 크레딧
-OPEN = "wait:300,Start,Down,Down,Down,Down,A,Up,Down,Down,Down,Down,Down,Down,A,"
+OPEN = "wait:300,Start,Down,Down,Down,Down,A,Up,Down,Down,Down,A,"
 
 
 def ready(card, script="A,wait:2500,A,wait:9000,state"):

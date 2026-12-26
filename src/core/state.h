@@ -35,6 +35,7 @@ namespace ba
 		bool updates = true;	// 켤 때 새 버전이 있는지 본다
 		bool fill = false;	// 16:9 방송을 위 화면에 꽉 채운다. 양옆은 잘린다
 		ThemeId theme = ThemeId::Night;
+		bool systemAccent = true;
 		int volume = 60;
 		int menuSounds = 60;	// 메뉴 소리의 음량. 0이면 끈다
 

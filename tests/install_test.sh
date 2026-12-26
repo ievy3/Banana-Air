@@ -42,7 +42,7 @@ run "wait:2500,state"
 cp "$A/log.txt" "$W/log.before"
 ok "덮어쓴 뒤에도 즐겨찾기가 남고 자동으로 재생하지 않음" 'grep -q "^state stopped ch=radio:fm.* fav=1 " "$A/log.txt" && [ "$(grep -c GET "$W/server/requests.log")" = "$n" ]'
 ok "사용자의 채널 파일을 바꾸지 않음" 'cmp -s "$A/radio.m3u" "$W/radio.before"'
-run "wait:500,Start,Down,Down,Down,Down,A,A,state,wait:300"
+run "wait:500,Start,Down,Down,Down,Down,A,A,A,state,wait:300"
 run "wait:500,state"
 ok "처음에는 영어, 설정에서 바꾼 언어(중국어)는 다시 켜도 유지" 'grep -q "lang=zh" "$A/log.txt" && grep -q "\"language\": \"zh\"" "$A/state.json" && grep -q "lang=en" "$W/log.before"'
 ok "이전 기록을 남김" '[ -f "$A/log-old.txt" ]'

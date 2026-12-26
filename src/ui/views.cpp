@@ -578,7 +578,7 @@ namespace ba
 				}
 				return;
 			}
-			static const S titles[] = {S::None, S::Menu, S::TitleGroups, S::TitleDetail, S::TitleSettings, S::TitleReport, S::None, S::TitlePhone, S::None, S::TitleCredits, S::None, S::TitlePhone, S::TitleCountries, S::None, S::None, S::TitleAbout};
+			static const S titles[] = {S::None, S::Menu, S::TitleGroups, S::TitleDetail, S::TitleSettings, S::TitleReport, S::None, S::TitlePhone, S::None, S::TitleCredits, S::None, S::TitlePhone, S::TitleCountries, S::None, S::None, S::TitleAbout, S::TitleGeneral, S::TitleDisplay, S::TitleSound};
 			c.fill({0, 0, 640, 480}, t.Bg);
 			if (m == Modal::Search) drawSearch(c, t, a);
 			else c.text(m == Modal::List ? a.picked() ? a.picked()->label() : "" : tr(titles[(int)m]) + std::string(m == Modal::Countries ? std::string(" · ") + (a.shelf() == App::Shelf::RadioBrowser ? kindName(Kind::Radio) : App::shelfName(a.shelf())) : ""), 28, 37, Font::Title, t.Cream, Align::Left, 470);
@@ -646,13 +646,13 @@ namespace ba
 					if (chosen) c.pixels(art::check, right - 22, cy, t.rowText(on, true));
 					c.text(std::to_string(groups[k].count), right - 42, cy, Font::Small, t.rowNote(on), Align::Right);
 				}
-				bool opens = (m == Modal::Settings && k == App::AboutRow) || (m == Modal::About && k != App::AutoItem);
+				bool opens = m == Modal::Settings || (m == Modal::About && k != App::AutoItem);
 				if (opens)		// 다른 창을 열거나 바로 하는 줄
 				{
 					if (a.update() != Upd::Looking || k != App::UpdateItem || m != Modal::About) c.pixels(art::play, right - 23, cy, on ? t.rowValue(true) : t.Muted);
 					c.text(value, right - 44, cy, Font::Body, t.rowValue(on), Align::Right);
 				}
-				else if (m == Modal::Settings || m == Modal::About)
+				else if (a.editingSettings() || m == Modal::About)
 				{
 					int w = c.text(value, right - 44, cy, Font::Body, t.rowValue(on), Align::Right);
 					c.pixels(art::play, right - 23, cy, on ? t.rowValue(true) : t.Muted);
@@ -675,9 +675,14 @@ namespace ba
 			if (m == Modal::Report) note = tr(S::ReportNote, (int)a.issues().size());
 			else if (m == Modal::Settings)
 			{
-				int k = a.modalCursor(), left = a.sleepLeft();
-				note = k == App::SleepRow ? left ? tr(S::SleepNoteOn, left) : tr(S::SleepNote) : k == App::AboutRow ? "" : tr(k == App::SoundsRow ? S::SoundsNote : S::SetNote);
+				int k = a.modalCursor();
+				if (k == App::GeneralRow) note = std::string(tr(S::SetLanguage)) + " · " + tr(S::SetStartTab);
+				else if (k == App::DisplayRow) note = std::string(tr(S::SetTheme)) + " · " + tr(S::SetSystemAccent) + " · " + tr(S::SetWaves);
+				else if (k == App::SoundRow) note = std::string(tr(S::SetSounds)) + " · " + tr(S::SetSleep);
 			}
+			else if (m == Modal::Sound)
+				note = a.modalCursor() == App::SoundsRow ? tr(S::SoundsNote) : a.sleepLeft() ? tr(S::SleepNoteOn, a.sleepLeft()) : tr(S::SleepNote);
+			else if (a.editingSettings()) note = tr(S::SetNote);
 			else if (m == Modal::About) note = a.modalCursor() == App::AutoItem ? tr(S::UpdAutoNote) : a.modalCursor() == App::UpdateItem ? tr(S::UpdFrom) : "";
 			else if (m == Modal::Menu && !a.writable()) note = tr(S::NotWritable);
 			else if (m == Modal::Add) note = tr(a.modalCursor() == 0 ? S::AddPhoneNote : a.modalCursor() == 1 ? S::AddTvNote : a.modalCursor() == 2 ? S::AddFreeNote : a.modalCursor() == 3 ? S::AddRadioNote : a.modalCursor() - App::AddRows < (int)a.lists().size() ? S::AddListNote : S::AddStopNote);

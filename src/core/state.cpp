@@ -32,7 +32,7 @@ namespace ba
 		Json j = Json::object();
 		j.set("version", 1).set("favorites", list(favorites)).set("recent", list(recent)).set("last", last);
 		j.set("tab", tabKeys[(int)tab]).set("tabs", t);
-		j.set("settings", Json::object().set("language", langKey(lang)).set("startTab", startTab < 0 ? "last" : tabKeys[startTab]).set("waves", waves).set("fill", fill).set("updates", updates).set("volume", volume).set("menuSounds", menuSounds).set("theme", themeKey(theme)));
+		j.set("settings", Json::object().set("language", langKey(lang)).set("startTab", startTab < 0 ? "last" : tabKeys[startTab]).set("waves", waves).set("fill", fill).set("updates", updates).set("volume", volume).set("menuSounds", menuSounds).set("theme", themeKey(theme)).set("systemAccent", systemAccent));
 		return j.dump() + "\n";
 	}
 
@@ -65,6 +65,7 @@ namespace ba
 			for (auto& t : s.tabs) if (t.group == "기타") t.group = NoGroup;
 		s.startTab = tabFromKey(set["startTab"].str(), -1);
 		s.waves = set["waves"].boolean(true);
+		s.systemAccent = set["systemAccent"].boolean(true);
 		s.fill = set["fill"].boolean(false);
 		s.updates = set["updates"].boolean(true);
 		s.volume = std::min(100, std::max(0, set["volume"].num(60)));

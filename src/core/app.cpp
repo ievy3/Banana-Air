@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <iterator>
 #include <map>
 #include <unistd.h>
 #include <unordered_set>
@@ -1213,13 +1214,23 @@ namespace ba
 			for (auto& g : groups()) v.push_back(g.name);
 			break;
 		case Modal::Settings:
-			v = {std::string(tr(S::SetLanguage)) + "\t" + langName(st.lang),
-				std::string(tr(S::SetStartTab)) + "\t" + tr(st.startTab < 0 ? S::LastTab : tabName(st.startTab)),
-				std::string(tr(S::SetWaves)) + "\t" + tr(st.waves ? S::On : S::Off),
-				std::string(tr(S::SetTheme)) + "\t" + tr(themeName(st.theme)),
-				std::string(tr(S::SetSounds)) + "\t" + (st.menuSounds ? std::to_string(st.menuSounds) + "%" : tr(S::Off)),
-				std::string(tr(S::SetSleep)) + "\t" + (sleepStep ? tr(S::Minutes, SleepMinutes[sleepStep]) : tr(S::Off)),
+			v = {std::string(tr(S::TitleGeneral)) + "\t" + langName(st.lang),
+				std::string(tr(S::TitleDisplay)) + "\t" + tr(themeName(st.theme)),
+				std::string(tr(S::TitleSound)) + (sleepLeft() ? "\t" + tr(S::Minutes, sleepLeft()) : ""),
 				tr(S::TitleAbout) + (news.version.empty() ? "" : "\t" + news.version)};
+			break;
+		case Modal::General:
+			v = {std::string(tr(S::SetLanguage)) + "\t" + langName(st.lang),
+				std::string(tr(S::SetStartTab)) + "\t" + tr(st.startTab < 0 ? S::LastTab : tabName(st.startTab))};
+			break;
+		case Modal::Display:
+			v = {std::string(tr(S::SetTheme)) + "\t" + tr(themeName(st.theme)),
+				std::string(tr(S::SetSystemAccent)) + "\t" + tr(st.systemAccent ? S::On : S::Off),
+				std::string(tr(S::SetWaves)) + "\t" + tr(st.waves ? S::On : S::Off)};
+			break;
+		case Modal::Sound:
+			v = {std::string(tr(S::SetSounds)) + "\t" + (st.menuSounds ? std::to_string(st.menuSounds) + "%" : tr(S::Off)),
+				std::string(tr(S::SetSleep)) + "\t" + (sleepStep ? tr(S::Minutes, SleepMinutes[sleepStep]) : tr(S::Off))};
 			break;
 		case Modal::About:
 			switch (upd)
@@ -1319,11 +1330,18 @@ namespace ba
 	// 채널 추가와 설정에서 연 창은 그 창으로 돌아가고, 나머지는 닫는다
 	void App::leave(int64_t now)
 	{
-		if (mod == Modal::Credits || mod == Modal::About)
+		if (mod == Modal::Credits)
 		{
-			bool credits = mod == Modal::Credits;
-			openModal(credits ? Modal::About : Modal::Settings, now);
-			moveModal(credits ? CreditsItem : AboutRow);
+			openModal(Modal::About, now);
+			moveModal(CreditsItem);
+			heard = Cue::Back;
+			return;
+		}
+		for (int row = 0; row < (int)std::size(SettingsPages); row++)
+		{
+			if (mod != SettingsPages[row]) continue;
+			openModal(Modal::Settings, now);
+			moveModal(row);
 			heard = Cue::Back;
 			return;
 		}
@@ -1374,7 +1392,7 @@ namespace ba
 	// wrap: A나 터치는 한 방향뿐이라 끝에서 처음으로 돌아간다. 음량은 ← →로는 양 끝에서 멈춘다
 	void App::changeSetting(int i, int dir, bool wrap, int64_t now)
 	{
-		if (i == 0)
+		if (mod == Modal::General && i == 0)
 		{
 			remember();
 			st.lang = (Lang)(((int)st.lang + dir + LangCount) % LangCount);
@@ -1382,17 +1400,18 @@ namespace ba
 			toastText.clear();
 			rebuild();	// 그룹이 없는 채널을 묶는 이름이 바뀐다
 		}
-		else if (i == 1) st.startTab = (st.startTab + 1 + dir + TabCount + 1) % (TabCount + 1) - 1;
-		else if (i == 2) st.waves = !st.waves;
-		else if (i == 3) st.theme = (ThemeId)(((int)st.theme + dir + ThemeCount) % ThemeCount);
-		else if (i == SoundsRow)
+		else if (mod == Modal::General && i == 1) st.startTab = (st.startTab + 1 + dir + TabCount + 1) % (TabCount + 1) - 1;
+		else if (mod == Modal::Display && i == ThemeRow) st.theme = (ThemeId)(((int)st.theme + dir + ThemeCount) % ThemeCount);
+		else if (mod == Modal::Display && i == AccentRow) st.systemAccent = !st.systemAccent;
+		else if (mod == Modal::Display && i == WavesRow) st.waves = !st.waves;
+		else if (mod == Modal::Sound && i == SoundsRow)
 		{
 			int step = st.menuSounds / SoundStep + dir, last = 100 / SoundStep;
 			int v = SoundStep * (wrap && step > last ? 0 : std::max(0, std::min(step, last)));
 			if (v == st.menuSounds) return;
 			st.menuSounds = v;
 		}
-		else if (i == SleepRow)
+		else if (mod == Modal::Sound && i == SleepRow)
 		{
 			int step = sleepStep + dir;
 			step = wrap && step >= SleepSteps ? 0 : std::max(0, std::min(step, SleepSteps - 1));
@@ -1455,8 +1474,12 @@ namespace ba
 			break;
 		}
 		case Modal::Settings:
-			if (i == AboutRow) openModal(Modal::About, now);
-			else changeSetting(i, 1, true, now);
+			if (i >= 0 && i < (int)std::size(SettingsPages)) openModal(SettingsPages[i], now);
+			break;
+		case Modal::General:
+		case Modal::Display:
+		case Modal::Sound:
+			changeSetting(i, 1, true, now);
 			break;
 		case Modal::About:
 			if (i == UpdateItem) pressUpdate();
@@ -1549,7 +1572,8 @@ namespace ba
 		if (mod == Modal::Search) { searchButton(b, now); return; }
 		int n = (int)modalItems().size();
 		int d = b == Btn::Up ? -1 : b == Btn::Down ? 1 : 0;
-		if (mod == Modal::Settings && (b == Btn::Left || b == Btn::Right)) { changeSetting(modCur, b == Btn::Left ? -1 : 1, false, now); return; }
+		if (mod == Modal::Settings && (b == Btn::Left || b == Btn::Right)) return;
+		if (editingSettings() && (b == Btn::Left || b == Btn::Right)) { changeSetting(modCur, b == Btn::Left ? -1 : 1, false, now); return; }
 		if (mod == Modal::About && (b == Btn::Left || b == Btn::Right)) { if (modCur == AutoItem) modalPick(modCur, now); return; }
 		if ((mod == Modal::Groups || mod == Modal::Countries) && (b == Btn::L || b == Btn::R)) { jump(b == Btn::L ? -1 : 1); return; }
 		if (b == Btn::Left) d = -lay::ModalRows;

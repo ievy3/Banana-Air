@@ -284,6 +284,9 @@ int main(int argc, char** argv)
 			for (S b : {S::Prev, S::VolDown, S::VolUp, S::Next, S::List, S::Favorite, S::Group, S::Back, S::Menu, S::Stop, S::Cancel, S::Retry, S::WatchAgain, S::ListenAgain})
 				fits("재생 화면의 버튼", tr(b), c.width(tr(b), Font::Body) > 106 ? Font::Small : Font::Body, 106);
 			fits("창의 닫기", std::string("B ") + tr(S::Close), Font::Small, 92);
+			fits("General settings hint", std::string(tr(S::SetLanguage)) + " · " + tr(S::SetStartTab), Font::Small, 584);
+			fits("Display settings hint", std::string(tr(S::SetTheme)) + " · " + tr(S::SetSystemAccent) + " · " + tr(S::SetWaves), Font::Small, 584);
+			fits("Playback settings hint", std::string(tr(S::SetSounds)) + " · " + tr(S::SetSleep), Font::Small, 584);
 			fits("크레딧의 만든 사람", tr(S::CreditsMadeBy, Maker), Font::Small, 500 - 24 - c.width(License, Font::Small));
 			for (const char* k : {App::shelfName(App::Shelf::IptvOrg), App::shelfName(App::Shelf::FreeTv), tr(S::TabRadio)}) fits("나라 창의 제목", tr(S::TitleCountries) + std::string(" · ") + k, Font::Title, 470);
 			fits("the note of a list", tr(S::ChannelCount, 12345) + " · " + tr(S::ListTwins, 12345), Font::Small, 584);

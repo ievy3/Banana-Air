@@ -16,7 +16,7 @@ namespace ba
 {
 	enum class Btn { None, A, B, X, Y, L, R, Up, Down, Left, Right, Start, Select };
 	enum class Screen { List, Player };
-	enum class Modal { None, Menu, Groups, Detail, Settings, Report, Exit, Phone, Delete, Credits, Search, Add, Countries, List, DropList, About };
+	enum class Modal { None, Menu, Groups, Detail, Settings, Report, Exit, Phone, Delete, Credits, Search, Add, Countries, List, DropList, About, General, Display, Sound };
 	enum class Touch { Down, Move, Up };
 	enum class PanelsOff { None, Bottom, Both };
 	enum class Upd { Off, Idle, Looking, Latest, Found, Loading, Ready, Failed };	// 새 버전. Off는 스스로 바꿀 수 없는 앱
@@ -40,7 +40,10 @@ namespace ba
 		struct VolumeCard { int percent = -1; bool device = false; };		// -1이면 보이지 않는다
 		void showVolume(bool device, int percent, int64_t now);
 		const VolumeCard& volumeCard() const { return card; }
-		static constexpr int SoundsRow = 4, SleepRow = 5, AboutRow = 6;	// 설정의 줄
+		static constexpr int GeneralRow = 0, DisplayRow = 1, SoundRow = 2, AboutRow = 3;
+		static constexpr Modal SettingsPages[] = {Modal::General, Modal::Display, Modal::Sound, Modal::About};
+		static constexpr int ThemeRow = 0, AccentRow = 1, WavesRow = 2;
+		static constexpr int SoundsRow = 0, SleepRow = 1;
 		static constexpr int UpdateItem = 0, AutoItem = 1, CreditsItem = 2;	// 업데이트와 크레딧 창의 줄
 		int sleepLeft() const { return sleepShown; }	// 취침 타이머가 끝날 때까지 남은 분. 0이면 꺼져 있다
 		bool sleepSoon() const { return soonUntil > 0; }	// 끝나기 1분 전의 알림. 아래 화면이 꺼져 있을 수 있어 위 화면에도 보인다
@@ -65,6 +68,7 @@ namespace ba
 		int orderCount() const { countOrder(); return orderN; }
 		Screen screen() const { return scr; }
 		Modal modal() const { return mod; }
+		bool editingSettings() const { return mod == Modal::General || mod == Modal::Display || mod == Modal::Sound; }
 		bool asking() const { return mod == Modal::Exit || mod == Modal::Delete || mod == Modal::DropList; }	// 할지 말지 묻는 창
 		int modalCursor() const { return modCur; }
 		int modalTop() const { return modTop; }

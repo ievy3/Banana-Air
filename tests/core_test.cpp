@@ -11,6 +11,7 @@
 #include <ctime>
 #include <deque>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <sstream>
 #include <sys/stat.h>
@@ -199,6 +200,7 @@ static void testTextJson()
 	s.volume = 35;
 	s.startTab = 2;
 	s.theme = ThemeId::Wave;
+	s.systemAccent = false;
 	s.tabs[1] = {"radio:가", 7, "음악"};
 	s.tabs[0].group = NoGroup;
 	s.lang = Lang::Zh;
@@ -206,7 +208,7 @@ static void testTextJson()
 	CHECK(State::fromJson(s.toJson(), o));
 	EQ(o.toJson(), s.toJson());
 	EQ(o.tabs[1].index, 7);
-	CHECK(o.theme == ThemeId::Wave);
+	CHECK(o.theme == ThemeId::Wave && !o.systemAccent);
 	EQ(o.tabs[0].group, std::string(NoGroup));
 	CHECK(o.lang == Lang::Zh);
 	CHECK(!State::fromJson("{\"version\":2}", o));
@@ -214,7 +216,7 @@ static void testTextJson()
 	for (const char* t : {"", ",\"theme\":\"neon\"", ",\"theme\":7"})
 	{
 		CHECK(State::fromJson(std::string("{\"version\":1,\"settings\":{\"volume\":35") + t + "}}", o));
-		CHECK(o.theme == ThemeId::Night && o.volume == 35);
+		CHECK(o.theme == ThemeId::Night && o.volume == 35 && o.systemAccent);
 	}
 }
 
@@ -607,18 +609,21 @@ static void testMenusAndExit()
 	CHECK(f.app->modal() == Modal::Detail && f.app->detail()->id == "tv:t1");
 	f.press({Btn::B, Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A});
 	CHECK(f.app->modal() == Modal::Settings);
-	f.press({Btn::Down, Btn::Right, Btn::Down, Btn::A});
+	f.press({Btn::A, Btn::Down, Btn::Right});
 	EQ(f.app->state().startTab, 0);
-	CHECK(!f.app->state().waves);
-	f.press({Btn::Up, Btn::Left, Btn::Left});
+	f.press({Btn::Left, Btn::Left});
 	EQ(f.app->state().startTab, 3);
+	f.press({Btn::B, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::A});
+	CHECK(!f.app->state().waves);
+	f.press({Btn::B});
+	CHECK(f.app->modal() == Modal::Settings && f.app->modalCursor() == App::DisplayRow);
 	f.press({Btn::B, Btn::B});
 	CHECK(f.app->modal() == Modal::Exit);
 	f.press({Btn::A});	// 초점은 취소
 	CHECK(!f.app->quitting() && f.app->modal() == Modal::None);
 	for (Btn close : {Btn::A, Btn::B})
 	{
-		f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::Right, Btn::Left});
+		f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::Right, Btn::Left});
 		CHECK(f.app->modal() == Modal::Settings && f.app->modalCursor() == App::AboutRow);
 		f.press({Btn::A, Btn::Down, Btn::Down, Btn::Down});
 		CHECK(f.app->modal() == Modal::About && f.app->modalCursor() == App::CreditsItem);
@@ -665,7 +670,8 @@ static void testMenusAndExit()
 	CHECK(g.app->modal() == Modal::Menu);
 	EQ((int)g.app->modalItems().size(), lay::ModalRows);		// 메뉴와 설정은 밀지 않고 한눈에 보인다
 	g.tapRect(lay::modalRow(4));
-	EQ((int)g.app->modalItems().size(), lay::ModalRows);
+	EQ(g.app->modalCount(), (int)std::size(App::SettingsPages));
+	CHECK(g.app->modalCount() <= lay::ModalRows);
 	g.tapRect(lay::modalRow(App::AboutRow));
 	CHECK(g.app->modal() == Modal::About);
 	g.tapRect(lay::modalRow(App::CreditsItem));
@@ -725,7 +731,7 @@ static void testUpdate()
 	EQ(f.app->toast(), tr(S::UpdNews, "0.1.2"));
 	f.run(7000);
 	CHECK(f.app->toast().empty() && f.upd.fetches == 0 && f.st() != PlayState::Stopped);
-	auto about = [&] { f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Right, Btn::Left, Btn::B}); f.press({Btn::Start}); f.tapRect(lay::modalRow(4)); f.tapRect(lay::modalRow(App::AboutRow)); CHECK(f.app->modal() == Modal::About); };
+	auto about = [&] { f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::A, Btn::Right, Btn::Left, Btn::B, Btn::B}); f.press({Btn::Start}); f.tapRect(lay::modalRow(4)); f.tapRect(lay::modalRow(App::AboutRow)); CHECK(f.app->modal() == Modal::About); };
 	auto item = [&] { return f.app->modalItems()[App::UpdateItem]; };
 	about();
 	EQ(item(), std::string("Download 0.1.2"));
@@ -839,8 +845,8 @@ static void testLanguage()
 	f.press({Btn::A});
 	f.playing();
 	size_t opened = f.player.opened.size();
-	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A});
-	CHECK(f.app->modal() == Modal::Settings);
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::A});
+	CHECK(f.app->modal() == Modal::General);
 	EQ(f.app->modalItems()[0], std::string("Language\tEnglish"));
 	unsigned rev = f.app->revision();
 	f.press({Btn::A});
@@ -883,8 +889,10 @@ static void testLanguage()
 	g.tapRect(lay::empty(3));
 	CHECK(g.app->modal() == Modal::Menu);
 	g.tapRect(lay::modalRow(4));
+	g.tapRect(lay::modalRow(App::GeneralRow));
 	g.tapRect(lay::modalRow(0));
 	CHECK(lang() == Lang::Zh);
+	g.tapRect(lay::modalClose());
 	g.tapRect(lay::modalClose());
 	g.tapRect(lay::empty(2));
 	CHECK(g.app->modal() == Modal::Exit);
@@ -1691,7 +1699,7 @@ static void testRadioBrowser()
 	// 버튼만으로: 채널 추가 → 나라별 라디오 → 대한민국
 	Fixture f(0, 0);
 	App& a = *f.app;
-	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Left, Btn::B});
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::A, Btn::Left, Btn::B, Btn::B});
 	f.press({Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::A});
 	CHECK(a.modal() == Modal::Countries && a.shelf() == App::Shelf::RadioBrowser && a.modalCursor() == 0 && a.modalItems()[0] == "대한민국" && a.modalItems()[1] == "가나" && a.modalCount() > 200);
 	f.press({Btn::R, Btn::R});
@@ -1797,7 +1805,7 @@ static void testListDialogs()
 	// 빈 카드에서 버튼만으로: 채널 추가 → 나라 고르기 → 대한민국
 	Fixture f(0, 0);
 	App& a = *f.app;
-	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Left, Btn::B});
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::A, Btn::Left, Btn::B, Btn::B});
 	EQ((int)lang(), (int)Lang::Ko);
 	f.press({Btn::A, Btn::Down, Btn::A});
 	CHECK(a.modal() == Modal::Countries && a.modalCursor() == 1 && a.modalItems()[0] == tr(S::AllCountries) && a.modalItems()[1] == "대한민국" && a.modalCount() > 150);
@@ -1906,7 +1914,7 @@ static void testFreeTv()
 	// 버튼만으로: 채널 추가 → Free-TV → 대한민국
 	Fixture f(0, 0);
 	App& a = *f.app;
-	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Left, Btn::B});
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::A, Btn::Left, Btn::B, Btn::B});
 	f.press({Btn::A, Btn::Down, Btn::Down, Btn::A});
 	CHECK(a.modal() == Modal::Countries && a.shelf() == App::Shelf::FreeTv && a.modalCursor() == 1 && a.modalItems()[0] == tr(S::AllCountries) && a.modalItems()[1] == "대한민국" && a.modalCount() == (int)lands.size() + 1);
 	f.press({Btn::A});
@@ -2440,13 +2448,13 @@ static void testStream()
 static void testTheme()
 {
 	Fixture f(10, 3);
-	auto shown = [&] { std::string s = f.app->modalItems()[3]; return s.substr(s.find('\t') + 1); };
+	auto shown = [&] { std::string s = f.app->modalItems()[App::ThemeRow]; return s.substr(s.find('\t') + 1); };
 	CHECK(f.app->state().theme == ThemeId::Night);
 	f.press({Btn::A});
 	f.playing();
 	size_t opened = f.player.opened.size();
-	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down});
-	EQ(f.app->modalCursor(), 3);
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::A});
+	EQ(f.app->modalCursor(), App::ThemeRow);
 	// 바꾸는 즉시 다시 그리게 하고, 재생과 창은 그대로 둔다
 	auto step = [&](Btn b, int want) {
 		unsigned rev = f.app->revision();
@@ -2457,16 +2465,51 @@ static void testTheme()
 	const int last = ThemeCount - 1;
 	for (int i = 1; i <= ThemeCount; i++) step(i % 2 ? Btn::Right : Btn::A, i % ThemeCount);	// 끝에서 처음으로 돈다
 	step(Btn::Left, last);
-	CHECK(f.app->modal() == Modal::Settings && f.st() == PlayState::Playing && f.player.opened.size() == opened);
+	CHECK(f.app->modal() == Modal::Display && f.st() == PlayState::Playing && f.player.opened.size() == opened);
 	f.run(1500);
 	CHECK(read(f.storage.path("state.json")).find(std::string("\"theme\": \"") + themeKey((ThemeId)last) + "\"") != std::string::npos);
 	f.launch();
 	CHECK((int)f.app->state().theme == last);
 	// 터치로도 바꾼다
 	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A});
-	f.tapRect(lay::modalRow(3));
+	f.tapRect(lay::modalRow(App::DisplayRow));
+	f.tapRect(lay::modalRow(App::ThemeRow));
 	CHECK(f.app->state().theme == ThemeId::Night);
 	for (int i = 0; i < ThemeCount; i++) for (int k = i + 1; k < ThemeCount; k++) CHECK(themeName((ThemeId)i) != themeName((ThemeId)k) && std::string(themeKey((ThemeId)i)) != themeKey((ThemeId)k));
+}
+
+static void testSystemAccent()
+{
+	Fixture f(10, 3);
+	f.press({Btn::A});
+	f.playing();
+	size_t opened = f.player.opened.size();
+	auto display = [&] {
+		f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::A, Btn::Down});
+		CHECK(f.app->modal() == Modal::Display && f.app->modalCursor() == App::AccentRow);
+	};
+	display();
+	CHECK(f.app->state().systemAccent);
+	for (Btn key : {Btn::Left, Btn::Right, Btn::A})
+	{
+		bool before = f.app->state().systemAccent;
+		unsigned rev = f.app->revision();
+		f.press({key});
+		CHECK(f.app->state().systemAccent != before && f.app->revision() != rev);
+		EQ(f.app->modalItems()[App::AccentRow], std::string(tr(S::SetSystemAccent)) + "\t" + tr(before ? S::Off : S::On));
+	}
+	CHECK(f.st() == PlayState::Playing && f.player.opened.size() == opened);
+	f.run(1500);
+	f.launch();
+	CHECK(!f.app->state().systemAccent);
+	display();
+	f.tapRect(lay::modalRow(App::AccentRow));
+	CHECK(f.app->state().systemAccent);
+	f.tapRect(lay::modalClose());
+	CHECK(f.app->modal() == Modal::Settings && f.app->modalCursor() == App::DisplayRow);
+	f.app->shutdown();
+	f.launch();
+	CHECK(f.app->state().systemAccent);
 }
 
 // 조작 한 번에 메뉴 소리가 많아야 하나 나고, 아무것도 바뀌지 않으면 나지 않는다
@@ -2674,8 +2717,8 @@ static void testMenuSounds()
 	press("그 뒤의 L", Btn::L, Cue::Tab);
 
 	// 설정: ← →는 양 끝에서 멈추고 A는 끝에서 꺼짐으로 돌아간다. 바꾼 음량으로 바로 들려준다
-	auto value = [&] { std::string s = f.app->modalItems()[4]; return s.substr(s.find('\t') + 1); };
-	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::Down});
+	auto value = [&] { std::string s = f.app->modalItems()[App::SoundsRow]; return s.substr(s.find('\t') + 1); };
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::A});
 	got.clear();
 	EQ(value(), std::string("60%"));
 	press("80%", Btn::Right, Cue::Ok, 80);
@@ -2683,11 +2726,11 @@ static void testMenuSounds()
 	press("100%에서 →", Btn::Right, Cue::None);
 	press("A로 끔", Btn::A, Cue::None);
 	EQ(value(), std::string("Off"));
-	press("끈 동안 ↑", Btn::Up, Cue::None);
 	press("끈 동안 ↓", Btn::Down, Cue::None);
+	press("끈 동안 ↑", Btn::Up, Cue::None);
 	press("끈 상태에서 ←", Btn::Left, Cue::None);
 	press("20%", Btn::Right, Cue::Ok, 20);
-	f.tapRect(lay::modalRow(4));
+	f.tapRect(lay::modalRow(App::SoundsRow));
 	expect("터치로 40%", Cue::Ok, 40);
 	EQ(f.app->state().volume, 50);		// 방송 음량과 따로다
 	f.run(1500);
@@ -2884,7 +2927,7 @@ static void testSleep()
 	constexpr int64_t Minute = 60000;
 	Fixture f(10, 3);
 	auto value = [&] { std::string s = f.app->modalItems()[App::SleepRow]; return s.substr(s.find('\t') + 1); };
-	auto open = [&] { f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::Down}); EQ(f.app->modalCursor(), App::SleepRow); };
+	auto open = [&] { f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::A, Btn::Down}); EQ(f.app->modalCursor(), App::SleepRow); };
 	f.press({Btn::A});
 	f.playing();
 	open();
@@ -2897,8 +2940,8 @@ static void testSleep()
 	f.press({Btn::A, Btn::A, Btn::Left});
 	EQ(value(), std::string("15 min"));
 	EQ(f.app->sleepLeft(), 15);
-	f.press({Btn::B});
-	int64_t from = f.now - 50;
+	int64_t from = f.now;
+	f.press({Btn::B, Btn::B});
 
 	// 남은 분은 분마다 준다. 시간이 되기 1분 전에 알리고, 되면 멈추고 두 화면을 끈다
 	auto at = [&](int64_t t) { f.player.push(PlayerEvent::Progress, f.player.last()); f.now = from + t; f.app->tick(f.now); };
@@ -2927,8 +2970,9 @@ static void testSleep()
 	// 화면을 꺼 둔 채로도 돌고, 채널을 바꿔도 그대로다. 손가락으로 켜도 같다
 	f.playing();
 	open();
-	f.press({Btn::Right, Btn::B});
-	from = f.now - 50;
+	f.press({Btn::Right});
+	from = f.now;
+	f.press({Btn::B, Btn::B});
 	f.press({Btn::R});
 	f.playing();
 	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A});
@@ -2948,8 +2992,9 @@ static void testSleep()
 	// 다시 연결하려고 기다리는 중이면 그 기다림도 그만둔다
 	f.press({Btn::A});
 	open();
-	f.press({Btn::Right, Btn::B});
-	from = f.now - 50;
+	f.press({Btn::Right});
+	from = f.now;
+	f.press({Btn::B, Btn::B});
 	at(15 * Minute - 1000);
 	f.player.push(PlayerEvent::Error, f.player.last(), Err::Network);
 	f.run(100);
@@ -2962,19 +3007,20 @@ static void testSleep()
 	f.press({Btn::B});
 	f.run(6000);
 	open();
-	f.press({Btn::Right, Btn::B});
+	f.press({Btn::Right, Btn::B, Btn::B});
 	f.app->suspend(f.now);
 	CHECK(f.app->sleepLeft() == 0 && f.app->toast() != tr(S::SleepDone));
 	open();
-	f.press({Btn::Right, Btn::B});
+	f.press({Btn::Right, Btn::B, Btn::B});
 	f.app->shutdown();
 	CHECK(read(f.storage.path("state.json")).find("leep") == std::string::npos);
 	f.launch();
 	EQ(f.app->sleepLeft(), 0);
 	// 아무것도 재생하지 않아도 화면은 끈다. 휴대폰의 접속을 받던 화면은 닫는다
 	open();
-	f.press({Btn::Right, Btn::B});
-	from = f.now - 50;
+	f.press({Btn::Right});
+	from = f.now;
+	f.press({Btn::B, Btn::B});
 	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::A, Btn::A});
 	CHECK(f.app->modal() == Modal::Phone);
 	at(15 * Minute);
@@ -3000,6 +3046,7 @@ int main()
 	testUpdate();
 	testLanguage();
 	testTheme();
+	testSystemAccent();
 	testFill();
 	testVolumeCard();
 	testMenuSounds();

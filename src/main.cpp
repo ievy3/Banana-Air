@@ -101,8 +101,6 @@ int main(int argc, char** argv)
 		for (Canvas* c : {&top, &bottom}) if (!c->loadImage("modern", assets + "/images/modern.img", true)) return 1;
 		for (int i = 0; i < ThemeCount; i++) { std::string n = std::string("radio-") + themeKey((ThemeId)i); top.loadImage(n, assets + "/images/" + n + ".img", theme((ThemeId)i).modern); }
 
-		useAccent(readAccent(settingsFile()));
-
 		Storage storage(Platform::dataFolder());
 		auto speaker = std::make_shared<Speaker>();
 		std::unique_ptr<IScreenPlayer> player = opt.mock ? makeMockPlayer() : makeFfPlayer(findCaFile(), 720, speaker);
@@ -116,6 +114,7 @@ int main(int argc, char** argv)
 		app.onList = [&](int id, Err e, int n) { int64_t t = ticks(); printf("%lld.%03lld list %d %s\n", (long long)(t / 1000), (long long)(t % 1000), id, n >= 0 ? ("channels=" + std::to_string(n)).c_str() : e == Err::None ? "nothing usable" : errKey(e)); };
 		app.onUpdate = [&](const std::string& what) { int64_t t = ticks(); printf("%lld.%03lld update: %s\n", (long long)(t / 1000), (long long)(t % 1000), what.c_str()); };
 		app.start(ticks());
+		bool accentEnabled = false;
 		PhoneServer phone;
 		PhonePage phonePage;
 		// 휴대폰에서 안 된다고 할 때 어디까지 왔는지 알 수 있게 적는다. 주소와 일회용 번호는 적지 않는다
@@ -259,6 +258,11 @@ int main(int argc, char** argv)
 				phoneLog(("closed, connections " + std::to_string(phone.visits()) + ", answered " + std::to_string(phoneAnswers)).c_str());
 			}
 			app.tick(now);
+			if (app.state().systemAccent != accentEnabled)
+			{
+				accentEnabled = app.state().systemAccent;
+				useAccent(accentEnabled ? readAccent(settingsFile()) : Accent{});
+			}
 			if (app.panelsOff() != PanelsOff::None) held = Btn::None;	// 누르고 있던 방향키가 방금 꺼진 화면을 다시 켜지 않게
 			const Playback& pb = app.playback();
 			if (pb.state() != lastState)

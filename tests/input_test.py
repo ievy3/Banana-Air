@@ -101,11 +101,11 @@ def empty(size, k):
 
 def language(size, k):
     """기본은 영어. 재생 중에 버튼으로, 채널이 없을 때 터치로 바꾼다"""
-    st, out, _ = run(size, "A,wait:900,state,Start,Down,Down,Down,Down,A,A,state,Right,state,Right,state,Left,state,B,Select,state")
+    st, out, _ = run(size, "A,wait:900,state,Start,Down,Down,Down,Down,A,A,A,state,Right,state,Right,state,Left,state,B,B,Select,state")
     assert [x["lang"] for x in st] == ["en", "zh", "ko", "en", "ko", "ko"], out
     assert all(x["st"] == "playing" and x["ch"] == "tv:sea" for x in st), "언어를 바꿔도 방송은 그대로\n" + out
-    st, out, _ = run(size, "state,tap:460:419,state,tap:200:300,state,tap:200:108,state,tap:568:36,state", lists=False)
-    assert [x["modal"] for x in st] == ["0", "1", "4", "4", "0"] and [x["lang"] for x in st] == ["en", "en", "en", "zh", "zh"], out
+    st, out, _ = run(size, "state,tap:460:419,state,tap:200:300,state,tap:200:108,tap:200:108,state,tap:568:36,state,tap:568:36,state", lists=False)
+    assert [x["modal"] for x in st] == ["0", "1", "4", "16", "4", "0"] and [x["lang"] for x in st] == ["en", "en", "en", "zh", "zh", "zh"], out
 
 
 def theme(size, k):
@@ -122,14 +122,14 @@ def theme(size, k):
             out.append(b[at:at + (w * 3 + 3) // 4 * 4 * (h - skip)])     # BMP는 아래 줄부터 있다
         return out
     try:
-        settings = "wait:4200,Start,Down,Down,Down,Down,A,Down,Down,Down,"
+        settings = "wait:4200,Start,Down,Down,Down,Down,A,Down,A,"
         # shot은 두 화면을 억지로 다시 그리므로, 스스로 다시 그리는지는 그림을 찍지 않고 센다
         st, out, _ = run(size, settings + "wait:300,state,Right,wait:300,state")
         assert all(int(st[1][n]) > int(st[0][n]) for n in ("top", "bottom")), "바꿔도 다시 그리지 않음\n" + out
         names = ["night", "dial", "wave", "black", "white"]
-        steps = "".join(f"shot:{n},{'tap:200:252' if n == 'dial' else 'Right'},state," for n in names)
+        steps = "".join(f"shot:{n},{'tap:200:108' if n == 'dial' else 'Right'},state," for n in names)
         st, out, _ = run(size, settings + steps + "shot:round,Left,wait:1500,state", home=d)
-        assert [x["theme"] for x in st] == names[1:] + ["night", "white"] and all(x["modal"] == "4" for x in st), out
+        assert [x["theme"] for x in st] == names[1:] + ["night", "white"] and all(x["modal"] == "17" for x in st), out
         live = {n: shot(n) for n in names}
         for side in (0, 1):
             assert len({live[n][side] for n in live}) == len(names), "바꿔도 화면이 그대로\n" + out
@@ -139,6 +139,30 @@ def theme(size, k):
         assert shot("again") == live["white"], "바로 바꾼 화면과 다시 켠 화면이 다름\n" + out
     finally:
         shutil.rmtree(d)
+
+
+def system_accent(size, k):
+    with tempfile.TemporaryDirectory(prefix="banana-air-accent-") as d:
+        conf = os.path.join(d, "settings.conf")
+        with open(conf, "w") as f:
+            f.write("accent = blue\naccent_text = light\n")
+        env = dict(BANANA_SETTINGS=conf)
+        display = "Start,Down,Down,Down,Down,A,Down,A,Down,"
+        st, out, code = run(size, display + "shot:on,Left,shot:off,Right,shot:back,tap:200:156,shot:tap,state", home=d, env=env)
+        assert code == 0 and st[0]["modal"] == "17", out
+        st, out, code = run(size, display + "shot:again,A,shot:enabled,state", home=d, env=env)
+        assert code == 0 and st[0]["modal"] == "17", out
+
+        def cursor(name):
+            with open(os.path.join(d, name + "-bottom.bmp"), "rb") as f:
+                b = f.read()
+            start, w, h = (int.from_bytes(b[i:i + 4], "little") for i in (10, 18, 22))
+            row = start + (h - 1 - int(156 * k)) * ((w * 3 + 3) // 4 * 4)
+            pos = row + int(400 * k) * 3
+            return b[pos:pos + 3]
+
+        assert cursor("on") == cursor("back") == cursor("enabled") == bytes.fromhex("e09f4a")
+        assert cursor("off") == cursor("tap") == cursor("again") == bytes.fromhex("7bcfff")
 
 
 def search(size, k):
@@ -164,9 +188,9 @@ def sleep_timer(size, k):
         at, w, h = (int.from_bytes(b[i:i + 4], "little") for i in (10, 18, 22))
         return [b[at + (h - 1 - y) * ((w * 3 + 3) // 4 * 4) + int(400 * k) * 3:][:int(140 * k) * 3] for y in range(int(4 * k), int(44 * k))]
     try:
-        st, out, _ = run(size, "wait:4200,Start,Down,Down,Down,Down,A,Down,Down,Down,Down,Down,state,shot:off,Right,Right,state,shot:half,Left,state,shot:quarter,"
-                         "tap:200:348,state,Left,Left,state,shot:again", home=d)
-        assert [x["sleep"] for x in st] == ["0", "30", "15", "30", "0"] and all(x["modal"] == "4" for x in st), out
+        st, out, _ = run(size, "wait:4200,Start,Down,Down,Down,Down,A,Down,Down,A,Down,state,shot:off,Right,Right,state,shot:half,Left,state,shot:quarter,"
+                         "tap:200:156,state,Left,Left,state,shot:again", home=d)
+        assert [x["sleep"] for x in st] == ["0", "30", "15", "30", "0"] and all(x["modal"] == "18" for x in st), out
         off, half, quarter, again = map(head, ("off", "half", "quarter", "again"))
         assert off == again and off != half != quarter != off, "머리글의 남은 시간\n" + out
     finally:
@@ -238,7 +262,7 @@ def fill(size, k):
         shutil.rmtree(d)
 
 
-tests = [f for f in (rows_corners, star_and_scroll, touch_only, buttons_only, screen_off, empty, language, theme, search, sleep_timer, volume_keys, fill)]
+tests = [f for f in (rows_corners, star_and_scroll, touch_only, buttons_only, screen_off, empty, language, theme, system_accent, search, sleep_timer, volume_keys, fill)]
 bad = 0
 with concurrent.futures.ThreadPoolExecutor(6) as pool:
     jobs = [(f, size, k, pool.submit(f, size, k)) for f in tests for size, k in SIZES]
