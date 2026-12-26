@@ -17,6 +17,14 @@ Mbed TLS 3.6.8 (linked statically into libavformat)
   Source: https://github.com/Mbed-TLS/mbedtls/releases/tag/mbedtls-3.6.8
   MbedTLS-LICENSE.txt
 
+cliairplay 0.5.34 (bin/cliairplay), a separate program that sends the radio to AirPlay speakers
+  Copyright (c) 2024-2026 Music Assistant Contributors, and others. GNU GPL version 3
+  Source: https://github.com/music-assistant/airplay-cli/tree/30e4441 with libraop c14088d and FFmpeg 76c070a, which it names itself,
+  and https://github.com/philippe44/alac/tree/30e5265. Unmodified, without its own search for speakers.
+  cliairplay-build.sh fetches and builds all of it.
+  OpenSSL 3.0 (Apache License 2.0) from Ubuntu 24.04 is linked in, instead of the one named in its notices.
+  cliairplay-GPLv3.txt, cliairplay-LGPLv2.1.txt, cliairplay-NOTICES.md
+
 Galmuri 2.40.4 (share/fonts)
   Copyright (c) 2019-2025 Lee Minseo. SIL Open Font License 1.1
   Source: https://github.com/quiple/galmuri

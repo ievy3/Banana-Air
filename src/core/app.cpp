@@ -11,7 +11,9 @@
 
 namespace ba
 {
-	App::App(IPlayer& p, Storage& s, IFetcher* f, IUpdater* u) : storage(s), player(p), fetcher(f), updater(u), pb(p)
+	static constexpr int64_t SeekSpeaker = 15000, LookPatience = 5000;
+
+	App::App(IPlayer& p, Storage& s, IFetcher* f, IUpdater* u, IOutputs* o, IBluetooth* b) : storage(s), player(p), fetcher(f), updater(u), outputs(o), blue(b), pb(p)
 	{
 		pb.onStarted = [this](const Channel& c) {
 			auto& r = st.recent;
@@ -59,6 +61,7 @@ namespace ba
 		st = storage.loadState(fresh, damaged);
 		setLang(st.lang);
 		player.setVolume(st.volume);
+		if (canCast() && st.cast) { outputs->choose(&st.speaker, false); seekUntil = now + SeekSpeaker; }
 		if (st.startTab >= 0) st.tab = (Tab)st.startTab;
 		loadLists();
 		reload(now, true);
@@ -951,11 +954,169 @@ namespace ba
 		rev++;
 	}
 
+	bool App::plays() const { return !canCast() || !st.cast || (pb.state() == PlayState::Playing && !outputs->casting()); }
+
+	// A broadcast can't be paused, so pause stops it and play brings it back. The device isn't told what the app does and
+	// may send "play" for both, or "pause" for both
+	void App::media(MediaKey k, int64_t now)
+	{
+		if (!pb.hasChannel()) return;
+		Cue before = heard;
+		if (k == MediaKey::Next || k == MediaKey::Previous) step(k == MediaKey::Next ? 1 : -1, now);
+		else if (k == MediaKey::Play || pb.active() || mediaStopped)
+		{
+			mediaStopped = pb.active();
+			toggle(now);
+		}
+		heard = before;			// no menu sound for a button that isn't on this device
+	}
+
+	std::string App::outputName() const
+	{
+		return !plays() ? st.speaker.name : bt.audio.empty() ? tr(S::OutDevice) : bt.audioName;
+	}
+
+	std::vector<App::Out> App::outs() const
+	{
+		std::vector<Out> v{Out::Device};
+		if (canCast()) v.push_back(Out::AirPlay);
+		if (canBlue()) v.push_back(Out::Blue);
+		return v;
+	}
+
+	int App::outRow(Out o) const
+	{
+		auto v = outs();
+		for (size_t i = 0; i < v.size(); i++) if (v[i] == o) return (int)i;
+		return 0;
+	}
+
+	void App::setOutput(const Receiver* r, int64_t now)
+	{
+		st.cast = r;
+		if (r) st.speaker = *r;
+		outputs->choose(r ? &st.speaker : nullptr, true);
+		seekUntil = 0;
+		say(r ? tr(S::OutThere, r->name) : tr(S::OutHere), now, r ? 4000 : 2600);
+		if (onOutput) onOutput(r ? "airplay" : "this device");
+		dirty(now);
+	}
+
+	void App::pollOutputs(int64_t now)
+	{
+		if (!canCast()) return;
+		CastErr e = outputs->trouble();
+		if (e != CastErr::None)
+		{
+			say(tr(e == CastErr::Code ? S::OutCodeLost : S::OutLost, st.speaker.name), now, 5000);
+			if (onOutput) onOutput(e == CastErr::Code ? "speaker wants a code" : "speaker lost");
+			if (st.cast) seekUntil = now + SeekSpeaker;
+		}
+		bool want = mod == Modal::Receivers || now < seekUntil;
+		if (want != looking)
+		{
+			looking = want;
+			lookSince = now;
+			outputs->look(want);
+		}
+		bool late = looking && now - lookSince > LookPatience;
+		if (late != lateLook) { lateLook = late; rev++; }
+		std::vector<Receiver> v;
+		if (!outputs->poll(v)) return;
+		// The cursor and the finger stay on the same speaker when another one appears above it
+		std::string at = modCur < (int)found.size() ? found[modCur].id : "";
+		if (mod == Modal::Receivers) { if (v != found) pressTarget = 0; }
+		found = std::move(v);
+		if (mod == Modal::Receivers)
+		{
+			// Until the user moves, the cursor waits on the chosen speaker or at the top, whoever answers first
+			int to = steered ? std::min(modCur, std::max(0, (int)found.size() - 1)) : 0;
+			for (size_t i = 0; i < found.size(); i++) if (steered && found[i].id == at) to = (int)i;
+			if (!steered && st.cast) for (size_t i = 0; i < found.size(); i++) if (found[i].id == st.speaker.id) to = (int)i;
+			modCur = to;
+			modTop = std::max(modCur - lay::ModalRows + 1, std::max(0, std::min({modTop, modCur, (int)found.size() - lay::ModalRows})));
+		}
+		for (auto& r : found) if (st.cast && r.id == st.speaker.id)
+		{
+			seekUntil = 0;
+			if (r == st.speaker) continue;
+			st.speaker = r;
+			outputs->choose(&st.speaker, false);
+			dirty(now);
+		}
+		rev++;
+	}
+
+	void App::useBlue(const BtDevice& d)
+	{
+		blue->use(d);
+		bt.busy = d.mac;
+		steered = true;
+	}
+
+	// The list again after the question, with the cursor on the same device
+	void App::backToBlue(int64_t now)
+	{
+		openModal(Modal::Blue, now);
+		for (size_t i = 0; i < bt.devices.size(); i++) if (bt.devices[i].mac == bluePick.mac) moveModal((int)i);
+		steered = true;
+	}
+
+	void App::pollBlue(int64_t now)
+	{
+		if (!canBlue()) return;
+		bool want = mod == Modal::Blue || mod == Modal::BlueSwap;
+		if (want != blueLooks) { blueLooks = want; blue->look(want); }
+		BtState s;
+		if (blue->poll(s))
+		{
+			if (mod == Modal::Blue && !(s.devices == bt.devices))
+			{
+				// As in the list of AirPlay speakers: the user's cursor stays on the same device, or on the search below them
+				pressTarget = 0;
+				int to = steered && modCur >= (int)bt.devices.size() ? (int)s.devices.size() : steered ? std::min(modCur, (int)s.devices.size()) : 0;
+				for (size_t i = 0; i < s.devices.size(); i++) if (steered && modCur < (int)bt.devices.size() && s.devices[i].mac == bt.devices[modCur].mac) to = (int)i;
+				modCur = to;
+				modTop = std::max(modCur - lay::ModalRows + 1, std::max(0, std::min({modTop, modCur, (int)s.devices.size() + 1 - lay::ModalRows})));
+			}
+			if (!bt.audio.empty() && s.audio.empty())
+			{
+				if (!blueLeft && s.busy.empty()) { say(tr(S::BlueLost, bt.audioName), now, 5000); if (onOutput) onOutput("bluetooth lost"); }
+				blueLeft = false;
+			}
+			bt = s;
+			rev++;
+		}
+		BtEvent e;
+		while (blue->done(e))
+		{
+			if (onOutput) onOutput(e.err == BtErr::None ? "bluetooth" : e.err == BtErr::Off ? "bluetooth didn't turn on" : e.err == BtErr::Pair ? "bluetooth: can't pair" : e.err == BtErr::Stopped ? "bluetooth: canceled" : e.err == BtErr::Connect ? "bluetooth: can't connect" : "bluetooth: no sound device");
+			if (e.err == BtErr::None)
+			{
+				// The radio comes back from the AirPlay speaker only now that the headphones are there
+				if (canCast() && st.cast) { st.cast = false; seekUntil = 0; outputs->choose(nullptr, true); dirty(now); }
+				blueLeft = false;
+				if (mod == Modal::Blue) closeModal();
+				say(tr(S::BlueThere, e.name), now, 3000);
+				continue;
+			}
+			if (e.err == BtErr::Stopped) { say(tr(S::Cancelled), now, 2600); continue; }
+			if (e.err == BtErr::Off && mod == Modal::Blue) leave(now);
+			say(e.err == BtErr::Off ? std::string(tr(S::BlueCantOn)) : tr(e.err == BtErr::Pair ? S::BlueCantPair : e.err == BtErr::Connect ? S::BlueCantConnect : S::BlueNoSound, e.name), now, 6000);
+		}
+	}
+
 	void App::setVolume(int v, int64_t now)
 	{
 		v = std::max(0, std::min(100, v));
 		showVolume(false, v, now);
-		if (v == st.volume) return;
+		if (v == volume()) return;
+		if (onBlue())
+		{
+			bt.volume = v;
+			blue->setVolume(v);
+			return;
+		}
 		st.volume = v;
 		player.setVolume(v);
 		dirty(now);
@@ -963,6 +1124,7 @@ namespace ba
 
 	void App::showVolume(bool device, int percent, int64_t now)
 	{
+		if (device && onBlue()) bt.volume = std::max(0, std::min(100, percent));	// the handheld's buttons change the same one
 		card.device = device;
 		card.percent = std::max(0, std::min(100, percent));
 		cardUntil = now + 1500;
@@ -1029,6 +1191,8 @@ namespace ba
 		pb.tick(now);
 		pollImport(now);
 		pollUpdate(now);
+		pollOutputs(now);
+		pollBlue(now);
 		if (pb.state() != before || pb.title() != title) rev++;
 		if (!toastText.empty() && now >= toastUntil) { toastText.clear(); rev++; }
 		if (card.percent >= 0 && now >= cardUntil) { card.percent = -1; rev++; }
@@ -1231,6 +1395,7 @@ namespace ba
 		case Modal::Sound:
 			v = {std::string(tr(S::SetSounds)) + "\t" + (st.menuSounds ? std::to_string(st.menuSounds) + "%" : tr(S::Off)),
 				std::string(tr(S::SetSleep)) + "\t" + (sleepStep ? tr(S::Minutes, SleepMinutes[sleepStep]) : tr(S::Off))};
+			if (hasOutput()) v.push_back(tr(S::MenuOutput) + std::string("\t") + outputName());
 			break;
 		case Modal::About:
 			switch (upd)
@@ -1259,6 +1424,18 @@ namespace ba
 			if (coming.on && coming.list.id == pickedList) v.push_back(tr(S::ListStop));
 			else v.push_back(tr(S::Refresh));
 			if (pickedList) v.push_back(tr(S::ListDelete));
+			break;
+		case Modal::Output:
+			for (Out o : outs())
+				v.push_back(o == Out::Device ? tr(S::OutDeviceRow) : o == Out::AirPlay ? tr(S::OutAirPlay) + (st.cast ? "\t" + st.speaker.name : "")
+					: tr(S::OutBlue) + std::string("\t") + (!bt.audio.empty() ? bt.audioName : bt.on || bt.starting ? "" : tr(S::Off)));
+			break;
+		case Modal::Receivers:
+			for (auto& r : found) v.push_back(r.name + (r.asksCode() ? "\t" + std::string(tr(S::OutCode)) : ""));
+			break;
+		case Modal::Blue:
+			for (auto& d : bt.devices) v.push_back(d.name + "\t" + tr(d.mac == bt.busy ? bt.stopping ? S::BlueStopping : S::BlueBusy : d.connected ? S::BlueConnected : d.paired ? S::BluePaired : S::BlueNew));
+			v.push_back(tr(bt.starting ? S::BlueStarting : bt.searching ? S::BlueSearching : S::BlueSearch));
 			break;
 		case Modal::Report:
 			// 휴대폰 파일은 이름이 길어 행 번호가 잘리므로 .m3u를 뺀다
@@ -1304,6 +1481,9 @@ namespace ba
 			modTop = std::max(0, modCur - lay::ModalRows + 1);
 		}
 		if (m == Modal::Countries) modCur = lang() == Lang::En ? 0 : landLead();		// 그 언어를 쓰는 나라가 맨 앞이다
+		if (m == Modal::Output) modCur = outRow(outNow());
+		if (m == Modal::Blue) steered = false;
+		if (m == Modal::Receivers) { found.clear(); lateLook = steered = false; }
 		touching = dragging = false;
 		pressTarget = 0;
 		velocity = 0;
@@ -1345,6 +1525,22 @@ namespace ba
 			heard = Cue::Back;
 			return;
 		}
+		if (mod == Modal::Output && outputFromSettings)
+		{
+			openModal(Modal::Sound, now);
+			moveModal(OutputRow);
+			heard = Cue::Back;
+			return;
+		}
+		if (mod == Modal::BlueSwap) { backToBlue(now); heard = Cue::Back; return; }
+		if (mod == Modal::Receivers || mod == Modal::Blue || mod == Modal::BlueOn)
+		{
+			int row = outRow(mod == Modal::Receivers ? Out::AirPlay : Out::Blue);
+			openModal(Modal::Output, now);
+			moveModal(row);
+			heard = Cue::Back;
+			return;
+		}
 		if (mod != Modal::Countries && mod != Modal::List && mod != Modal::DropList) { closeModal(); return; }
 		int row = landRow();
 		if (mod != Modal::Countries)
@@ -1359,9 +1555,9 @@ namespace ba
 
 	void App::moveModal(int to)
 	{
-		if (modCur != to) heard = Cue::Move;
+		if (modCur != to) { heard = Cue::Move; steered = true; }
 		modCur = to;
-		modTop = std::max(modCur - lay::ModalRows + 1, std::min(modTop, modCur));
+		modTop = std::max(modCur - modalRows() + 1, std::min(modTop, modCur));
 		rev++;
 	}
 
@@ -1479,7 +1675,12 @@ namespace ba
 		case Modal::General:
 		case Modal::Display:
 		case Modal::Sound:
-			changeSetting(i, 1, true, now);
+			if (mod == Modal::Sound && i == OutputRow && hasOutput())
+			{
+				outputFromSettings = true;
+				openModal(Modal::Output, now);
+			}
+			else changeSetting(i, 1, true, now);
 			break;
 		case Modal::About:
 			if (i == UpdateItem) pressUpdate();
@@ -1529,6 +1730,73 @@ namespace ba
 			bool gone = i == 1 && dropList(pickedList, now);
 			leave(now);
 			if (i == 1) heard = gone ? Cue::Off : Cue::No;
+			break;
+		}
+		case Modal::Output:
+		{
+			auto v = outs();
+			if (i < 0 || i >= (int)v.size()) return;
+			if (v[i] == Out::AirPlay) { openModal(Modal::Receivers, now); break; }
+			if (v[i] == Out::Blue) { openModal(bt.on || bt.starting ? Modal::Blue : Modal::BlueOn, now); break; }
+			closeModal();
+			if (canCast() && st.cast) setOutput(nullptr, now);
+			if (!bt.audio.empty())
+			{
+				blueLeft = true;
+				blue->leave();
+				say(tr(S::OutHere), now, 2600);
+				if (onOutput) onOutput("this device, bluetooth disconnected");
+			}
+			heard = Cue::Ok;
+			break;
+		}
+		case Modal::BlueOn:
+			if (i != 1) { leave(now); break; }
+			blue->turnOn();
+			bt.starting = true;
+			openModal(Modal::Blue, now);
+			break;
+		case Modal::BlueSwap:
+			if (i != 1) { leave(now); break; }
+			backToBlue(now);
+			useBlue(bluePick);
+			heard = Cue::Ok;
+			break;
+		case Modal::Blue:
+		{
+			if (i >= 0 && i < (int)bt.devices.size() && bt.devices[i].mac == bt.busy && !bt.stopping)
+			{
+				blue->stop();
+				bt.stopping = true;
+				heard = Cue::Off;
+				rev++;
+				break;
+			}
+			if (i < 0 || i > (int)bt.devices.size() || !bt.busy.empty() || bt.starting) { heard = Cue::No; return; }
+			if (i == (int)bt.devices.size())
+			{
+				if (bt.searching) { heard = Cue::No; return; }
+				blue->search();
+				bt.searching = steered = true;
+			}
+			else if (!bt.audio.empty() && bt.devices[i].mac != bt.audio)
+			{
+				bluePick = bt.devices[i];
+				openModal(Modal::BlueSwap, now);
+				break;
+			}
+			else useBlue(bt.devices[i]);
+			heard = Cue::Ok;
+			rev++;
+			break;
+		}
+		case Modal::Receivers:
+		{
+			if (i < 0 || i >= (int)found.size()) return;
+			Receiver r = found[i];
+			closeModal();
+			setOutput(&r, now);
+			heard = Cue::Ok;
 			break;
 		}
 		case Modal::Exit:
@@ -1688,20 +1956,20 @@ namespace ba
 		if (b == Btn::Y) { openModal(Modal::Groups, now); return; }
 		if (scr == Screen::Player)
 		{
-			int volume = st.volume;
+			int before = volume();
 			switch (b)
 			{
 			case Btn::A: toggle(now); break;
 			case Btn::L: step(-1, now); break;
 			case Btn::R: step(1, now); break;
 			case Btn::Up: if (canFill()) toggleFill(now); break;
-			case Btn::Left: setVolume(st.volume - 5, now); break;
-			case Btn::Right: setVolume(st.volume + 5, now); break;
+			case Btn::Left: setVolume(volume() - 5, now); break;
+			case Btn::Right: setVolume(volume() + 5, now); break;
 			case Btn::X: if (pb.hasChannel()) toggleFavorite(pb.channel().id, now); break;
 			case Btn::Select: scr = Screen::List; heard = Cue::Back; rev++; break;
 			default: break;
 			}
-			if (st.volume != volume) heard = Cue::Move;
+			if (volume() != before) heard = Cue::Move;
 			return;
 		}
 		switch (b)
@@ -1747,6 +2015,7 @@ namespace ba
 		}
 		if (scr == Screen::Player)
 		{
+			if (showsOutput() && outputTouch.has(x, y)) return HOutput;
 			if (volumeTouch.has(x, y)) return HVolume;
 			for (int i = 0; i < 10; i++) if (key(i).has(x, y)) return HKey + i;
 			for (int i = 0; i < 3; i++) if (foot(i).has(x, y)) return HFoot + i;
@@ -1823,6 +2092,7 @@ namespace ba
 			}
 			else if (dragging && modalDrag)
 			{
+				steered = true;
 				modTop = std::max(0, std::min((int)dragFrom - (y - downY) / lay::ModalRowH, modalCount() - rows));
 				modCur = std::max(modTop, std::min(modCur, modTop + rows - 1));
 				rev++;
@@ -1867,6 +2137,7 @@ namespace ba
 		if (h == HErase) { eraseLetter(); return; }
 		if (h == HDelete) { openModal(Modal::Delete, now); return; }
 		if (h == HFill) { press(Btn::Up, now); return; }
+		if (h == HOutput) { outputFromSettings = false; openModal(Modal::Output, now); return; }
 		if (h >= HFoot)
 		{
 			if (h == HFoot) openModal(Modal::Detail, now);

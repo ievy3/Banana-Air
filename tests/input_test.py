@@ -165,6 +165,19 @@ def system_accent(size, k):
         assert cursor("off") == cursor("tap") == cursor("again") == bytes.fromhex("7bcfff")
 
 
+def sound_output(size, k):
+    with tempfile.TemporaryDirectory(prefix="banana-air-output-") as d:
+        # Open from Settings by touch, then from the player. Back must respect both entry points.
+        st, out, code = run(size, "R,A,wait:900,tap:560:318,tap:200:300,tap:200:204,state,tap:200:204,state,"
+                           "tap:568:36,state,tap:568:36,state,tap:568:36,tap:300:112,state,B,state,"
+                           "Start,Down,Down,Down,Down,A,Down,Down,A,Down,Down,A,Down,A,wait:1400,state,A,state", home=d)
+        assert code == 0 and [s["modal"] for s in st] == ["18", "19", "18", "4", "19", "0", "20", "0"], out
+        assert all(s["st"] == "playing" and s["ch"] == "radio:bfm" for s in st), out
+        assert int(st[-2]["speakers"]) > 0 and st[-1]["out"] == '"Bedroom"', out
+        st, out, code = run(size, "state,Start,Down,Down,Down,Down,A,Down,Down,A,Down,Down,A,Up,A,state", home=d)
+        assert code == 0 and [s["out"] for s in st] == ['"Bedroom"', '"This device"'], out
+
+
 def search(size, k):
     """방송을 켜 둔 채 버튼으로, 또 터치로 찾아서 재생한다"""
     def key(i):     # 자판의 i번째 글자. 숫자 다음이 ㄱ이다
@@ -262,7 +275,7 @@ def fill(size, k):
         shutil.rmtree(d)
 
 
-tests = [f for f in (rows_corners, star_and_scroll, touch_only, buttons_only, screen_off, empty, language, theme, system_accent, search, sleep_timer, volume_keys, fill)]
+tests = [f for f in (rows_corners, star_and_scroll, touch_only, buttons_only, screen_off, empty, language, theme, system_accent, sound_output, search, sleep_timer, volume_keys, fill)]
 bad = 0
 with concurrent.futures.ThreadPoolExecutor(6) as pool:
     jobs = [(f, size, k, pool.submit(f, size, k)) for f in tests for size, k in SIZES]

@@ -22,6 +22,13 @@ RUN=
 if ! chmod +x "$BIN" 2>/dev/null || [ ! -x "$BIN" ]; then
 	RUN=$(mktemp -d /tmp/banana-air-XXXXXX) && cp "$BIN" "$RUN/banana-air" && chmod +x "$RUN/banana-air" && BIN=$RUN/banana-air
 fi
+# The AirPlay sender, copied to memory in the same way when the card can't mark it as a program
+SENDER=$D/bin/cliairplay
+if [ -f "$SENDER" ] && { ! chmod +x "$SENDER" 2>/dev/null || [ ! -x "$SENDER" ]; }; then
+	[ -n "$RUN" ] || RUN=$(mktemp -d /tmp/banana-air-XXXXXX)
+	cp "$SENDER" "$RUN/cliairplay" && chmod +x "$RUN/cliairplay" && SENDER=$RUN/cliairplay
+fi
+export BANANA_AIR_SENDER=$SENDER
 export BANANA_AIR_ASSETS=$D/share
 OLD_PATH=$LD_LIBRARY_PATH
 export LD_LIBRARY_PATH=$D/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}

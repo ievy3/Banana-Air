@@ -111,4 +111,4 @@ BananaOS가 설치된 RG DS나 RG DS Plus와 Wi-Fi, 카드의 빈 공간 40MB쯤
 
 [Noctil Patchworks (@ievy3)](https://github.com/ievy3)가 만들었고 [MIT 라이선스](LICENSE)입니다. 저작권과 라이선스 표시를 남기면 누구나 쓰고, 고치고, 나눠 줄 수 있습니다.
 
-FFmpeg(LGPL 3.0 이상), Mbed TLS(Apache 2.0), QR 코드 생성 라이브러리(MIT), Unicode CLDR의 나라 이름(Unicode License v3)과 갈무리, Fusion Pixel, Noto Sans CJK KR 글꼴(SIL Open Font License 1.1)이 들어 있습니다. 각각의 라이선스를 따르며 [포함된 라이브러리와 글꼴](packaging/licenses/NOTICE.txt)에 적었습니다.
+FFmpeg(LGPL 3.0 이상), 별도 프로그램인 cliairplay(GPL 3.0), Mbed TLS(Apache 2.0), QR 코드 생성 라이브러리(MIT), Unicode CLDR의 나라 이름(Unicode License v3)과 갈무리, Fusion Pixel, Noto Sans CJK KR 글꼴(SIL Open Font License 1.1)이 들어 있습니다. 각각의 라이선스를 따르며 [포함된 라이브러리와 글꼴](packaging/licenses/NOTICE.txt)에 적었습니다.

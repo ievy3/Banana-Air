@@ -29,6 +29,7 @@ namespace ba
 		constexpr Rect volume{24, 146, 592, 28}, volumeTouch{12, 132, 616, 54};
 		inline Rect key(int i) { return {20 + (i % 5) * 121, 196 + (i / 5) * 82, 116, 76}; }
 		inline Rect foot(int i) { return {i == 0 ? 248 : i == 1 ? 370 : 508, 416, i == 1 ? 130 : 114, 44}; }	// 정보, 화면 끄기(말이 길어 넓다), 종료
+		constexpr Rect output{170, 97, 300, 34}, outputTouch{160, 92, 320, 40};	// where the radio's sound goes
 		constexpr Rect fill{24, 416, 208, 44};		// 꽉 채우기. TV일 때만
 
 		// 빈 화면
@@ -39,7 +40,7 @@ namespace ba
 		inline Rect modalRow(int i) { return {24, ModalY + i * ModalRowH, 592, ModalRowH}; }
 		// 크레딧은 이름과 만든 이가 나란히 들어가면 한 줄, 길면 두 줄로 놓는다. 높이는 세 글자의 너비로 정한다
 		constexpr Rect credits{24, 144, 592, 298};
-		inline int creditH(int name, int by, int license) { return 12 + name + 12 + by + 16 + license + 12 <= credits.w ? 32 : 46; }
+		inline int creditH(int name, int by, int license) { return 12 + name + 12 + by + 16 + license + 12 <= credits.w ? 30 : 44; }
 		inline Rect modalClose() { return {516, 14, 104, 46}; }
 		// 채널 검색: 제목 자리에 친 글자, 그 아래에 결과와 자판. 한글 첫소리가 있으면 자판이 한 줄 늘고 결과가 한 줄 준다
 		constexpr Rect findField{24, 14, 480, 46}, findErase{452, 14, 52, 46};

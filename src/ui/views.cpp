@@ -354,10 +354,19 @@ namespace ba
 			if (n) room -= 16 + c.text((at < 0 ? std::string("--") : twoDigits(at + 1)) + " / " + twoDigits(n), OrderX, 78, Font::Small, t.Gray, Align::Right);
 			c.text(a.status(), TitleX + 32, 78, Font::Body, col, Align::Left, std::min(440, room));
 
-			int v = a.state().volume;
+			int v = a.volume();
 			c.text(tr(S::Volume), 26, 124, Font::Small, t.Gray);
 			c.text(std::to_string(v) + "%", 614, 124, Font::Small, t.Cream, Align::Right);
 			t.volume(c, lay::volume, v);
+			if (a.showsOutput())
+			{
+				Rect r = lay::output;
+				t.field(c, r, a.pressed() == App::HOutput);
+				std::string name = a.outputName();
+				int w = std::min(c.width(name, Font::Small), r.w - 60), y = r.y + r.h / 2, x = r.x + (r.w - w - 17) / 2;
+				c.text(name, x, y, Font::Small, t.Cream, Align::Left, r.w - 60);
+				c.pixels(art::down, x + w + 17, y, t.Key);
+			}
 
 			const char* label[10] = {tr(S::Prev), tr(S::VolDown), a.primaryLabel(), tr(S::VolUp), tr(S::Next), tr(S::List), tr(S::Favorite), tr(S::Group), tr(S::Back), tr(S::Menu)};
 			static const char* const key[10] = {"L", nullptr, "A", nullptr, "R", "SELECT", "X", "Y", "B", "START"};
@@ -563,11 +572,17 @@ namespace ba
 			{
 				c.fill({0, 0, 640, 480}, rgb(0, 170));
 				t.panel(c, {70, 130, 500, 220});
-				bool del = m != Modal::Exit;
-				c.text(tr(m == Modal::DropList ? S::ListDeleteAsk : del ? S::DeleteAsk : S::ExitAsk), 320, del ? 172 : 190, Font::Body, t.Cream, Align::Center);
+				bool swap = m == Modal::BlueSwap, blue = m == Modal::BlueOn, del = m != Modal::Exit && !blue && !swap;
+				c.text(tr(m == Modal::DropList ? S::ListDeleteAsk : del ? S::DeleteAsk : blue ? S::BlueAsk : swap ? S::BlueSwapAsk : S::ExitAsk), 320, swap ? 160 : del || blue ? 172 : 190, Font::Body, t.Cream, Align::Center);
 				std::string what = m == Modal::DropList ? a.picked() ? a.picked()->label() : "" : del && a.detail() ? a.detail()->label() : "";
 				if (!what.empty()) c.text(what, 320, 216, Font::Body, t.Key, Align::Center, 460);
-				const S b[2] = {S::Cancel, del ? S::Delete : S::Exit};
+				if (blue) c.text(tr(S::BlueAskNote), 320, 216, Font::Small, t.Gray, Align::Center, 460);
+				if (swap)
+				{
+					c.text(a.picking().name, 320, 196, Font::Body, t.Key, Align::Center, 460);
+					if (!a.bluetooth().audio.empty()) c.text(tr(S::BlueSwapNote, a.bluetooth().audioName), 320, 232, Font::Small, t.Gray, Align::Center, 460);
+				}
+				const S b[2] = {S::Cancel, del ? S::Delete : blue ? S::TurnOn : swap ? S::BlueSwap : S::Exit};
 				for (int i = 0; i < 2; i++)
 				{
 					Rect r = lay::confirm(i);
@@ -578,7 +593,7 @@ namespace ba
 				}
 				return;
 			}
-			static const S titles[] = {S::None, S::Menu, S::TitleGroups, S::TitleDetail, S::TitleSettings, S::TitleReport, S::None, S::TitlePhone, S::None, S::TitleCredits, S::None, S::TitlePhone, S::TitleCountries, S::None, S::None, S::TitleAbout, S::TitleGeneral, S::TitleDisplay, S::TitleSound};
+			static const S titles[] = {S::None, S::Menu, S::TitleGroups, S::TitleDetail, S::TitleSettings, S::TitleReport, S::None, S::TitlePhone, S::None, S::TitleCredits, S::None, S::TitlePhone, S::TitleCountries, S::None, S::None, S::TitleAbout, S::TitleGeneral, S::TitleDisplay, S::TitleSound, S::TitleOutput, S::TitleReceivers, S::OutBlue, S::None, S::None};
 			c.fill({0, 0, 640, 480}, t.Bg);
 			if (m == Modal::Search) drawSearch(c, t, a);
 			else c.text(m == Modal::List ? a.picked() ? a.picked()->label() : "" : tr(titles[(int)m]) + std::string(m == Modal::Countries ? std::string(" · ") + (a.shelf() == App::Shelf::RadioBrowser ? kindName(Kind::Radio) : App::shelfName(a.shelf())) : ""), 28, 37, Font::Title, t.Cream, Align::Left, 470);
@@ -617,14 +632,14 @@ namespace ba
 			auto items = a.modalItems();
 			static const std::vector<Group> none;
 			auto& groups = m == Modal::Groups ? a.groups() : none;
-			int shown = std::min(lay::ModalRows, (int)items.size() - a.modalTop());
+			int shown = std::min(a.modalRows(), (int)items.size() - a.modalTop());
 			for (int i = 0; i < shown; i++)
 			{
 				int k = a.modalTop() + i;
 				Rect r = lay::modalRow(i);
 				int cy = r.y + r.h / 2, right = r.x + r.w;
 				bool pick = m != Modal::Report, on = pick && k == a.modalCursor();
-				t.row(c, {{r.x, r.y + 2, r.w, 44}, on, pick && a.pressed() == App::HModal + k});
+				t.row(c, {{r.x, r.y + 2, r.w, r.h - 4}, on, pick && a.pressed() == App::HModal + k});
 				size_t tab = items[k].find('\t');
 				std::string left = items[k].substr(0, tab), value = tab == std::string::npos ? "" : items[k].substr(tab + 1);
 				if (m == Modal::Report)
@@ -640,17 +655,33 @@ namespace ba
 					if (value.empty()) c.pixels(art::play, right - 23, cy, on ? t.rowValue(true) : t.Muted);	// 다른 창을 여는 줄
 					else room = r.w - RowX - 36 - c.text(value, right - 20, cy, Font::Small, t.rowNote(on), Align::Right);
 				}
+				bool output = m == Modal::Output, receiver = m == Modal::Receivers || m == Modal::Blue;
+				if (output) chosen = a.outs()[k] == a.outNow();
+				if (m == Modal::Blue) chosen = k < (int)a.bluetooth().devices.size() && a.bluetooth().devices[k].mac == a.bluetooth().audio && a.outNow() == App::Out::Blue;
+				else if (receiver) chosen = a.state().cast && a.receivers()[k].id == a.state().speaker.id;
+				if (output || receiver)
+				{
+					if (chosen && !(output && k)) c.pixels(art::check, right - 22, cy, t.rowText(on, true));
+					if (output && k) c.pixels(art::play, right - 23, cy, on ? t.rowValue(true) : t.Muted);
+				}
+				bool soundOutput = m == Modal::Sound && k == App::OutputRow;
+				if ((output || receiver || soundOutput) && !value.empty())
+				{
+					int most = receiver ? 206 : 250;
+					room = r.w - RowX - 60 - std::min(most, c.width(value, Font::Small));
+					c.text(value, right - 44, cy, Font::Small, t.rowNote(on), Align::Right, most);
+				}
 				c.text(left, r.x + RowX, cy, Font::Body, t.rowText(on, chosen), Align::Left, room);
 				if (m == Modal::Groups)
 				{
 					if (chosen) c.pixels(art::check, right - 22, cy, t.rowText(on, true));
 					c.text(std::to_string(groups[k].count), right - 42, cy, Font::Small, t.rowNote(on), Align::Right);
 				}
-				bool opens = m == Modal::Settings || (m == Modal::About && k != App::AutoItem);
+				bool opens = soundOutput || m == Modal::Settings || (m == Modal::About && k != App::AutoItem);
 				if (opens)		// 다른 창을 열거나 바로 하는 줄
 				{
 					if (a.update() != Upd::Looking || k != App::UpdateItem || m != Modal::About) c.pixels(art::play, right - 23, cy, on ? t.rowValue(true) : t.Muted);
-					c.text(value, right - 44, cy, Font::Body, t.rowValue(on), Align::Right);
+					if (!soundOutput) c.text(value, right - 44, cy, Font::Body, t.rowValue(on), Align::Right);
 				}
 				else if (a.editingSettings() || m == Modal::About)
 				{
@@ -660,7 +691,7 @@ namespace ba
 				}
 			}
 			if (a.modalTop() > 0) c.pixels(art::up, 320, 80, t.Key);
-			if (a.modalTop() + lay::ModalRows < (int)items.size()) c.pixels(art::down, 320, 427, t.Key);
+			if (a.modalTop() + a.modalRows() < (int)items.size()) c.pixels(art::down, 320, 427, t.Key);
 			if (m == Modal::About)
 			{
 				const Release& n = a.release();
@@ -670,18 +701,43 @@ namespace ba
 				if (!n.version.empty()) line(S::UpdNew, n.version);
 				c.text(a.updateNote(), 28, y + 6, Font::Body, a.update() == Upd::Failed ? t.Orange : a.update() == Upd::Ready ? t.Mint : t.Cream, Align::Left, 584);
 			}
+			if (m == Modal::Receivers && items.empty())
+			{
+				c.text(tr(a.foundNone() ? S::OutNone : S::OutLooking), 320, 220, Font::Body, t.Cream, Align::Center);
+				if (a.foundNone()) c.text(tr(S::OutNoneHint), 320, 260, Font::Small, t.Gray, Align::Center);
+			}
 			std::string note;
 			if (!a.toast().empty()) { toastLine(c, t, a, {24, 440, 592, 34}); return; }
-			if (m == Modal::Report) note = tr(S::ReportNote, (int)a.issues().size());
+			if (m == Modal::Output)
+			{
+				App::Out o = a.outs()[a.modalCursor()];
+				note = o == App::Out::AirPlay ? tr(S::OutNote) : o == App::Out::Blue ? tr(S::OutBlueNote) : a.bluetooth().audio.empty() ? "" : tr(S::OutDropNote, a.bluetooth().audioName);
+			}
+			else if (m == Modal::Blue)
+			{
+				auto& b = a.bluetooth();
+				if (!b.busy.empty()) note = b.stopping ? "" : tr(a.modalCursor() < (int)b.devices.size() && b.devices[a.modalCursor()].mac == b.busy ? S::BlueStop : S::BlueWait);
+				else if (a.modalCursor() < (int)b.devices.size()) note = b.devices[a.modalCursor()].paired ? "" : tr(S::BluePairNote);
+				else if (!b.starting) note = tr(S::BlueHint);
+			}
+			else if (m == Modal::Receivers) { if (!items.empty()) { auto& r = a.receivers()[a.modalCursor()]; note = r.asksCode() ? tr(S::OutCodeNote) : r.model(); } }
+			else if (m == Modal::Report) note = tr(S::ReportNote, (int)a.issues().size());
 			else if (m == Modal::Settings)
 			{
 				int k = a.modalCursor();
 				if (k == App::GeneralRow) note = std::string(tr(S::SetLanguage)) + " · " + tr(S::SetStartTab);
 				else if (k == App::DisplayRow) note = std::string(tr(S::SetTheme)) + " · " + tr(S::SetSystemAccent) + " · " + tr(S::SetWaves);
-				else if (k == App::SoundRow) note = std::string(tr(S::SetSounds)) + " · " + tr(S::SetSleep);
+				else if (k == App::SoundRow)
+				{
+					note = std::string(tr(S::SetSounds)) + " · " + tr(S::SetSleep);
+					if (a.hasOutput()) note += std::string(" · ") + tr(S::MenuOutput);
+				}
 			}
 			else if (m == Modal::Sound)
-				note = a.modalCursor() == App::SoundsRow ? tr(S::SoundsNote) : a.sleepLeft() ? tr(S::SleepNoteOn, a.sleepLeft()) : tr(S::SleepNote);
+			{
+				if (a.modalCursor() == App::SoundsRow) note = tr(S::SoundsNote);
+				else if (a.modalCursor() == App::SleepRow) note = a.sleepLeft() ? tr(S::SleepNoteOn, a.sleepLeft()) : tr(S::SleepNote);
+			}
 			else if (a.editingSettings()) note = tr(S::SetNote);
 			else if (m == Modal::About) note = a.modalCursor() == App::AutoItem ? tr(S::UpdAutoNote) : a.modalCursor() == App::UpdateItem ? tr(S::UpdFrom) : "";
 			else if (m == Modal::Menu && !a.writable()) note = tr(S::NotWritable);

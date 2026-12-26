@@ -287,6 +287,7 @@ int main(int argc, char** argv)
 			fits("General settings hint", std::string(tr(S::SetLanguage)) + " · " + tr(S::SetStartTab), Font::Small, 584);
 			fits("Display settings hint", std::string(tr(S::SetTheme)) + " · " + tr(S::SetSystemAccent) + " · " + tr(S::SetWaves), Font::Small, 584);
 			fits("Playback settings hint", std::string(tr(S::SetSounds)) + " · " + tr(S::SetSleep), Font::Small, 584);
+			fits("Playback settings hint with output", std::string(tr(S::SetSounds)) + " · " + tr(S::SetSleep) + " · " + tr(S::MenuOutput), Font::Small, 584);
 			fits("크레딧의 만든 사람", tr(S::CreditsMadeBy, Maker), Font::Small, 500 - 24 - c.width(License, Font::Small));
 			for (const char* k : {App::shelfName(App::Shelf::IptvOrg), App::shelfName(App::Shelf::FreeTv), tr(S::TabRadio)}) fits("나라 창의 제목", tr(S::TitleCountries) + std::string(" · ") + k, Font::Title, 470);
 			fits("the note of a list", tr(S::ChannelCount, 12345) + " · " + tr(S::ListTwins, 12345), Font::Small, 584);

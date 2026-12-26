@@ -124,6 +124,29 @@ Open **START → Search channels**. A keyboard appears on the bottom screen, and
 
 You can also tap the keys, the results and the delete icon.
 
+## Playing the radio on an AirPlay speaker
+
+On the Player screen of a radio station, tap the button above the volume bar, or open **START → Settings → Playback and sound → Sound output**. Choose **AirPlay speaker**, then a speaker from the list. The radio moves there after a few seconds, and the choice is kept for the next time. Choose **This device's speaker** to bring it back.
+
+- The handheld and the speaker must be on the same Wi-Fi.
+- The app volume is the speaker's volume: 100% is as loud as the speaker goes.
+- Only the radio is sent. TV and the menu sounds stay on the handheld.
+- Devices marked **May need a code**, such as an Apple TV, may refuse: entering a code isn't supported yet.
+- If the speaker can't be reached or drops out, the radio goes on from the handheld.
+
+## Bluetooth headphones and speakers
+
+Open **START → Settings → Playback and sound → Sound output** and choose **Bluetooth**. If Bluetooth is off, the app asks and turns it on. It then stays on until you turn it off in the BananaOS settings.
+
+- Paired headphones and speakers come first. To pair a new one, put it in pairing mode and choose it when it appears. This can take up to a minute.
+- Anything nearby may be in the list: what it is only shows after pairing. Names of low energy devices, such as a speaker's side for its phone app, are left out because they can't play music.
+- While one is connected, choosing another asks before switching.
+- To cancel while it is connecting, press A on it again.
+- Radio, TV and the menu sounds all play there.
+- The app volume is the device's own volume, and starts where it already is. The handheld's volume buttons change the same one.
+- Pause on the device stops the station and play starts it again. The skip buttons change the station.
+- **This device's speaker** disconnects it.
+
 ## Sleep timer
 
 Open **START → Settings → Sleep timer** and use ← and → to choose 15, 30, 60, 90 or 120 minutes. When the time is up, the channel stops and both screens turn off. The time left is shown in Settings and next to the moon at the top of the top screen, and both screens let you know one minute before. While a 4:3 channel fills the top screen, look in Settings instead. Press any button or touch the bottom screen to turn the screens back on. Quitting the app or closing the lid cancels the timer.

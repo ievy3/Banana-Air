@@ -27,6 +27,7 @@ namespace ba
 		static bool terminated();
 		SysInfo info();
 		int volumeKey();	// 볼륨 버튼으로 바뀐 기기 음량(0~100). 그사이 바뀌지 않았으면 -1
+		MediaKey mediaKey(bool blue);	// a button of the Bluetooth device, once per press. blue: one is connected
 		void panels(PanelsOff off);
 		static std::string dataFolder();
 		static std::string assetFolder();
@@ -38,6 +39,8 @@ namespace ba
 		int touchFd = -1, minX = 0, maxX = 1, minY = 0, maxY = 1, rawX = 0, rawY = 0, slot = 0;
 		bool rawDown = false, wasDown = false, moved = false, sdlDown = false;
 		std::vector<int> lidFds;
+		int mediaFd = -1;
+		Uint32 mediaAt = 0;
 		PanelsOff nowOff = PanelsOff::None;
 		SysInfo sys;
 		int64_t sysAt = -100000;

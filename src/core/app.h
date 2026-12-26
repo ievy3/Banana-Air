@@ -1,10 +1,12 @@
 // 앱의 상태와 조작. 화면을 그리는 코드와 SDL을 모르고, 시각은 밖에서 받는다.
 #pragma once
+#include "bluetooth.h"
 #include "cue.h"
 #include "fetcher.h"
 #include "layout.h"
 #include "lists.h"
 #include "playback.h"
+#include "receiver.h"
 #include "search.h"
 #include "state.h"
 #include "update.h"
@@ -16,21 +18,24 @@ namespace ba
 {
 	enum class Btn { None, A, B, X, Y, L, R, Up, Down, Left, Right, Start, Select };
 	enum class Screen { List, Player };
-	enum class Modal { None, Menu, Groups, Detail, Settings, Report, Exit, Phone, Delete, Credits, Search, Add, Countries, List, DropList, About, General, Display, Sound };
+	enum class Modal { None, Menu, Groups, Detail, Settings, Report, Exit, Phone, Delete, Credits, Search, Add, Countries, List, DropList, About, General, Display, Sound, Output, Receivers, Blue, BlueOn, BlueSwap };
 	enum class Touch { Down, Move, Up };
 	enum class PanelsOff { None, Bottom, Both };
 	enum class Upd { Off, Idle, Looking, Latest, Found, Loading, Ready, Failed };	// 새 버전. Off는 스스로 바꿀 수 없는 앱
 
 	struct Group { std::string key, name; int count; };	// key는 저장하는 값, name은 화면에 보이는 이름
 
+	enum class MediaKey { None, Play, Pause, Next, Previous };	// the buttons of Bluetooth headphones and speakers
+
 	class App
 	{
 	public:
-		App(IPlayer& player, Storage& storage, IFetcher* fetcher = nullptr, IUpdater* updater = nullptr);	// 없는 것은 쓰지 않는다
+		App(IPlayer& player, Storage& storage, IFetcher* fetcher = nullptr, IUpdater* updater = nullptr, IOutputs* outputs = nullptr, IBluetooth* blue = nullptr);	// 없는 것은 쓰지 않는다
 
 		void start(int64_t now);
 		void button(Btn b, int64_t now, bool again = false);		// again: 누르고 있어서 되풀이된 것
 		void touch(Touch t, int x, int y, int64_t now);	// 아래 화면의 논리 좌표
+		void media(MediaKey k, int64_t now);
 		void tick(int64_t now);
 		void suspend(int64_t now);	// 덮개를 닫거나 절전에서 돌아옴: 연결을 닫고 정지 상태로
 		void shutdown();			// 상태를 저장하고 재생을 닫는다
@@ -43,7 +48,7 @@ namespace ba
 		static constexpr int GeneralRow = 0, DisplayRow = 1, SoundRow = 2, AboutRow = 3;
 		static constexpr Modal SettingsPages[] = {Modal::General, Modal::Display, Modal::Sound, Modal::About};
 		static constexpr int ThemeRow = 0, AccentRow = 1, WavesRow = 2;
-		static constexpr int SoundsRow = 0, SleepRow = 1;
+		static constexpr int SoundsRow = 0, SleepRow = 1, OutputRow = 2;
 		static constexpr int UpdateItem = 0, AutoItem = 1, CreditsItem = 2;	// 업데이트와 크레딧 창의 줄
 		int sleepLeft() const { return sleepShown; }	// 취침 타이머가 끝날 때까지 남은 분. 0이면 꺼져 있다
 		bool sleepSoon() const { return soonUntil > 0; }	// 끝나기 1분 전의 알림. 아래 화면이 꺼져 있을 수 있어 위 화면에도 보인다
@@ -63,13 +68,30 @@ namespace ba
 		bool isCurrent(const Channel& c) const { return pb.hasChannel() && pb.channel().id == c.id; }
 		const Playback& playback() const { return pb; }
 		bool canStep() const;
+		// ---- where the sound goes: this device, an AirPlay speaker (radio only) or Bluetooth (everything)
+		bool canCast() const { return outputs && outputs->usable(); }
+		bool canBlue() const { return blue && blue->usable(); }
+		bool hasOutput() const { return canCast() || canBlue(); }
+		enum class Out { Device, AirPlay, Blue };
+		std::vector<Out> outs() const;			// the rows of the choice
+		Out outNow() const { return canCast() && st.cast ? Out::AirPlay : bt.audio.empty() ? Out::Device : Out::Blue; }	// what is chosen
+		bool onBlue() const { return !bt.audio.empty() && bt.volume >= 0 && plays(); }	// what is heard comes from a Bluetooth device
+		int volume() const { return onBlue() ? bt.volume : st.volume; }		// a Bluetooth device keeps its own
+		const BtDevice& picking() const { return bluePick; }	// what Modal::BlueSwap asks about
+		const BtState& bluetooth() const { return bt; }		// its devices are the rows of the list, then comes the search
+		bool showsOutput() const { return pb.hasChannel() && (canBlue() || (canCast() && pb.channel().kind == Kind::Radio)); }	// the button on the player screen
+		std::string outputName() const;			// what is heard now, also when the speaker was lost
+		const std::vector<Receiver>& receivers() const { return found; }
+		bool foundNone() const { return found.empty() && lateLook; }	// has looked for a while
+		std::function<void(const std::string& what)> onOutput;	// for the log
+
 		bool canFill() const { return pb.hasChannel() && pb.channel().kind == Kind::TV; }
 		int orderIndex() const { countOrder(); return orderAt; }
 		int orderCount() const { countOrder(); return orderN; }
 		Screen screen() const { return scr; }
 		Modal modal() const { return mod; }
 		bool editingSettings() const { return mod == Modal::General || mod == Modal::Display || mod == Modal::Sound; }
-		bool asking() const { return mod == Modal::Exit || mod == Modal::Delete || mod == Modal::DropList; }	// 할지 말지 묻는 창
+		bool asking() const { return mod == Modal::Exit || mod == Modal::Delete || mod == Modal::DropList || mod == Modal::BlueOn || mod == Modal::BlueSwap; }	// 할지 말지 묻는 창
 		int modalCursor() const { return modCur; }
 		int modalTop() const { return modTop; }
 		std::vector<std::string> modalItems() const;	// 검색 결과는 finder()에 있다
@@ -145,7 +167,7 @@ namespace ba
 		const std::string& phone() const { return phoneUrl; }
 
 		// 터치 판정 값
-		enum Hit { HNone = 0, HTab = 100, HNow = 200, HGroup, HControl = 300, HKey = 400, HFoot = 500, HFill = 550, HVolume = 600,
+		enum Hit { HNone = 0, HTab = 100, HNow = 200, HGroup, HControl = 300, HKey = 400, HFoot = 500, HFill = 550, HOutput = 570, HVolume = 600,
 			HModalClose = 700, HDelete = 710, HErase, HLetter = 720, HModal = 1000, HConfirm = 800, HEmpty = 900, HRow = 100000, HStar = 200000 };
 
 	private:
@@ -163,6 +185,10 @@ namespace ba
 		};
 		void pollUpdate(int64_t now);
 		void lookForUpdate(bool asked);
+		void pollOutputs(int64_t now);
+		void setOutput(const Receiver* r, int64_t now);
+		void pollBlue(int64_t now);
+		int outRow(Out o) const;
 		void pressUpdate();
 		void adopt(bool first);				// 파일마다 읽은 결과를 한 목록으로 합친다
 		void follow(const std::unordered_map<std::string, std::string>& was);	// moves saved IDs to the copy of the channel that is shown now
@@ -218,6 +244,20 @@ namespace ba
 		IPlayer& player;
 		IFetcher* fetcher;
 		IUpdater* updater;
+		bool outputFromSettings = false;
+		IOutputs* outputs;
+		IBluetooth* blue;
+		BtState bt;
+		BtDevice bluePick;			// chosen while another one plays: asked first
+		bool mediaStopped = false;	// stopped from there
+		void backToBlue(int64_t now);
+		bool plays() const;			// not on an AirPlay speaker
+		void useBlue(const BtDevice& d);
+		bool blueLooks = false, blueLeft = false;	// blueLeft: the user has sent the sound back here
+		std::vector<Receiver> found;
+		bool looking = false, lateLook = false;
+		bool steered = false;					// the user has moved in the list of speakers
+		int64_t lookSince = 0, seekUntil = 0;	// seekUntil: looks for the chosen speaker, whose address may have changed
 		Playback pb;
 		State st;
 		ParseResult parts[Files];

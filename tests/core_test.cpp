@@ -3,6 +3,7 @@
 #include "core/countries.h"
 #include "core/json.h"
 #include "core/phone.h"
+#include "core/receiver.h"
 #include "core/search.h"
 #include "core/stream.h"
 #include "core/text.h"
@@ -3027,6 +3028,478 @@ static void testSleep()
 	CHECK(f.app->panelsOff() == PanelsOff::Both && f.app->modal() == Modal::None);
 }
 
+// ---- AirPlay: finding speakers and choosing where the sound goes
+
+static std::string dnsName(std::initializer_list<const char*> labels) { std::string s; for (std::string l : labels) s += (char)l.size() + l; return s + '\0'; }
+static std::string be16(int v) { return {(char)(v >> 8), (char)v}; }
+static std::string record(const std::string& name, int type, const std::string& data, int ttl = 120) { return name + be16(type) + be16(1) + be16(0) + be16(ttl) + be16((int)data.size()) + data; }
+static std::string answer(int n, const std::string& records) { return std::string("\0\0\x84\0\0\0", 6) + be16(n) + std::string(4, '\0') + records; }
+
+static void testMdns()
+{
+	MdnsList l;
+	auto take = [&](const std::string& p, int64_t now = 0) { l.take((const uint8_t*)p.data(), p.size(), now); };
+	const std::string service = dnsName({"_airplay", "_tcp", "local"}), full = dnsName({"Mr. Room", "_airplay", "_tcp", "local"}), host = dnsName({"box", "local"});
+	auto txt = [](std::initializer_list<const char*> v) { std::string s; for (std::string x : v) s += (char)x.size() + x; return s; };
+	EQ(l.questions(0).size(), (size_t)1);
+	EQ(l.questions(0)[0], std::string("\0\0\0\0\0\1\0\0\0\0\0\0", 12) + service + be16(12) + be16(1));
+
+	// The answer may come in pieces, and a name may contain a dot. What is missing is asked for
+	take(answer(1, record(service, 12, full)));
+	EQ(l.found().size(), (size_t)0);
+	EQ(l.questions(0).size(), (size_t)2);
+	std::string srv = record(full, 33, be16(0) + be16(0) + be16(7001) + host), info = record(full, 16, txt({"deviceid=AA:BB", "flags=0x4", "model=WiiM Mini", "manufacturer=Linkplay Technology Inc."}));
+	take(answer(2, srv + info));
+	EQ(l.found().size(), (size_t)0);
+	EQ(l.questions(0)[1], std::string("\0\0\0\0\0\1\0\0\0\0\0\0", 12) + host + be16(1) + be16(1));
+	take(answer(1, record(host, 1, std::string("\xC0\0\2\x0A", 4))));
+	EQ(l.found().size(), (size_t)1);
+	Receiver r = l.found()[0];
+	EQ(r.name, std::string("Mr. Room"));
+	EQ(r.id, std::string("AA:BB"));
+	EQ(r.host, std::string("192.0.2.10"));
+	EQ(r.port, 7001);
+	EQ(r.txt, std::string("deviceid=AA:BB flags=0x4 model=WiiM Mini manufacturer=Linkplay Technology Inc."));
+	EQ(r.field("model"), std::string("WiiM Mini"));
+	EQ(r.field("manufacturer"), std::string("Linkplay Technology Inc."));
+	EQ(r.field("id"), std::string(""));
+	EQ(r.model(), std::string("Linkplay WiiM Mini"));
+	CHECK(!r.asksCode());
+	for (const char* t : {"flags=0x18644 model=AppleTV14,1", "flags=0x8", "flags=0x4 pw=true"}) { Receiver x; x.txt = t; CHECK(x.asksCode()); }
+	Receiver tv;
+	tv.txt = "model=AppleTV14,1";
+	EQ(tv.model(), std::string("Apple TV"));
+
+	// A question, other services, and broken packets of every length change nothing. Loops in names end
+	std::string all = answer(3, srv + info + record(host, 1, "\1\2\3\4"));
+	MdnsList other;
+	for (size_t n = 0; n < all.size(); n++) other.take((const uint8_t*)all.data(), n, 0);
+	EQ(other.found().size(), (size_t)0);
+	std::string question = all;
+	question[2] = 0;
+	MdnsList quiet;
+	quiet.take((const uint8_t*)question.data(), question.size(), 0);
+	EQ(quiet.questions(0).size(), (size_t)1);
+	take(answer(1, std::string("\xC0\x0C", 2) + be16(12)));
+	take(answer(1, record(dnsName({"_raop", "_tcp", "local"}), 12, dnsName({"X", "_raop", "_tcp", "local"}))));
+	EQ(l.found().size(), (size_t)1);
+	unsigned seed = 7;
+	for (int i = 0; i < 20000; i++)
+	{
+		std::string p = all;
+		for (int k = 0; k < 4; k++) { seed = seed * 1103515245 + 12345; p[2 + (seed >> 8) % (p.size() - 2)] = (char)(seed >> 20); }
+		MdnsList x;
+		x.take((const uint8_t*)p.data(), p.size(), 0);
+		x.found();
+		x.questions(0);
+	}
+
+	// It says goodbye, or stops answering
+	take(answer(1, record(service, 12, full, 0)));
+	EQ(l.found().size(), (size_t)0);
+	take(all, 1000);
+	EQ(l.found().size(), (size_t)0);		// the name with its capitals comes with the PTR record
+	take(answer(1, record(service, 12, full)), 1000);
+	EQ(l.found().size(), (size_t)1);
+	l.expire(20000);
+	EQ(l.found().size(), (size_t)1);
+	l.expire(22000);
+	EQ(l.found().size(), (size_t)0);
+	for (const char* bad : {"", "-x", "1.2.3", "1.2.3.4.5", "256.1.1.1", "0.1.1.1", "a.b.c.d", "1.2.3.4 "}) CHECK(!validHost(bad));
+}
+
+struct FakeOutputs : IOutputs
+{
+	std::vector<Receiver> list;
+	bool can = true, looking = false, fresh = false, cast = false, moved = false;
+	int looks = 0, chosen = 0;
+	std::string host;
+	CastErr bad = CastErr::None;
+	bool usable() const override { return can; }
+	void look(bool on) override { looking = on; looks += on; }
+	bool poll(std::vector<Receiver>& r) override { if (!fresh || !looking) return false; fresh = false; r = list; return true; }
+	void choose(const Receiver* r, bool now) override { chosen++; moved = now; host = r ? r->host : ""; if (now) cast = r; }
+	bool casting() const override { return cast; }
+	CastErr trouble() override { CastErr e = bad; bad = CastErr::None; return e; }
+	void answer(std::initializer_list<const char*> names)
+	{
+		list.clear();
+		for (const char* n : names) { Receiver r; r.id = std::string("id-") + n; r.name = n; r.host = "10.0.0." + std::to_string(n[0]); r.txt = "flags=0x4"; list.push_back(r); }
+		fresh = true;
+	}
+};
+
+struct FakeBluetooth : IBluetooth
+{
+	BtState s;
+	std::deque<BtEvent> events;
+	bool fresh = false, looking = false;
+	int searches = 0, ons = 0, leaves = 0, stops = 0;
+	std::string used;
+	bool usable() const override { return true; }
+	void look(bool on) override { looking = on; }
+	void search() override { searches++; }
+	void stop() override { stops++; }
+	void setVolume(int v) override { s.volume = v; }
+	void turnOn() override { ons++; s.starting = true; }
+	void use(const BtDevice& d) override { used = d.mac; s.busy = d.mac; }
+	void leave() override { leaves++; }
+	bool poll(BtState& o) override { if (!fresh) return false; fresh = false; o = s; return true; }
+	bool done(BtEvent& e) override { if (events.empty()) return false; e = events.front(); events.pop_front(); return true; }
+	void devices(const std::string& lines) { s.devices = parseBtDevices(lines); fresh = true; }
+};
+
+static void testBluetooth()
+{
+	const std::string a = "AA:BB:CC:DD:EE:01", b = "AA:BB:CC:DD:EE:02";
+	auto v = parseBtDevices("junk\n" + b + "\t0\t0\tother\tZed\n" + a + "\t1\t0\taudio\tXM4\r\nAA:BB:CC:DD:EE:03\t1\t1\tgamepad\tPad\n" + b + "\t0\t0\tother\tTwice\nAA:BB:CC:DD:EE:0;\t0\t0\tother\tBad\n");
+	EQ(v.size(), (size_t)2);
+	CHECK(v[0].mac == a && v[0].name == "XM4" && v[0].paired && v[1].name == "Zed" && !v[1].paired);
+	// A speaker's low energy side: linked, but it can't play. Only a paired one counts as connected
+	const std::string objects = "   object path \"/org/bluez/hci0/dev_1\"\n dict entry(\n string \"Address\"\n variant   string \"" + a + "\"\n )\n dict entry(\n string \"AddressType\"\n variant   string \"random\"\n )\n"
+		" dict entry(\n string \"Address\"\n variant   string \"" + b + "\"\n )\n dict entry(\n string \"AddressType\"\n variant   string \"public\"\n )\n string \"Name\"\n variant  string \"random\"\n";
+	auto silent = silentAddresses(objects);
+	CHECK(silent.size() == 1 && silent.count(a) && silentAddresses("").empty());
+	v = parseBtDevices(a + "\t0\t1\tother\tOB-4 LE\n" + b + "\t0\t1\tother\tOB-4\n", silent);
+	CHECK(v.size() == 1 && v[0].name == "OB-4" && !v[0].connected);
+	EQ(parseBtDevices(a + "\t1\t1\taudio\tXM4\n", silent).size(), (size_t)1);
+
+	const std::string sound = "object path \"/org/bluez/hci0/dev_AA_BB_CC_DD_EE_01\"\n string \"Volume\"\n variant uint16 9\n object path \"/org/bluez/hci0/dev_AA_BB_CC_DD_EE_01/sep1/fd0\"\n string \"Device\"\n variant object path \"/x\"\n string \"Volume\"\n variant    uint16 31\n";
+	CHECK(ownVolume(sound, a) == 31 && ownVolume(sound, b) == -1 && ownVolume("", a) == -1);
+
+	const std::string conf = "# bluetooth: on or off\naccent = blue\n bluetooth = off\nbt_audio = latency\nbluetooth=off\n";
+	EQ(settingOf(conf, "bluetooth"), std::string("off"));
+	EQ(withSetting(conf, "bluetooth", "on"), std::string("# bluetooth: on or off\naccent = blue\nbluetooth = on\nbt_audio = latency\n"));
+	EQ(withSetting("", "bluetooth", "on"), std::string("bluetooth = on\n"));
+
+	Fixture f;
+	FakeOutputs out;
+	FakeBluetooth bt;
+	auto launch = [&](IOutputs* o) { f.app.reset(new App(f.player, f.storage, &f.net, &f.upd, o, &bt)); f.app->lookAtStart = false; f.app->start(f.now); };
+	launch(&out);
+	f.press({Btn::A});			// TV has the button too
+	f.playing();
+	CHECK(f.app->playback().channel().kind == Kind::TV && f.app->showsOutput());
+	size_t opened = f.player.opened.size();
+	f.tapRect(lay::output);
+	EQ(f.app->modalCount(), 3);
+
+	// It is off: asked first, and "Cancel" changes nothing
+	f.press({Btn::Down, Btn::Down, Btn::A});
+	CHECK(f.app->modal() == Modal::BlueOn && f.app->modalCursor() == 0 && !bt.ons);
+	f.press({Btn::A});
+	CHECK(f.app->modal() == Modal::Output && f.app->modalCursor() == 2 && !bt.ons);
+	f.press({Btn::A, Btn::Right, Btn::A});
+	f.run(100);
+	CHECK(f.app->modal() == Modal::Blue && bt.ons == 1 && bt.looking);
+	f.press({Btn::A});
+	CHECK(!bt.searches);		// still turning on
+	bt.s.starting = false;
+	bt.fresh = true;
+	bt.events.push_back({BtErr::Off, ""});
+	f.run(50);
+	CHECK(f.app->modal() == Modal::Output);
+	EQ(f.app->toast(), std::string(tr(S::BlueCantOn)));
+
+	// On: the list, whose cursor waits at the top until the user moves
+	bt.s.on = true;
+	bt.fresh = true;
+	f.run(50);
+	f.press({Btn::A});
+	f.run(50);
+	CHECK(f.app->modal() == Modal::Blue && f.app->modalCount() == 1);
+	f.press({Btn::A});
+	EQ(bt.searches, 1);
+	bt.devices(b + "\t0\t0\tother\tZed\n");
+	f.run(50);
+	EQ(f.app->modalCursor(), 1);		// on the search row, where the user pressed A
+	f.press({Btn::Up});
+	bt.devices(b + "\t0\t0\tother\tZed\n" + a + "\t1\t0\taudio\tXM4\n");
+	f.run(50);
+	EQ(f.app->modalCursor(), 1);		// still Zed
+	f.press({Btn::A, Btn::Up, Btn::A});
+	EQ(bt.used, b);						// one at a time
+	bt.s.busy.clear();
+	bt.fresh = true;
+	bt.events.push_back({BtErr::Pair, "Zed"});
+	f.run(50);
+	CHECK(f.app->modal() == Modal::Blue);
+	EQ(f.app->toast(), tr(S::BlueCantPair, "Zed"));
+	f.press({Btn::A});
+	EQ(bt.used, a);
+	bt.s.busy.clear();
+	bt.s.audio = a;
+	bt.s.audioName = "XM4";
+	bt.devices(a + "\t1\t1\taudio\tXM4\n");
+	bt.events.push_back({BtErr::None, "XM4"});
+	f.run(50);
+	f.run(50);
+	CHECK(f.app->modal() == Modal::None && f.st() == PlayState::Playing && f.player.opened.size() == opened && !bt.looking);
+	EQ(f.app->outputName(), std::string("XM4"));
+	CHECK(f.app->outNow() == App::Out::Blue);
+
+	// Lost by itself: said. Sent back by the user: only that
+	bt.s.audio = bt.s.audioName = "";
+	bt.fresh = true;
+	f.run(50);
+	EQ(f.app->toast(), tr(S::BlueLost, "XM4"));
+	EQ(f.app->outputName(), std::string(tr(S::OutDevice)));
+	bt.s.audio = a;
+	bt.s.audioName = "XM4";
+	bt.fresh = true;
+	f.run(50);
+	f.tapRect(lay::output);
+	EQ(f.app->modalCursor(), 2);
+	f.press({Btn::Up, Btn::Up, Btn::A});
+	CHECK(bt.leaves == 1 && f.app->modal() == Modal::None);
+	bt.s.audio = bt.s.audioName = "";
+	bt.fresh = true;
+	f.run(50);
+	EQ(f.app->toast(), std::string(tr(S::OutHere)));
+
+	// From AirPlay to Bluetooth: the speaker is left only once the headphones play
+	f.press({Btn::Select, Btn::R, Btn::A});
+	f.playing();
+	f.tapRect(lay::output);
+	f.press({Btn::Down, Btn::A});
+	f.run(50);
+	out.answer({"Office"});
+	f.run(50);
+	f.press({Btn::A});
+	CHECK(f.app->state().cast && out.cast);
+	f.tapRect(lay::output);
+	f.press({Btn::Down, Btn::A});
+	f.run(50);
+	f.press({Btn::Down, Btn::Up, Btn::A});
+	EQ(bt.used, a);
+	CHECK(f.app->state().cast);
+	bt.s.busy.clear();
+	bt.s.audio = a;
+	bt.s.audioName = "XM4";
+	bt.fresh = true;
+	bt.events.push_back({BtErr::None, "XM4"});
+	f.run(50);
+	CHECK(!f.app->state().cast && !out.cast && out.moved);
+	EQ(f.app->outputName(), std::string("XM4"));
+
+	// The device has a volume of its own; this one's stays as it was
+	int mine = f.app->state().volume;
+	bt.s.volume = 24;
+	bt.fresh = true;
+	f.run(50);
+	CHECK(f.app->onBlue() && f.app->volume() == 24 && f.player.volume == mine);
+	f.press({Btn::Right});
+	CHECK(bt.s.volume == 29 && f.app->volume() == 29 && f.app->state().volume == mine && f.player.volume == mine);
+	f.app->showVolume(true, 50, f.now);		// the handheld's buttons
+	EQ(f.app->volume(), 50);
+
+	// Its buttons: pause stops, play brings it back, whichever of the two it sends
+	f.playing();
+	f.app->media(MediaKey::Pause, f.now);
+	CHECK(f.st() == PlayState::Stopped);
+	f.app->media(MediaKey::Pause, f.now);
+	CHECK(f.st() != PlayState::Stopped);
+	f.playing();
+	f.app->media(MediaKey::Play, f.now);
+	CHECK(f.st() == PlayState::Stopped);
+	f.app->media(MediaKey::Play, f.now);
+	f.playing();
+	f.press({Btn::A});
+	CHECK(f.st() == PlayState::Stopped);
+	f.app->media(MediaKey::Play, f.now);
+	f.playing();
+	const std::string was = f.app->playback().channel().id;
+	f.app->media(MediaKey::Next, f.now);
+	CHECK(f.app->playback().channel().id != was || !f.app->canStep());
+	f.app->media(MediaKey::Previous, f.now);
+	EQ(f.app->playback().channel().id, was);
+	f.playing();
+	const std::string other = bt.s.audio;
+	bt.s.audio.clear();
+	bt.fresh = true;
+	f.run(50);
+	EQ(f.app->volume(), mine);
+	bt.s.audio = other;
+	bt.fresh = true;
+	f.run(50);
+
+	// Another one while this one plays: asked first, and "Cancel" and B go back to the list without a word to it
+	bt.used.clear();
+	bt.devices(a + "\t1\t1\taudio\tXM4\n" + b + "\t0\t0\tother\tZed\n");
+	f.tapRect(lay::output);
+	f.press({Btn::A});
+	f.run(50);
+	f.press({Btn::Down, Btn::A});
+	CHECK(f.app->modal() == Modal::BlueSwap && f.app->modalCursor() == 0 && f.app->picking().name == "Zed" && bt.looking);
+	f.press({Btn::A});
+	CHECK(f.app->modal() == Modal::Blue && f.app->modalCursor() == 1 && bt.used.empty());
+	f.press({Btn::A, Btn::B});
+	CHECK(f.app->modal() == Modal::Blue && f.app->modalCursor() == 1 && bt.used.empty());
+	f.press({Btn::A, Btn::Right, Btn::A});
+	CHECK(f.app->modal() == Modal::Blue && bt.used == b && f.app->bluetooth().busy == b);
+	f.press({Btn::Up, Btn::A});
+	CHECK(!bt.stops);				// another row does nothing meanwhile
+	f.press({Btn::Down, Btn::A, Btn::A});
+	CHECK(bt.stops == 1 && f.app->bluetooth().stopping);	// its own row gives up, once
+	bt.events.push_back({BtErr::Stopped, ""});
+	bt.s.busy.clear();
+	bt.fresh = true;
+	f.run(50);
+	EQ(f.app->toast(), std::string(tr(S::Cancelled)));
+	bt.used.clear();
+	f.press({Btn::Up, Btn::A});
+	CHECK(f.app->modal() == Modal::Blue && bt.used == a);		// the one that plays: nothing to ask
+	bt.s.busy.clear();
+	bt.fresh = true;
+
+	// Bluetooth works without the AirPlay sender.
+	launch(nullptr);
+	f.press({Btn::Start});
+	EQ(f.app->modalCount(), lay::ModalRows);
+	f.press({Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::A});
+	CHECK(f.app->modal() == Modal::Sound && f.app->modalCount() == 3);
+	f.press({Btn::Down, Btn::Down, Btn::A});
+	CHECK(f.app->modal() == Modal::Output && f.app->modalCount() == 2);
+	f.tapRect(lay::modalClose());
+	CHECK(f.app->modal() == Modal::Sound && f.app->modalCursor() == App::OutputRow);
+	f.press({Btn::Left, Btn::Right});
+	CHECK(f.app->modal() == Modal::Sound && f.app->modalCursor() == App::OutputRow);
+	f.tapRect(lay::modalRow(App::OutputRow));
+	CHECK(f.app->modal() == Modal::Output);
+	f.press({Btn::B, Btn::B});
+	CHECK(f.app->modal() == Modal::Settings && f.app->modalCursor() == App::SoundRow);
+}
+
+static void testOutput()
+{
+	Fixture f;
+	FakeOutputs out;
+	auto launch = [&] { f.app.reset(new App(f.player, f.storage, &f.net, &f.upd, &out)); f.app->lookAtStart = false; f.app->start(f.now); };
+	launch();
+	CHECK(f.app->canCast() && !f.app->showsOutput());
+	f.press({Btn::R, Btn::A});
+	f.playing();
+	CHECK(f.app->screen() == Screen::Player && f.app->showsOutput());
+	EQ(f.app->outputName(), std::string(tr(S::OutDevice)));
+	size_t opened = f.player.opened.size();
+
+	// The button on the screen, the two choices, then the list. It looks only while the list is open
+	f.tapRect(lay::output);
+	CHECK(f.app->modal() == Modal::Output && f.app->modalCursor() == 0 && !out.looking);
+	EQ(f.app->modalCount(), 2);
+	f.press({Btn::Down, Btn::A});
+	f.run(100);
+	CHECK(f.app->modal() == Modal::Receivers && out.looking && !f.app->foundNone());
+	f.press({Btn::A, Btn::Down, Btn::Up, Btn::Left, Btn::Right});		// nothing to choose yet
+	CHECK(f.app->modal() == Modal::Receivers && f.app->modalCursor() == 0 && out.chosen == 0);
+	f.run(6000);
+	CHECK(f.app->foundNone());
+	out.answer({"Office"});
+	f.run(100);
+	out.answer({"Kitchen", "Office"});		// Office answered first, but the cursor waits at the top
+	f.run(100);
+	EQ(f.app->modalCursor(), 0);
+	EQ(f.app->modalCount(), 2);
+	CHECK(!f.app->foundNone());
+	f.press({Btn::Down});
+	// Another speaker appears above while a finger is down: the cursor stays on Office and the touch doesn't choose Bath
+	Rect row = lay::modalRow(1);
+	f.app->touch(Touch::Down, row.x + 40, row.y + 20, f.now += 50);
+	out.answer({"Bath", "Kitchen", "Office"});
+	f.run(100);
+	f.app->touch(Touch::Up, row.x + 40, row.y + 20, f.now += 50);
+	EQ(f.app->modalCursor(), 2);
+	EQ(out.chosen, 0);
+	f.press({Btn::A});
+	f.run(100);
+	CHECK(f.app->modal() == Modal::None && f.app->screen() == Screen::Player && !out.looking);
+	CHECK(out.cast && out.moved && out.host == "10.0.0.79");
+	EQ(f.app->outputName(), std::string("Office"));
+	CHECK(f.st() == PlayState::Playing && f.player.opened.size() == opened);		// the station itself goes on
+	CHECK(!f.app->toast().empty());
+
+	// Kept for the next start, which looks for the speaker once more because its address may have changed
+	f.run(1500);
+	out = FakeOutputs();
+	launch();
+	CHECK(f.app->state().cast && out.host == "10.0.0.79" && !out.moved);
+	f.run(100);
+	CHECK(out.looking);
+	out.answer({"Office"});
+	out.list[0].host = "10.0.0.200";
+	f.run(100);
+	CHECK(!out.looking && out.host == "10.0.0.200" && !out.moved);
+	EQ(f.app->state().speaker.host, std::string("10.0.0.200"));
+
+	// The speaker is lost: say so, and show where the sound is now. The choice stays for the next station
+	f.press({Btn::A});
+	out.cast = true;
+	f.playing();
+	EQ(f.app->outputName(), std::string("Office"));
+	f.progress(6000);
+	out.cast = false;
+	out.bad = CastErr::Lost;
+	f.run(50);
+	EQ(f.app->toast(), tr(S::OutLost, "Office"));
+	EQ(f.app->outputName(), std::string(tr(S::OutDevice)));
+	CHECK(f.app->state().cast && out.looking);
+	out.bad = CastErr::Code;
+	f.run(50);
+	EQ(f.app->toast(), tr(S::OutCodeLost, "Office"));
+	f.run(16000);
+	CHECK(!out.looking);
+
+	// From the menu, and back to this device. B goes back one step at a time
+	f.press({Btn::Start});
+	EQ(f.app->modalCount(), lay::ModalRows);
+	EQ(f.app->modalRows(), lay::ModalRows);		// still seen at once
+	f.tapRect(lay::modalRow(6));
+	CHECK(f.app->modal() == Modal::Exit);
+	f.press({Btn::B, Btn::Start});
+	f.press({Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A, Btn::Down, Btn::Down, Btn::A});
+	CHECK(f.app->modal() == Modal::Sound && f.app->modalCount() == 3);
+	f.press({Btn::Down, Btn::Down, Btn::A});
+	CHECK(f.app->modal() == Modal::Output && f.app->modalCursor() == 1);
+	f.press({Btn::A});
+	out.answer({"Attic"});
+	f.run(100);
+	out.answer({"Attic", "Office"});
+	f.run(100);
+	EQ(f.app->modalCursor(), 1);		// the chosen one
+	f.press({Btn::B});
+	CHECK(f.app->modal() == Modal::Output && f.app->modalCursor() == 1);
+	f.press({Btn::Up, Btn::A});
+	CHECK(f.app->modal() == Modal::None && !f.app->state().cast && !out.cast && out.moved);
+	EQ(f.app->state().speaker.name, std::string("Office"));
+	int before = out.chosen;
+	f.tapRect(lay::output);
+	f.press({Btn::A});
+	EQ(out.chosen, before);		// it was this device already
+	f.press({Btn::Start, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::Down, Btn::A});
+	CHECK(f.app->modal() == Modal::Exit);
+	f.press({Btn::B});
+
+	// No button for TV, whose sound stays here, and nothing at all without the sender program
+	f.press({Btn::Select, Btn::L, Btn::A});
+	f.playing();
+	CHECK(f.app->playback().channel().kind == Kind::TV && !f.app->showsOutput());
+	f.tapRect(lay::output);
+	CHECK(f.app->modal() == Modal::None);
+	out.can = false;
+	launch();
+	f.press({Btn::Start});
+	EQ(f.app->modalCount(), 7);
+	CHECK(!f.app->canCast());
+	f.tapRect(lay::modalRow(4));
+	f.tapRect(lay::modalRow(App::SoundRow));
+	CHECK(f.app->modal() == Modal::Sound && f.app->modalCount() == 2);
+
+	// A damaged or edited address is not used
+	State s;
+	CHECK(State::fromJson("{\"version\":1,\"airplay\":{\"on\":true,\"id\":\"a\",\"name\":\"b\",\"host\":\"--dacp\",\"port\":7000}}", s) && !s.cast && s.speaker.id.empty());
+	CHECK(State::fromJson("{\"version\":1,\"airplay\":{\"on\":true,\"id\":\"a\",\"name\":\"b\",\"host\":\"10.0.0.1\",\"port\":7000}}", s) && s.cast);
+}
+
 int main()
 {
 	testStream();
@@ -3068,6 +3541,9 @@ int main()
 	testListMeanwhile();
 	testBigList();
 	testSuspendAndScreenOff();
+	testMdns();
+	testOutput();
+	testBluetooth();
 	printf("%d개 확인, %d개 실패\n", checks, fails);
 	return fails ? 1 : 0;
 }

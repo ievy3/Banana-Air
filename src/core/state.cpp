@@ -33,6 +33,8 @@ namespace ba
 		j.set("version", 1).set("favorites", list(favorites)).set("recent", list(recent)).set("last", last);
 		j.set("tab", tabKeys[(int)tab]).set("tabs", t);
 		j.set("settings", Json::object().set("language", langKey(lang)).set("startTab", startTab < 0 ? "last" : tabKeys[startTab]).set("waves", waves).set("fill", fill).set("updates", updates).set("volume", volume).set("menuSounds", menuSounds).set("theme", themeKey(theme)).set("systemAccent", systemAccent));
+		if (!speaker.id.empty())
+			j.set("airplay", Json::object().set("on", cast).set("id", speaker.id).set("name", speaker.name).set("host", speaker.host).set("port", speaker.port).set("txt", speaker.txt));
 		return j.dump() + "\n";
 	}
 
@@ -71,6 +73,14 @@ namespace ba
 		s.volume = std::min(100, std::max(0, set["volume"].num(60)));
 		s.menuSounds = std::min(100, std::max(0, set["menuSounds"].num(60)));
 		for (int i = 0; i < ThemeCount; i++) if (set["theme"].str() == themeKey((ThemeId)i)) s.theme = (ThemeId)i;	// 모르는 값은 기본 테마
+		const Json& air = j["airplay"];
+		Receiver r;
+		r.id = air["id"].str();
+		r.name = air["name"].str();
+		r.host = air["host"].str();
+		r.txt = air["txt"].str();
+		r.port = air["port"].num(0);
+		if (!r.id.empty() && !r.name.empty() && validHost(r.host) && r.port > 0 && r.port < 65536) { s.speaker = r; s.cast = air["on"].boolean(false); }
 		out = s;
 		return true;
 	}
