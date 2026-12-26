@@ -110,6 +110,10 @@ BananaOS가 설치된 RG DS나 RG DS Plus와 Wi-Fi, 카드의 빈 공간 40MB쯤
 
 ## 라이선스와 크레딧
 
-[Noctil Patchworks (@ievy3)](https://github.com/ievy3)가 만들었고 [MIT 라이선스](LICENSE)입니다. 저작권과 라이선스 표시를 남기면 누구나 쓰고, 고치고, 나눠 줄 수 있습니다.
+[Noctil Patchworks (@ievy3)](https://github.com/ievy3)가 개발한 Banana Air의 자체 코드는 [MIT 라이선스](LICENSE)로 배포됩니다. 저작권과 라이선스 표시를 남기면 누구나 코드를 쓰고, 고치고, 나눠 줄 수 있습니다.
 
-FFmpeg(LGPL 3.0 이상), 별도 프로그램인 cliairplay(GPL 3.0), projectM(LGPL 2.1), 여러 작가의 MilkDrop 프리셋, Mbed TLS(Apache 2.0), QR 코드 생성 라이브러리(MIT), Unicode CLDR의 나라 이름(Unicode License v3)과 갈무리, Fusion Pixel, Noto Sans CJK KR 글꼴(SIL Open Font License 1.1)이 들어 있습니다. 각각의 라이선스를 따르며 [포함된 라이브러리와 글꼴](packaging/licenses/NOTICE.txt)에 적었습니다.
+FFmpeg(LGPL 3.0 이상), 별도 프로그램인 cliairplay(GPL 3.0), projectM(LGPL 2.1), Mbed TLS(Apache 2.0), QR 코드 생성 라이브러리(MIT), Unicode CLDR의 나라 이름(Unicode License v3)과 갈무리, Fusion Pixel, Noto Sans CJK KR 글꼴(SIL Open Font License 1.1)이 들어 있습니다. 각각의 라이선스는 [포함된 라이브러리와 글꼴](packaging/licenses/NOTICE.txt)에 적었습니다.
+
+**MilkDrop 프리셋** 24개는 원본 그대로 포함했으며 저작권은 각 권리자에게 있습니다. Banana Air의 MIT 라이선스와 projectM의 LGPL은 프리셋에 적용되지 않습니다. 개별 프리셋의 재배포 허가 여부는 확인되지 않았습니다. 출처와 제작자 표기는 [프리셋 고지문](packaging/licenses/NOTICE.txt)에서 확인할 수 있습니다.
+
+권리자나 대리인은 [GitHub 이슈로 삭제 또는 제작자 표기 정정을 요청](https://github.com/ievy3/Banana-Air/issues/new)할 수 있습니다. 파일명, 작품과의 관계, 요청 사항을 적어 주세요. 이슈는 공개되므로 개인정보는 적지 마세요. 권리자가 삭제를 요청하면 해당 프리셋을 즉시 제외합니다.

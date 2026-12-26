@@ -182,4 +182,8 @@ To remove your channel files and favorites as well, delete `banana/air` too.
 
 Banana Air is made by [Noctil Patchworks (@ievy3)](https://github.com/ievy3). To see the app version and the libraries and fonts it includes, choose **START → Settings → Updates and credits → Credits**.
 
-Banana Air is under the MIT License: anyone may use, change and share it, as long as the copyright and license notice stays with it. The libraries and fonts it includes keep their own licenses. The full texts and the list are in the `licenses` folder of the installed app.
+Banana Air's original code is available under the MIT License. Keep the copyright and license notice when sharing the code. The included libraries and fonts have their own licenses in the installed app's `licenses` folder.
+
+**MilkDrop presets.** The 24 unmodified presets belong to their respective rights holders. Neither Banana Air's MIT license nor projectM's LGPL covers them. We could not verify redistribution permission for each file. See `licenses/NOTICE.txt` for sources and credits.
+
+Rights holders or their representatives can [request removal or a credit correction](https://github.com/ievy3/Banana-Air/issues/new). Include the filename, your connection to the work and the requested action. Issues are public, so omit personal information. We will promptly remove a preset at its rights holder's request.

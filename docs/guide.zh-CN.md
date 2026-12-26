@@ -182,4 +182,8 @@ https://example.invalid/live/index.m3u8
 
 Banana Air 由 [Noctil Patchworks (@ievy3)](https://github.com/ievy3) 制作。应用版本以及内含的库和字体可在 **START → 设置 → 更新与鸣谢 → 鸣谢** 中查看。
 
-Banana Air 采用 MIT 许可证。只要保留版权声明和许可声明，任何人都可以使用、修改和分发。内含的库和字体各自遵循自己的许可证。许可证全文和清单在安装文件夹的 `licenses` 中。
+Banana Air 的原创代码采用 MIT 许可证。分发代码时请保留版权声明和许可声明。内含的库和字体各自遵循自己的许可证，全文在安装目录的 `licenses` 文件夹中。
+
+**MilkDrop 预设**共 24 个，均保留原始文件，版权归各自的权利人所有。Banana Air 的 MIT 许可证和 projectM 的 LGPL 均不适用于这些预设。我们未能逐一确认各预设的再分发授权。来源和署名详见安装目录中的 `licenses/NOTICE.txt`。
+
+权利人或其代理人可[通过 GitHub 议题申请移除预设或更正署名](https://github.com/ievy3/Banana-Air/issues/new)。请提供文件名、您与作品的关系及具体请求。议题公开可见，请勿填写个人信息。收到权利人的移除请求后，我们会立即移除相应的预设。

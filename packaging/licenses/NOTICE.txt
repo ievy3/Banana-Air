@@ -1,9 +1,9 @@
 Banana Air is made by Noctil Patchworks (ievy3).
   Copyright (c) 2026 Noctil Patchworks (ievy3). MIT License
   Banana-Air-LICENSE.txt
-  This covers what was made for Banana Air. Everything listed below keeps its own license.
+  The MIT license covers original Banana Air work. Third-party materials are listed below.
 
-Third-party software and fonts included in Banana Air
+Third-party software, presets and fonts included in Banana Air
 
 FFmpeg 7.1.3 (lib/libavformat, libavcodec, libavutil, libswresample, libswscale)
   GNU LGPL version 3 or later. Built without the GPL parts (--enable-version3, no --enable-gpl).
@@ -31,9 +31,57 @@ projectM 4.1.8 (lib/libprojectM-4)
   It plays presets made for MilkDrop by Ryan Geiss. The change is in projectM-changes.patch, the build script in FFmpeg-build.sh.
   This is a shared library: you can build your own file with the same name and replace it in the lib folder.
   projectM-LICENSE.txt
-  The MilkDrop presets in share/presets are unmodified. Each belongs to the authors named in its file name.
-  They were released freely, without a specific license.
-  They come from https://github.com/projectM-visualizer/presets-cream-of-the-crop and presets-milkdrop-original
+
+MilkDrop radio presets (assets/presets in the repository, share/presets in the app)
+  Copyright remains with the respective rights holders. The 24 files retain their
+  original names, author and remix credits, and contents. Neither Banana Air's
+  MIT license nor projectM's LGPL covers these presets. We could not verify
+  redistribution permission for each file. We make no claim that the presets
+  are in the public domain.
+
+  Removal and credit requests
+  Rights holders or their representatives can open a GitHub issue at
+  https://github.com/ievy3/Banana-Air/issues/new
+  Please give the filename, your connection to the work and the requested action.
+  A public link to the original work helps. Issues are public, so please omit
+  private contact details and identity documents. We will promptly remove a
+  preset at its rights holder's request and exclude it from future releases.
+
+  The paths below identify the source files at the linked revisions.
+
+  Original MilkDrop Preset Pack (19 files)
+  https://github.com/projectM-visualizer/presets-milkdrop-original/tree/e03b83e3338d8f1ed6cbcf908c719f249ef24288
+    Milkdrop-Original/Aderrasi - Contortion (Escher's Tunnel Mix).milk
+    Milkdrop-Original/Aderrasi - See.milk
+    Milkdrop-Original/Eo.S. + Geiss - sarc c_Phats Zoom Mix Reflecto.milk
+    Milkdrop-Original/Geiss - Reaction Diffusion 3 (Lichen Mix).milk
+    Milkdrop-Original/Phat_Zylot_Eo.S. rainbow bubble_mid3-flash.milk
+    Milkdrop-Original/Phat_Zylot_Eo.S. spiral_faces_v2.milk
+    Milkdrop-Original/Phat_remix_Eo.S. - zion square_mix.milk
+    Milkdrop-Original/Reenen Geiss - Triple Feedback_phat_edit.milk
+    Milkdrop-Original/Rocke - Cold Love (Tei Zwaa).milk
+    Milkdrop-Original/Rovastar & Krash - Cerebral Demons (Beat Pulse Mix).milk
+    Milkdrop-Original/Rovastar - Hallucinogenic Pyramids (Beat Time Mix).milk
+    Milkdrop-Original/Rovastar - Inner Thoughts (Frantic Thoughts Mix).milk
+    Milkdrop-Original/Rovastar - VooV's Light Pattern.milk
+    Milkdrop-Original/Rozzor & Unchained - Scientifically Shapely.milk
+    Milkdrop-Original/Unchained - Beat Demo (Demonology Mix).milk
+    Milkdrop-Original/Unchained - Rewop.milk
+    Milkdrop-Original/fiShbRaiN - psychotic meltdown.milk
+    Milkdrop-Original/martin - first try.milk
+    Milkdrop-Original/yin - 140 - Ohm to the stars.milk
+
+  Cream of the Crop pack curated by ISOSCELES (5 files)
+  https://www.patreon.com/posts/pack-nestdrop-91682111
+  https://github.com/projectM-visualizer/presets-cream-of-the-crop/tree/0180df21f5e0bd39b9060cc5de420ed2f1f9e509
+  Upstream licensing note and curator's clarification
+  https://github.com/projectM-visualizer/presets-cream-of-the-crop/blob/0180df21f5e0bd39b9060cc5de420ed2f1f9e509/LICENSE.md
+  https://github.com/projectM-visualizer/presets-cream-of-the-crop/issues/8#issuecomment-6132611267
+    Geometric/Wire Cube Trace/EoS - cubetrace demon_Phat_edit_3.milk
+    Fractal/Pointy/Fvese-snowflakelike2.milk
+    Fractal/Nested Dancer/ORB - Mental jellyfish.milk
+    Fractal/Lattice Mirror/beta106i - Eruption (Organic Lattice).milk
+    Dancer/Aurora/shifter - urchin kali echos.milk
 
 Galmuri 2.40.4 (share/fonts)
   Copyright (c) 2019-2025 Lee Minseo. SIL Open Font License 1.1

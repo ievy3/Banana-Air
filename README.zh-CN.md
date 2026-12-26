@@ -110,6 +110,10 @@
 
 ## 许可证与鸣谢
 
-Banana Air 由 [Noctil Patchworks (@ievy3)](https://github.com/ievy3) 制作，采用 [MIT 许可证](LICENSE)。只要保留版权声明和许可声明，任何人都可以使用、修改和分发。
+[Noctil Patchworks (@ievy3)](https://github.com/ievy3) 开发的 Banana Air 原创代码采用 [MIT 许可证](LICENSE)。只要保留版权声明和许可声明，任何人都可以使用、修改和分发这些代码。
 
-应用包含 FFmpeg（LGPL 3.0 或更高版本）、独立程序 cliairplay（GPL 3.0）、projectM（LGPL 2.1）、各位作者的 MilkDrop 预设、Mbed TLS（Apache 2.0）、二维码生成库（MIT）、Unicode CLDR 的国家/地区名称（Unicode License v3），以及 Galmuri、Fusion Pixel 和 Noto Sans CJK KR 字体（SIL Open Font License 1.1）。它们各自遵循自己的许可证，详见[内含的库和字体](packaging/licenses/NOTICE.txt)。
+应用包含 FFmpeg（LGPL 3.0 或更高版本）、独立程序 cliairplay（GPL 3.0）、projectM（LGPL 2.1）、Mbed TLS（Apache 2.0）、二维码生成库（MIT）、Unicode CLDR 的国家/地区名称（Unicode License v3），以及 Galmuri、Fusion Pixel 和 Noto Sans CJK KR 字体（SIL Open Font License 1.1）。各项许可证详见[内含的库和字体](packaging/licenses/NOTICE.txt)。
+
+**MilkDrop 预设**共 24 个，均保留原始文件，版权归各自的权利人所有。Banana Air 的 MIT 许可证和 projectM 的 LGPL 均不适用于这些预设。我们未能逐一确认各预设的再分发授权。来源和署名详见[预设声明](packaging/licenses/NOTICE.txt)。
+
+权利人或其代理人可[通过 GitHub 议题申请移除预设或更正署名](https://github.com/ievy3/Banana-Air/issues/new)。请提供文件名、您与作品的关系及具体请求。议题公开可见，请勿填写个人信息。收到权利人的移除请求后，我们会立即移除相应的预设。

@@ -108,6 +108,10 @@ Something doesn't work? Please [open an issue](https://github.com/ievy3/Banana-A
 
 ## License and credits
 
-Banana Air is made by [Noctil Patchworks (@ievy3)](https://github.com/ievy3) and is under the [MIT License](LICENSE). You may use, change and share it as long as the copyright and license notice stays with it.
+[Noctil Patchworks (@ievy3)](https://github.com/ievy3) releases Banana Air's original code under the [MIT License](LICENSE). You may use, change and share the code as long as you keep the copyright and license notice.
 
-It includes FFmpeg (LGPL 3.0 or later), cliairplay as a separate program (GPL 3.0), projectM (LGPL 2.1), MilkDrop presets by their authors, Mbed TLS (Apache 2.0), a QR code generator (MIT), country names from Unicode CLDR (Unicode License v3), and the fonts Galmuri, Fusion Pixel and Noto Sans CJK KR (SIL Open Font License 1.1). Each keeps its own license: see the [list of included software and fonts](packaging/licenses/NOTICE.txt).
+It includes FFmpeg (LGPL 3.0 or later), cliairplay as a separate program (GPL 3.0), projectM (LGPL 2.1), Mbed TLS (Apache 2.0), a QR code generator (MIT), country names from Unicode CLDR (Unicode License v3), and the fonts Galmuri, Fusion Pixel and Noto Sans CJK KR (SIL Open Font License 1.1). See the [list of included software and fonts](packaging/licenses/NOTICE.txt).
+
+**MilkDrop presets.** The 24 unmodified presets belong to their respective rights holders. Neither Banana Air's MIT license nor projectM's LGPL covers them. We could not verify redistribution permission for each file. See [preset sources and credits](packaging/licenses/NOTICE.txt).
+
+Rights holders or their representatives can [request removal or a credit correction](https://github.com/ievy3/Banana-Air/issues/new). Include the filename, your connection to the work and the requested action. Issues are public, so omit personal information. We will promptly remove a preset at its rights holder's request.
